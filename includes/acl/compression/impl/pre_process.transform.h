@@ -39,7 +39,9 @@
 #include <rtm/scalarf.h>
 #include <rtm/vector4f.h>
 
+#include <algorithm>
 #include <cstdint>
+#include <cstring>
 
 ACL_IMPL_FILE_PRAGMA_PUSH
 
@@ -245,98 +247,223 @@ namespace acl
 			}
 		};
 
-		// Returns true if the error stays within the precision when we replace each sample of a track with a lossy transform
-		// The functor 'lossy_transform_fn' returns the lossy transform from the raw transform
-		template<class lossy_transform_fn_type>
-		inline bool pre_process_is_lossy_track_within_precision(
-			pre_process_context_t& context,
-			const track_array& track_list,
-			uint32_t track_index,
-			const lossy_transform_fn_type& lossy_transform_fn)
+		// The buffers of the lossy pre-process test, and the object space transform of the parent of
+		// the track that we test, at each sample, in the type of the error metric.
+		// The tests of the sub-tracks of a track use the same parent transforms: we compute them one time.
+		// The allocations happen on the first test so actions that change nothing do not allocate.
+		class pre_process_lossy_test_context_t
 		{
-			const pre_process_settings_t& settings = context.settings;
-			const track& track_ = track_list[track_index];
-
-			const rigid_shell_metadata_t& shell = context.get_shell_metadata()[track_index];
-
-			const itransform_error_metric& error_metric = *settings.error_metric;
-
-			const bool has_scale = true;	// Assume we have scale
-			const transform_space_context_t& space_context = context.get_space_context();
-			const bool has_additive_base = space_context.has_base();
-			const bool needs_conversion = error_metric.needs_conversion(has_scale);
-
-			// A VQ track has no scale, each of its samples uses this scale
-			const rtm::vector4f vq_scale = rtm::vector_set(get_base_default_scale(settings.transform_base));
-
-			const uint32_t dirty_transform_indices[2] = { 0, 1 };
-			rtm::vqvf local_transforms[2];
-			rtm::vqvf base_transforms[2];
-			alignas(16) uint8_t local_transforms_converted[1024];	// Big enough for 2 transforms for sure
-
-			const size_t metric_transform_size = error_metric.get_transform_size(has_scale);
-			ACL_ASSERT(metric_transform_size * 2 <= sizeof(local_transforms_converted), "Transform size is too large");
-
-			// The error metric receives the real transform index and the index of the sample in the clip
-			const single_transform_converter converter(context.allocator, error_metric, has_scale, track_list.get_num_tracks());
-
-			itransform_error_metric::apply_additive_to_base_args apply_additive_to_base_args;
-			apply_additive_to_base_args.dirty_transform_indices = &dirty_transform_indices[0];
-			apply_additive_to_base_args.num_dirty_transforms = 2;
-			apply_additive_to_base_args.base_transforms = &base_transforms[0];
-			apply_additive_to_base_args.local_transforms = &local_transforms[0];
-			apply_additive_to_base_args.num_transforms = 2;
-
-			itransform_error_metric::calculate_error_args calculate_error_args;
-			calculate_error_args.construct_sphere_shell(shell.local_shell_distance);
-			calculate_error_args.transform0 = &local_transforms_converted[metric_transform_size * 0];
-			calculate_error_args.transform1 = &local_transforms_converted[metric_transform_size * 1];
-
-			const rtm::scalarf precision_sq = rtm::scalar_set(shell.precision * shell.precision);
-
-			const uint32_t num_samples = track_list.get_num_samples_per_track();
-
-			for (uint32_t sample_index = 0; sample_index < num_samples; ++sample_index)
+		public:
+			explicit pre_process_lossy_test_context_t(pre_process_context_t& context)
+				: m_context(context)
+				, m_allocator(context.allocator)
+				, m_track_list(context.track_list)
+				, m_error_metric(*context.settings.error_metric)
+				, m_num_transforms(context.track_list.get_num_tracks())
+				, m_num_samples(context.track_list.get_num_samples_per_track())
+				// The error metric calls below always use the variants with scale.
+				// The transform layout must agree with them, even when the clip has no scale.
+				// For example, the matrix error metric uses a vqvf without scale and a matrix3x4f with scale.
+				, m_needs_conversion(context.settings.error_metric->needs_conversion(true))
+				, m_transform_size(context.settings.error_metric->get_transform_size(true))
+				// A VQ track has no scale, each of its samples uses this scale
+				, m_vq_scale(get_base_default_scale(context.settings.transform_base))
 			{
-				const rtm::vqvf raw_transform = get_transform_track_sample(track_, sample_index, vq_scale);
-				const rtm::vqvf lossy_transform = lossy_transform_fn(raw_transform);
-
-				local_transforms[0] = raw_transform;
-				local_transforms[1] = lossy_transform;
-
-				if (has_additive_base)
-				{
-					const rtm::vqvf& base_transform = space_context.get_base_pose(sample_index)[track_index];
-
-					base_transforms[0] = base_transform;
-					base_transforms[1] = base_transform;
-
-					// The additive applies to the source transforms, before the conversion
-					error_metric.apply_additive_to_base(apply_additive_to_base_args, &local_transforms[0]);
-				}
-
-				if (needs_conversion)
-				{
-					converter.convert(local_transforms[0], track_index, sample_index, false, &local_transforms_converted[metric_transform_size * 0]);
-					converter.convert(local_transforms[1], track_index, sample_index, true, &local_transforms_converted[metric_transform_size * 1]);
-				}
-				else
-					std::memcpy(&local_transforms_converted[0], &local_transforms[0], metric_transform_size * 2);
-
-				const rtm::scalarf vtx_error_sq = error_metric.calculate_error_squared(calculate_error_args);
-
-				// If our error exceeds the desired precision, we are not constant
-				if (rtm::scalar_greater_than(vtx_error_sq, precision_sq))
-					return false;
 			}
 
-			// All samples were tested against the lossy transform and the error remained within tolerance
-			return true;
-		}
+			~pre_process_lossy_test_context_t()
+			{
+				deallocate_type_array(m_allocator, m_chain_indices, m_num_transforms);
+				deallocate_type_array(m_allocator, m_parent_indices, m_num_transforms);
+				deallocate_type_array(m_allocator, m_local_pose, m_num_transforms);
+				deallocate_type_array(m_allocator, m_local_pose_converted, m_transform_size * m_num_transforms);
+				deallocate_type_array(m_allocator, m_object_pose, m_transform_size * m_num_transforms);
+				deallocate_type_array(m_allocator, m_raw_object_transform, m_transform_size);
+				deallocate_type_array(m_allocator, m_parent_object_transforms, m_transform_size * m_num_samples);
+			}
+
+			pre_process_lossy_test_context_t(const pre_process_lossy_test_context_t&) = delete;
+			pre_process_lossy_test_context_t& operator=(const pre_process_lossy_test_context_t&) = delete;
+
+			// Returns true if the object space error stays within the dominant precision at each sample
+			// when we replace each sample of a track with a lossy transform.
+			// The functor 'lossy_transform_fn' returns the lossy transform from the raw transform.
+			template<class lossy_transform_fn_type>
+			bool is_lossy_track_within_precision(uint32_t track_index, const lossy_transform_fn_type& lossy_transform_fn)
+			{
+				initialize();
+				prepare_track(track_index);
+
+				const rigid_shell_metadata_t& shell = m_context.get_shell_metadata()[track_index];
+				const track& track_ = m_track_list[track_index];
+				const uint32_t parent_index = m_parent_indices[track_index];
+				const rtm::vector4f vq_scale = rtm::vector_set(m_vq_scale);
+
+				itransform_error_metric::calculate_error_args calculate_error_args;
+				calculate_error_args.construct_sphere_shell(shell.local_shell_distance);
+				calculate_error_args.transform0 = m_raw_object_transform;
+				calculate_error_args.transform1 = m_object_pose + (track_index * m_transform_size);
+
+				const rtm::scalarf precision_sq = rtm::scalar_set(shell.precision * shell.precision);
+
+				for (uint32_t sample_index = 0; sample_index < m_num_samples; ++sample_index)
+				{
+					// The object space transform of our parent
+					if (parent_index != k_invalid_track_index)
+					{
+						prepare_sample(parent_index, sample_index, vq_scale);
+						std::memcpy(m_object_pose + (parent_index * m_transform_size), m_parent_object_transforms + (sample_index * m_transform_size), m_transform_size);
+					}
+
+					const rtm::vqvf raw_transform = get_transform_track_sample(track_, sample_index, vq_scale);
+					m_local_pose[track_index] = raw_transform;
+					update_object_pose(&track_index, 1, sample_index, false);
+					std::memcpy(m_raw_object_transform, m_object_pose + (track_index * m_transform_size), m_transform_size);
+
+					const rtm::vqvf lossy_transform = lossy_transform_fn(raw_transform);
+					m_local_pose[track_index] = lossy_transform;
+					update_object_pose(&track_index, 1, sample_index, true);
+
+					const rtm::scalarf vtx_error_sq = m_error_metric.calculate_error_squared(calculate_error_args);
+
+					// If our error exceeds the desired precision, we are not within tolerance
+					if (rtm::scalar_greater_than(vtx_error_sq, precision_sq))
+						return false;
+				}
+
+				// All samples were tested against the lossy transform and the error remained within tolerance
+				return true;
+			}
+
+		private:
+			void initialize()
+			{
+				if (m_is_initialized)
+					return;
+
+				m_is_initialized = true;
+
+				const clip_topology_t& topology = *m_context.get_topology();
+
+				m_chain_indices = allocate_type_array<uint32_t>(m_allocator, m_num_transforms);
+				m_parent_indices = allocate_type_array<uint32_t>(m_allocator, m_num_transforms);
+				for (uint32_t transform_index = 0; transform_index < m_num_transforms; ++transform_index)
+					m_parent_indices[transform_index] = topology.transforms[transform_index].parent_index;
+
+				// The error metric reads and writes each transform at its index in a full pose
+				m_local_pose = allocate_type_array<rtm::vqvf>(m_allocator, m_num_transforms);
+				m_local_pose_converted = m_needs_conversion ? allocate_type_array_aligned<uint8_t>(m_allocator, m_transform_size * m_num_transforms, 64) : nullptr;
+				m_object_pose = allocate_type_array_aligned<uint8_t>(m_allocator, m_transform_size * m_num_transforms, 64);
+				m_raw_object_transform = allocate_type_array_aligned<uint8_t>(m_allocator, m_transform_size, 64);
+				m_parent_object_transforms = allocate_type_array_aligned<uint8_t>(m_allocator, m_transform_size * m_num_samples, 64);
+			}
+
+			// Builds the ancestor chain of the track one time for each track.
+			// Each sample of the parent object space transform is computed on demand so tracks that fail early
+			// do not compute the remaining samples.
+			void prepare_track(uint32_t track_index)
+			{
+				if (track_index == m_prepared_transform_index)
+					return;
+
+				m_prepared_transform_index = track_index;
+				m_num_prepared_samples = 0;
+				m_chain_length = 0;
+
+				const uint32_t parent_index = m_parent_indices[track_index];
+				if (parent_index == k_invalid_track_index)
+					return;	// The root has no parent: its local and object space transforms are equal
+
+				// The chain from the root to our parent, the root first
+				for (uint32_t chain_index = parent_index; chain_index != k_invalid_track_index; chain_index = m_parent_indices[chain_index])
+					m_chain_indices[m_chain_length++] = chain_index;
+				std::reverse(m_chain_indices, m_chain_indices + m_chain_length);
+			}
+
+			// Computes the object space transform of the parent for the requested sample when it is not cached yet
+			void RTM_SIMD_CALL prepare_sample(uint32_t parent_index, uint32_t sample_index, rtm::vector4f_arg0 vq_scale)
+			{
+				if (sample_index < m_num_prepared_samples)
+					return;
+
+				ACL_ASSERT(sample_index == m_num_prepared_samples, "Samples must be prepared in order");
+
+				for (uint32_t chain_index = 0; chain_index < m_chain_length; ++chain_index)
+				{
+					const uint32_t chain_transform_index = m_chain_indices[chain_index];
+					m_local_pose[chain_transform_index] = get_transform_track_sample(m_track_list[chain_transform_index], sample_index, vq_scale);
+				}
+
+				update_object_pose(m_chain_indices, m_chain_length, sample_index, false);
+				std::memcpy(m_parent_object_transforms + (sample_index * m_transform_size), m_object_pose + (parent_index * m_transform_size), m_transform_size);
+				m_num_prepared_samples = sample_index + 1;
+			}
+
+			// Puts the local transforms of the dirty transforms in object space, the base applies to them
+			// The parent of each dirty transform must be in the object space pose, or before it in the list
+			void update_object_pose(const uint32_t* dirty_transform_indices, uint32_t num_dirty_transforms, uint32_t sample_index, bool is_lossy)
+			{
+				const transform_space_context_t& space_context = m_context.get_space_context();
+				if (space_context.has_base())
+				{
+					// The additive applies to the source transforms, before the conversion
+					itransform_error_metric::apply_additive_to_base_args apply_additive_to_base_args;
+					apply_additive_to_base_args.dirty_transform_indices = dirty_transform_indices;
+					apply_additive_to_base_args.num_dirty_transforms = num_dirty_transforms;
+					apply_additive_to_base_args.base_transforms = space_context.get_base_pose(sample_index);
+					apply_additive_to_base_args.local_transforms = m_local_pose;
+					apply_additive_to_base_args.num_transforms = m_num_transforms;
+					m_error_metric.apply_additive_to_base(apply_additive_to_base_args, m_local_pose);
+				}
+
+				if (m_needs_conversion)
+				{
+					itransform_error_metric::convert_transforms_args convert_transforms_args;
+					convert_transforms_args.dirty_transform_indices = dirty_transform_indices;
+					convert_transforms_args.num_dirty_transforms = num_dirty_transforms;
+					convert_transforms_args.transforms = m_local_pose;
+					convert_transforms_args.num_transforms = m_num_transforms;
+					convert_transforms_args.sample_index = sample_index;
+					convert_transforms_args.is_lossy = is_lossy;
+					convert_transforms_args.is_additive_base = false;
+					m_error_metric.convert_transforms(convert_transforms_args, m_local_pose_converted);
+				}
+
+				itransform_error_metric::local_to_object_space_args local_to_object_space_args;
+				local_to_object_space_args.dirty_transform_indices = dirty_transform_indices;
+				local_to_object_space_args.num_dirty_transforms = num_dirty_transforms;
+				local_to_object_space_args.parent_transform_indices = m_parent_indices;
+				local_to_object_space_args.local_transforms = m_needs_conversion ? static_cast<const void*>(m_local_pose_converted) : static_cast<const void*>(m_local_pose);
+				local_to_object_space_args.num_transforms = m_num_transforms;
+				m_error_metric.local_to_object_space(local_to_object_space_args, m_object_pose);
+			}
+
+			pre_process_context_t& m_context;
+			iallocator& m_allocator;
+			const track_array& m_track_list;
+			const itransform_error_metric& m_error_metric;
+			uint32_t m_num_transforms;
+			uint32_t m_num_samples;
+			bool m_needs_conversion;
+			size_t m_transform_size;
+			float m_vq_scale;
+
+			bool m_is_initialized = false;
+			uint32_t m_prepared_transform_index = k_invalid_track_index;
+			uint32_t m_num_prepared_samples = 0;
+			uint32_t m_chain_length = 0;
+
+			uint32_t* m_chain_indices = nullptr;
+			uint32_t* m_parent_indices = nullptr;
+			rtm::vqvf* m_local_pose = nullptr;
+			uint8_t* m_local_pose_converted = nullptr;
+			uint8_t* m_object_pose = nullptr;
+			uint8_t* m_raw_object_transform = nullptr;
+			uint8_t* m_parent_object_transforms = nullptr;
+		};
 
 		inline bool RTM_SIMD_CALL pre_process_are_samples_constant(
-			pre_process_context_t& context,
-			const track_array& track_list,
+			pre_process_lossy_test_context_t& test_context,
 			uint32_t track_index,
 			rtm::vector4f_arg0 reference,
 			animation_track_type8 sub_track_type)
@@ -345,7 +472,7 @@ namespace acl
 			lossy_transform_fn.reference = reference;
 			lossy_transform_fn.sub_track_type = sub_track_type;
 
-			return pre_process_is_lossy_track_within_precision(context, track_list, track_index, lossy_transform_fn);
+			return test_context.is_lossy_track_within_precision(track_index, lossy_transform_fn);
 		}
 
 		template<class track_array_type>
@@ -353,6 +480,8 @@ namespace acl
 		{
 			const uint32_t num_tracks = track_list.get_num_tracks();
 			const uint32_t num_samples_per_track = track_list.get_num_samples_per_track();
+
+			pre_process_lossy_test_context_t test_context(context);
 
 			for (uint32_t track_index = 0; track_index < num_tracks; ++track_index)
 			{
@@ -374,7 +503,7 @@ namespace acl
 					continue;
 
 				// The error metric tells if the rotation axis is visible
-				if (!pre_process_is_lossy_track_within_precision(context, track_list, track_index, pre_process_identity_rotation_fn()))
+				if (!test_context.is_lossy_track_within_precision(track_index, pre_process_identity_rotation_fn()))
 					continue;
 
 				for (uint32_t sample_index = 0; sample_index < num_samples_per_track; ++sample_index)
@@ -396,7 +525,11 @@ namespace acl
 		}
 
 		template<class track_array_type>
-		inline void pre_process_sanitize_constant_tracks_transform_impl(pre_process_context_t& context, track_array_type& track_list)
+		inline void pre_process_sanitize_constant_and_default_tracks_transform_impl(
+			pre_process_context_t& context,
+			track_array_type& track_list,
+			bool sanitize_constant,
+			bool sanitize_default)
 		{
 			const uint32_t num_tracks = track_list.get_num_tracks();
 			const uint32_t num_samples_per_track = track_list.get_num_samples_per_track();
@@ -404,55 +537,7 @@ namespace acl
 			// A VQ track has no scale
 			const bool has_scale = track_array_type::type != track_type8::vqf;
 
-			// Iterate in any order, doesn't matter
-			for (uint32_t track_index = 0; track_index < num_tracks; ++track_index)
-			{
-				typename track_array_type::track_member_type& track_ = track_list[track_index];
-
-				const rtm::quatf reference_rotation = track_[0].rotation;
-				if (pre_process_are_samples_constant(context, track_list, track_index, rtm::quat_to_vector(reference_rotation), animation_track_type8::rotation))
-				{
-					for (uint32_t sample_index = 1; sample_index < num_samples_per_track; ++sample_index)
-						track_[sample_index].rotation = reference_rotation;
-				}
-
-				const rtm::vector4f reference_translation = pre_process_get_sample_translation(track_[0]);
-				if (pre_process_are_samples_constant(context, track_list, track_index, reference_translation, animation_track_type8::translation))
-				{
-					for (uint32_t sample_index = 1; sample_index < num_samples_per_track; ++sample_index)
-						pre_process_set_sample_translation(track_[sample_index], reference_translation);
-				}
-
-				if (!has_scale)
-					continue;
-
-				const rtm::vector4f reference_scale = get_transform_track_sample(track_, 0, rtm::vector_set(1.0F)).scale;
-				if (pre_process_are_samples_constant(context, track_list, track_index, reference_scale, animation_track_type8::scale))
-				{
-					for (uint32_t sample_index = 1; sample_index < num_samples_per_track; ++sample_index)
-						pre_process_set_sample_scale(track_[sample_index], reference_scale);
-				}
-			}
-		}
-
-		inline void pre_process_sanitize_constant_tracks_transform(pre_process_context_t& context)
-		{
-			if (context.track_list.get_track_type() == track_type8::vqf)
-				pre_process_sanitize_constant_tracks_transform_impl(context, track_array_cast<track_array_vqf>(context.track_list));
-			else if (context.track_list.get_track_type() == track_type8::vqsf)
-				pre_process_sanitize_constant_tracks_transform_impl(context, track_array_cast<track_array_vqsf>(context.track_list));
-			else
-				pre_process_sanitize_constant_tracks_transform_impl(context, track_array_cast<track_array_vqvf>(context.track_list));
-		}
-
-		template<class track_array_type>
-		inline void pre_process_sanitize_default_tracks_transform_impl(pre_process_context_t& context, track_array_type& track_list)
-		{
-			const uint32_t num_tracks = track_list.get_num_tracks();
-			const uint32_t num_samples_per_track = track_list.get_num_samples_per_track();
-
-			// A VQ track has no scale
-			const bool has_scale = track_array_type::type != track_type8::vqf;
+			pre_process_lossy_test_context_t test_context(context);
 
 			// Iterate in any order, doesn't matter
 			for (uint32_t track_index = 0; track_index < num_tracks; ++track_index)
@@ -460,41 +545,83 @@ namespace acl
 				typename track_array_type::track_member_type& track_ = track_list[track_index];
 				const track_desc_transformf& desc = track_.get_description();
 
-				const rtm::quatf reference_rotation = desc.default_value.rotation;
-				if (pre_process_are_samples_constant(context, track_list, track_index, rtm::quat_to_vector(reference_rotation), animation_track_type8::rotation))
+				// Test default before constant against the unmodified samples so a sub-track does not
+				// collapse to sample 0 and then to the default value (which can double the error).
+				bool replace_rotation = false;
+				rtm::quatf new_rotation = track_[0].rotation;
+				if (sanitize_default && pre_process_are_samples_constant(test_context, track_index, rtm::quat_to_vector(desc.default_value.rotation), animation_track_type8::rotation))
 				{
-					for (uint32_t sample_index = 0; sample_index < num_samples_per_track; ++sample_index)
-						track_[sample_index].rotation = reference_rotation;
+					replace_rotation = true;
+					new_rotation = desc.default_value.rotation;
+				}
+				else if (sanitize_constant && pre_process_are_samples_constant(test_context, track_index, rtm::quat_to_vector(new_rotation), animation_track_type8::rotation))
+				{
+					replace_rotation = true;
 				}
 
-				const rtm::vector4f reference_translation = desc.default_value.translation;
-				if (pre_process_are_samples_constant(context, track_list, track_index, reference_translation, animation_track_type8::translation))
+				bool replace_translation = false;
+				rtm::vector4f new_translation = pre_process_get_sample_translation(track_[0]);
+				if (sanitize_default && pre_process_are_samples_constant(test_context, track_index, desc.default_value.translation, animation_track_type8::translation))
 				{
-					for (uint32_t sample_index = 0; sample_index < num_samples_per_track; ++sample_index)
-						pre_process_set_sample_translation(track_[sample_index], reference_translation);
+					replace_translation = true;
+					new_translation = desc.default_value.translation;
+				}
+				else if (sanitize_constant && pre_process_are_samples_constant(test_context, track_index, new_translation, animation_track_type8::translation))
+				{
+					replace_translation = true;
 				}
 
-				if (!has_scale)
-					continue;
+				bool replace_scale = false;
+				rtm::vector4f new_scale = rtm::vector_set(1.0F);
+				if (has_scale)
+				{
+					// A VQS track uses the X component of the default scale
+					const rtm::vector4f default_scale = get_transform_track_desc(track_, rtm::vector_set(1.0F)).default_value.scale;
+					const rtm::vector4f reference_scale = get_transform_track_sample(track_, 0, rtm::vector_set(1.0F)).scale;
 
-				// A VQS track uses the X component of the default scale
-				const rtm::vector4f reference_scale = get_transform_track_desc(track_, rtm::vector_set(1.0F)).default_value.scale;
-				if (pre_process_are_samples_constant(context, track_list, track_index, reference_scale, animation_track_type8::scale))
+					if (sanitize_default && pre_process_are_samples_constant(test_context, track_index, default_scale, animation_track_type8::scale))
+					{
+						replace_scale = true;
+						new_scale = default_scale;
+					}
+					else if (sanitize_constant && pre_process_are_samples_constant(test_context, track_index, reference_scale, animation_track_type8::scale))
+					{
+						replace_scale = true;
+						new_scale = reference_scale;
+					}
+				}
+
+				if (replace_rotation)
 				{
 					for (uint32_t sample_index = 0; sample_index < num_samples_per_track; ++sample_index)
-						pre_process_set_sample_scale(track_[sample_index], reference_scale);
+						track_[sample_index].rotation = new_rotation;
+				}
+
+				if (replace_translation)
+				{
+					for (uint32_t sample_index = 0; sample_index < num_samples_per_track; ++sample_index)
+						pre_process_set_sample_translation(track_[sample_index], new_translation);
+				}
+
+				if (replace_scale)
+				{
+					for (uint32_t sample_index = 0; sample_index < num_samples_per_track; ++sample_index)
+						pre_process_set_sample_scale(track_[sample_index], new_scale);
 				}
 			}
 		}
 
-		inline void pre_process_sanitize_default_tracks_transform(pre_process_context_t& context)
+		inline void pre_process_sanitize_constant_and_default_tracks_transform(pre_process_context_t& context, bool sanitize_constant, bool sanitize_default)
 		{
+			if (context.settings.precision_policy == pre_process_precision_policy::lossless)
+				return;	// This pre-process action is lossy, do nothing
+
 			if (context.track_list.get_track_type() == track_type8::vqf)
-				pre_process_sanitize_default_tracks_transform_impl(context, track_array_cast<track_array_vqf>(context.track_list));
+				pre_process_sanitize_constant_and_default_tracks_transform_impl(context, track_array_cast<track_array_vqf>(context.track_list), sanitize_constant, sanitize_default);
 			else if (context.track_list.get_track_type() == track_type8::vqsf)
-				pre_process_sanitize_default_tracks_transform_impl(context, track_array_cast<track_array_vqsf>(context.track_list));
+				pre_process_sanitize_constant_and_default_tracks_transform_impl(context, track_array_cast<track_array_vqsf>(context.track_list), sanitize_constant, sanitize_default);
 			else
-				pre_process_sanitize_default_tracks_transform_impl(context, track_array_cast<track_array_vqvf>(context.track_list));
+				pre_process_sanitize_constant_and_default_tracks_transform_impl(context, track_array_cast<track_array_vqvf>(context.track_list), sanitize_constant, sanitize_default);
 		}
 
 		// Returns true if no track needs its scale: we can remove the scale of each track
@@ -509,6 +636,8 @@ namespace acl
 
 			const uint32_t num_tracks = track_list.get_num_tracks();
 			const uint32_t num_samples_per_track = track_list.get_num_samples_per_track();
+
+			pre_process_lossy_test_context_t test_context(context);
 
 			for (uint32_t track_index = 0; track_index < num_tracks; ++track_index)
 			{
@@ -528,7 +657,7 @@ namespace acl
 					continue;	// The samples have no scale
 
 				// With the lossy policy, the error metric tells if the scale is visible
-				if (!is_lossy || !pre_process_are_samples_constant(context, track_list, track_index, identity_scale, animation_track_type8::scale))
+				if (!is_lossy || !pre_process_are_samples_constant(test_context, track_index, identity_scale, animation_track_type8::scale))
 					return false;	// This track needs its scale
 			}
 
@@ -542,6 +671,8 @@ namespace acl
 
 			const uint32_t num_tracks = track_list.get_num_tracks();
 			const uint32_t num_samples_per_track = track_list.get_num_samples_per_track();
+
+			pre_process_lossy_test_context_t test_context(context);
 
 			for (uint32_t track_index = 0; track_index < num_tracks; ++track_index)
 			{
@@ -561,7 +692,7 @@ namespace acl
 					continue;	// The samples have a uniform scale
 
 				// With the lossy policy, the error metric tells if the non-uniform scale is visible
-				if (!is_lossy || !pre_process_is_lossy_track_within_precision(context, track_list, track_index, pre_process_uniform_scale_fn()))
+				if (!is_lossy || !test_context.is_lossy_track_within_precision(track_index, pre_process_uniform_scale_fn()))
 					return false;	// This track needs its non-uniform scale
 			}
 

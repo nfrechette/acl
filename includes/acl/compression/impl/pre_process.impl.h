@@ -108,7 +108,7 @@ namespace acl
 		// Constant sub-tracks will retain the first sample.
 		// A constant sub-track is a default sub-track if its unique sample can be replaced by the default value
 		// without exceeding our error threshold.
-		inline void pre_process_sanitize_constant_tracks(pre_process_context_t& context)
+		inline void pre_process_sanitize_constant_and_default_tracks(pre_process_context_t& context, bool sanitize_constant, bool sanitize_default)
 		{
 			const pre_process_settings_t& settings = context.settings;
 
@@ -121,6 +121,9 @@ namespace acl
 
 			if (track_category == track_category8::scalarf)
 			{
+				if (!sanitize_constant)
+					return;
+
 				// Scalar tracks are constant if their range extent is less than the precision threshold
 
 				for (track& track_ : track_list)
@@ -153,34 +156,9 @@ namespace acl
 			{
 				ACL_ASSERT(is_transform_track_type(track_type), "Expected vqvf, vqf, or vqsf");
 
-				// Transform tracks are constant when the error metric is satisfied when the first
-				// sample is repeated
-
-				pre_process_sanitize_constant_tracks_transform(context);
-			}
-		}
-
-		// See pre_process_sanitize_constant_tracks(..) above
-		inline void pre_process_sanitize_default_tracks(pre_process_context_t& context)
-		{
-			if (context.settings.precision_policy == pre_process_precision_policy::lossless)
-				return;	// This pre-process action is lossy, do nothing
-
-			const track_array& track_list = context.track_list;
-			const track_category8 track_category = track_list.get_track_category();
-
-			if (track_category == track_category8::scalarf)
-			{
-				ACL_ASSERT(false, "Not implemented");
-			}
-			else if (track_category == track_category8::transformf)
-			{
-				ACL_ASSERT(is_transform_track_type(track_list.get_track_type()), "Expected vqvf, vqf, or vqsf");
-
-				// Transform tracks are default when the error metric is satisfied when the default
-				// sample is repeated
-
-				pre_process_sanitize_default_tracks_transform(context);
+				// Transform tracks are default when the error metric is satisfied with the default sample,
+				// and constant when it is satisfied with the first sample
+				pre_process_sanitize_constant_and_default_tracks_transform(context, sanitize_constant, sanitize_default);
 			}
 		}
 	}
@@ -292,14 +270,11 @@ namespace acl
 			pre_process_optimize_looping(context);
 		}
 
-		if (are_any_enum_flags_set(settings.actions, pre_process_actions::sanitize_constant_tracks))
+		const bool sanitize_constant = are_any_enum_flags_set(settings.actions, pre_process_actions::sanitize_constant_tracks);
+		const bool sanitize_default = are_any_enum_flags_set(settings.actions, pre_process_actions::sanitize_default_tracks) && is_transform_track_type(track_type);
+		if (sanitize_constant || sanitize_default)
 		{
-			pre_process_sanitize_constant_tracks(context);
-		}
-
-		if (are_any_enum_flags_set(settings.actions, pre_process_actions::sanitize_default_tracks) && is_transform_track_type(track_type))
-		{
-			pre_process_sanitize_default_tracks(context);
+			pre_process_sanitize_constant_and_default_tracks(context, sanitize_constant, sanitize_default);
 		}
 
 		if (are_any_enum_flags_set(settings.actions, pre_process_actions::convert_transform_type) && is_transform_track_type(track_type))
