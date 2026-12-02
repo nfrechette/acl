@@ -76,6 +76,8 @@ To measure the error of an additive clip as compression does, use the `calculate
 
 The functions that take a legacy error metric (`itransform_error_metric`) support only transform tracks in local space. They return an invalid error for another transform space.
 
+`additive1` (`transform_add1`, `convert_to_additive1`, and `apply_additive_to_base_no_scale`) now multiplies the rotations as `rtm::quat_mul(base.rotation, additive.rotation)` so it matches Unreal Engine. In ACL 2.1, it used `rtm::quat_mul(additive.rotation, base.rotation)`. `transform_add_no_scale` is deprecated because `additive0` and `additive1` no longer share the same rotation order: use `transform_add0_no_scale` or `transform_add1_no_scale`. ACL 2.3 will remove `transform_add_no_scale`.
+
 ```c++
 // ACL 2.1
 compress_track_list(allocator, tracks, settings, base_tracks, additive_clip_format8::additive1, out_compressed_tracks, stats);
