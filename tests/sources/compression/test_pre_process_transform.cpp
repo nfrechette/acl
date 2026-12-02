@@ -407,3 +407,132 @@ TEST_CASE("pre-process constant and default sanitizers do not double mutate", "[
 	const track_error err = calculate_compression_error(allocator, raw_tracks, tracks, comp_settings);
 	CHECK(err.error <= 3.0F * precision);
 }
+
+TEST_CASE("pre-process lossy actions clamp small and zero scales", "[compression][pre_process]")
+{
+	ansi_allocator allocator;
+
+	const float precision = 0.01F;
+	const float shell_distance = 3.0F;
+
+	auto make_two_track_clip = [&](const rtm::vqvf& parent0, const rtm::vqvf& parent1, const rtm::vqvf& child0, const rtm::vqvf& child1)
+	{
+		track_array_vqvf tracks(allocator, 2);
+
+		track_desc_transformf parent_desc;
+		parent_desc.output_index = 0;
+		parent_desc.parent_index = k_invalid_track_index;
+		parent_desc.precision = precision;
+		parent_desc.shell_distance = shell_distance;
+
+		track_vqvf parent_track = track_vqvf::make_reserve(parent_desc, allocator, 2, k_sample_rate);
+		parent_track[0] = parent0;
+		parent_track[1] = parent1;
+		tracks[0] = std::move(parent_track);
+
+		track_desc_transformf child_desc;
+		child_desc.output_index = 1;
+		child_desc.parent_index = 0;
+		child_desc.precision = precision;
+		child_desc.shell_distance = shell_distance;
+
+		track_vqvf child_track = track_vqvf::make_reserve(child_desc, allocator, 2, k_sample_rate);
+		child_track[0] = child0;
+		child_track[1] = child1;
+		tracks[1] = std::move(child_track);
+
+		return tracks;
+	};
+
+	const rtm::quatf large_rot = rtm::quat_from_axis_angle(rtm::vector_set(0.0F, 0.0F, 1.0F), 0.5F);
+	const rtm::vqvf child_moved = rtm::vqv_set(large_rot, rtm::vector_set(120.0F, 0.0F, 0.0F), rtm::vector_set(2.0F, 1.0F, 1.0F));
+	const rtm::vqvf identity = rtm::vqv_identity();
+
+	// Parent transitions from zero (or near-zero) scale to 1.0:
+	// the child differs from default only while hidden, and must not collapse to default or constant
+	for (const float hidden_scale : { 0.0F, 1.0E-4F })
+	{
+		const rtm::vqvf p0 = rtm::vqv_set(rtm::quat_identity(), rtm::vector_zero(), rtm::vector_set(hidden_scale));
+		const rtm::vqvf p1 = identity;
+
+		track_array_vqvf tracks = make_two_track_clip(p0, p1, child_moved, identity);
+
+		pre_process_settings_t settings;
+		settings.actions = pre_process_actions::sanitize_constant_tracks | pre_process_actions::sanitize_default_tracks;
+		settings.precision_policy = pre_process_precision_policy::lossy;
+		REQUIRE(pre_process_track_list(allocator, settings, tracks).empty());
+
+		CHECK(rtm::quat_near_equal(tracks[1][0].rotation, child_moved.rotation, 0.0F));
+		CHECK(rtm::vector_all_near_equal3(tracks[1][0].translation, child_moved.translation, 0.0F));
+		CHECK(rtm::vector_all_near_equal3(tracks[1][0].scale, child_moved.scale, 0.0F));
+	}
+
+	// Parent has zero or near-zero scale on every frame (cross-blend safety):
+	// the floor falls back to 1.0, so the child must not collapse
+	for (const float hidden_scale : { 0.0F, 1.0E-4F })
+	{
+		const rtm::vqvf p = rtm::vqv_set(rtm::quat_identity(), rtm::vector_zero(), rtm::vector_set(hidden_scale));
+
+		track_array_vqvf tracks = make_two_track_clip(p, p, child_moved, identity);
+
+		pre_process_settings_t settings;
+		settings.actions = pre_process_actions::sanitize_constant_tracks | pre_process_actions::sanitize_default_tracks;
+		settings.precision_policy = pre_process_precision_policy::lossy;
+		REQUIRE(pre_process_track_list(allocator, settings, tracks).empty());
+
+		CHECK(rtm::quat_near_equal(tracks[1][0].rotation, child_moved.rotation, 0.0F));
+		CHECK(rtm::vector_all_near_equal3(tracks[1][0].translation, child_moved.translation, 0.0F));
+		CHECK(rtm::vector_all_near_equal3(tracks[1][0].scale, child_moved.scale, 0.0F));
+	}
+
+	// Own scale transitions from 0.0 to 1.0:
+	// own rotation differs from default only while hidden, and must not collapse
+	{
+		const rtm::vqvf p0 = rtm::vqv_set(large_rot, rtm::vector_zero(), rtm::vector_zero());
+		const rtm::vqvf p1 = identity;
+
+		track_array_vqvf tracks = make_two_track_clip(p0, p1, identity, identity);
+
+		pre_process_settings_t settings;
+		settings.actions = pre_process_actions::sanitize_constant_tracks | pre_process_actions::sanitize_default_tracks;
+		settings.precision_policy = pre_process_precision_policy::lossy;
+		REQUIRE(pre_process_track_list(allocator, settings, tracks).empty());
+
+		CHECK(rtm::quat_near_equal(tracks[0][0].rotation, large_rot, 0.0F));
+		CHECK(rtm::vector_all_near_equal3(tracks[0][0].scale, rtm::vector_zero(), 0.0F));
+	}
+
+	// convert_transform_type to vqsf: child has non-uniform scale only while parent scale is 0.0,
+	// so the clip must keep vqvf
+	{
+		const rtm::vqvf p0 = rtm::vqv_set(rtm::quat_identity(), rtm::vector_zero(), rtm::vector_set(0.0F));
+		const rtm::vqvf c0 = rtm::vqv_set(rtm::quat_identity(), rtm::vector_zero(), rtm::vector_set(2.0F, 1.0F, 1.0F));
+
+		track_array tracks = make_two_track_clip(p0, identity, c0, identity);
+
+		pre_process_settings_t settings;
+		settings.actions = pre_process_actions::convert_transform_type;
+		settings.precision_policy = pre_process_precision_policy::lossy;
+		settings.transform_type = track_type8::vqsf;
+		REQUIRE(pre_process_track_list(allocator, settings, tracks).empty());
+
+		CHECK(tracks.get_track_type() == track_type8::vqvf);
+	}
+
+	// Constant small parent scale (0.01, such as cm to m) is preserved:
+	// a child with 0.5 local translation error has 0.005 object space error (below precision) and collapses
+	{
+		const rtm::vqvf p = rtm::vqv_set(rtm::quat_identity(), rtm::vector_zero(), rtm::vector_set(0.01F));
+		const rtm::vqvf c0 = rtm::vqv_set(rtm::quat_identity(), rtm::vector_set(0.5F, 0.0F, 0.0F), rtm::vector_set(1.0F));
+
+		track_array_vqvf tracks = make_two_track_clip(p, p, c0, identity);
+
+		pre_process_settings_t settings;
+		settings.actions = pre_process_actions::sanitize_constant_tracks | pre_process_actions::sanitize_default_tracks;
+		settings.precision_policy = pre_process_precision_policy::lossy;
+		REQUIRE(pre_process_track_list(allocator, settings, tracks).empty());
+
+		CHECK(rtm::vector_all_near_equal3(tracks[1][0].translation, rtm::vector_zero(), 0.0F));
+		CHECK(rtm::vector_all_near_equal3(tracks[1][1].translation, rtm::vector_zero(), 0.0F));
+	}
+}

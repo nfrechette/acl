@@ -1105,4 +1105,204 @@ TEST_CASE("the bit rate search uses the raw value of a stripped track", "[compre
 	CHECK(float(compressed_sizes[1]) <= float(compressed_sizes[0]) * 1.05F);
 }
 
+TEST_CASE("small and zero scales do not hide errors between frames or during cross-blends", "[compression][transform]")
+{
+	ansi_allocator allocator;
+
+	const float precision = 0.01F;
+	const float shell_distance = 3.0F;
+
+	// Measures the max object space error over integer frames and midpoints (s + 0.5).
+	// When 'override_parent_scale' > 0.0, replaces the parent scale during object space evaluation
+	// to simulate a cross-blend with a clip where the prop is visible.
+	auto measure_midpoint_error = [&](const track_array_vqvf& raw_tracks, const compressed_tracks& compressed, float override_parent_scale)
+	{
+		decompression_context<default_transform_decompression_settings> ctx;
+		REQUIRE(ctx.initialize(compressed));
+
+		const uint32_t num_tracks = raw_tracks.get_num_tracks();
+		const uint32_t num_samples = raw_tracks.get_num_samples_per_track();
+		const float sample_rate = raw_tracks.get_sample_rate();
+
+		acl_impl::debug_track_writer lossy_writer(allocator, track_type8::vqvf, num_tracks);
+		rtm::vqvf* raw_local = allocate_type_array<rtm::vqvf>(allocator, num_tracks);
+		rtm::vqvf* raw_obj = allocate_type_array<rtm::vqvf>(allocator, num_tracks);
+		rtm::vqvf* lossy_obj = allocate_type_array<rtm::vqvf>(allocator, num_tracks);
+
+		float worst = 0.0F;
+		const uint32_t num_steps = (num_samples * 2) - 1;
+		for (uint32_t step = 0; step < num_steps; ++step)
+		{
+			const uint32_t idx0 = step / 2;
+			const uint32_t idx1 = (step % 2 == 0 || idx0 + 1 >= num_samples) ? idx0 : (idx0 + 1);
+			const float alpha = (step % 2 == 0) ? 0.0F : 0.5F;
+			const float sample_time = (float(idx0) + alpha) / sample_rate;
+
+			for (uint32_t i = 0; i < num_tracks; ++i)
+			{
+				const rtm::vqvf& s0 = raw_tracks[i][idx0];
+				const rtm::vqvf& s1 = raw_tracks[i][idx1];
+				raw_local[i].rotation = rtm::quat_lerp(s0.rotation, s1.rotation, alpha);
+				raw_local[i].translation = rtm::vector_lerp(s0.translation, s1.translation, alpha);
+				raw_local[i].scale = rtm::vector_lerp(s0.scale, s1.scale, alpha);
+			}
+
+			lossy_writer.initialize_with_defaults(raw_tracks);
+			ctx.seek(sample_time, sample_rounding_policy::none);
+			ctx.decompress_tracks(lossy_writer);
+
+			rtm::vqvf* lossy_local = lossy_writer.get_vqvf_tracks();
+			if (override_parent_scale > 0.0F)
+			{
+				const rtm::vector4f scale_override = rtm::vector_set(override_parent_scale);
+				raw_local[0].scale = scale_override;
+				lossy_local[0].scale = scale_override;
+			}
+
+			for (uint32_t i = 0; i < num_tracks; ++i)
+			{
+				const uint32_t parent = raw_tracks[i].get_description().parent_index;
+				if (parent == k_invalid_track_index)
+				{
+					raw_obj[i] = raw_local[i];
+					lossy_obj[i] = lossy_local[i];
+				}
+				else
+				{
+					raw_obj[i] = rtm::vqv_mul(raw_local[i], raw_obj[parent]);
+					lossy_obj[i] = rtm::vqv_mul(lossy_local[i], lossy_obj[parent]);
+				}
+			}
+
+			for (uint32_t i = 0; i < num_tracks; ++i)
+			{
+				const float d = raw_tracks[i].get_description().shell_distance;
+				const rtm::vector4f pts[3] = {
+					rtm::vector_set(d, 0.0F, 0.0F),
+					rtm::vector_set(0.0F, d, 0.0F),
+					rtm::vector_set(0.0F, 0.0F, d),
+				};
+				for (uint32_t p = 0; p < 3; ++p)
+				{
+					const rtm::vector4f p0 = rtm::vqv_mul_point3(pts[p], raw_obj[i]);
+					const rtm::vector4f p1 = rtm::vqv_mul_point3(pts[p], lossy_obj[i]);
+					worst = rtm::scalar_max(worst, rtm::vector_distance3(p0, p1));
+				}
+			}
+		}
+
+		deallocate_type_array(allocator, raw_local, num_tracks);
+		deallocate_type_array(allocator, raw_obj, num_tracks);
+		deallocate_type_array(allocator, lossy_obj, num_tracks);
+		return worst;
+	};
+
+	auto make_prop_clip = [&](uint32_t num_samples)
+	{
+		track_array_vqvf tracks(allocator, 2);
+
+		track_desc_transformf parent_desc;
+		parent_desc.output_index = 0;
+		parent_desc.parent_index = k_invalid_track_index;
+		parent_desc.precision = precision;
+		parent_desc.shell_distance = shell_distance;
+		tracks[0] = track_vqvf::make_reserve(parent_desc, allocator, num_samples, k_sample_rate);
+
+		track_desc_transformf child_desc;
+		child_desc.output_index = 1;
+		child_desc.parent_index = 0;
+		child_desc.precision = precision;
+		child_desc.shell_distance = shell_distance;
+		tracks[1] = track_vqvf::make_reserve(child_desc, allocator, num_samples, k_sample_rate);
+
+		return tracks;
+	};
+
+	const transform_runtime_type_t runtime_types[] = { transform_runtime_type_t::automatic, transform_runtime_type_t::matrix3x4f };
+
+	// Case 1: Visible at frames 0..7 (child at 5.0), hidden at frames 8..15 (scale 0.0, child at 125.0).
+	// Tests compact_constant_streams without pre-process.
+	{
+		track_array_vqvf tracks = make_prop_clip(16);
+		for (uint32_t s = 0; s < 16; ++s)
+		{
+			const bool hidden = s >= 8;
+			tracks[0][s] = rtm::vqv_set(rtm::quat_identity(), rtm::vector_zero(), rtm::vector_set(hidden ? 0.0F : 1.0F));
+			tracks[1][s] = rtm::vqv_set(rtm::quat_identity(), rtm::vector_set(hidden ? 125.0F : 5.0F, 0.0F, 0.0F), rtm::vector_set(1.0F));
+		}
+
+		for (const transform_runtime_type_t type : runtime_types)
+		{
+			compression_settings settings = get_default_compression_settings();
+			settings.transform_runtime_type = type;
+
+			compressed_tracks* compressed = compress(allocator, tracks, settings, nullptr, additive_clip_format8::none);
+			CHECK(measure_midpoint_error(tracks, *compressed, 0.0F) <= precision);
+			allocator.deallocate(compressed, compressed->get_size());
+		}
+	}
+
+	// Case 2: Two segments: segment 0 (0..15) is hidden (scale 0.0 or 1e-4, child moves 0..120),
+	// segment 1 (16..31) is visible (scale 1.0, child moves 0..10).
+	// Tests quantization bit rate search (prevents bit rate 0 on segment 0).
+	for (const float hidden_scale : { 0.0F, 1.0E-4F })
+	{
+		track_array_vqvf tracks = make_prop_clip(32);
+		for (uint32_t s = 0; s < 32; ++s)
+		{
+			const bool hidden = s < 16;
+			tracks[0][s] = rtm::vqv_set(rtm::quat_identity(), rtm::vector_zero(), rtm::vector_set(hidden ? hidden_scale : 1.0F));
+			const float x = hidden ? (float(s) / 15.0F) * 120.0F : (float(s - 16) / 15.0F) * 10.0F;
+			tracks[1][s] = rtm::vqv_set(rtm::quat_identity(), rtm::vector_set(x, 0.0F, 0.0F), rtm::vector_set(1.0F));
+		}
+
+		for (const transform_runtime_type_t type : runtime_types)
+		{
+			compression_settings settings = get_default_compression_settings();
+			settings.transform_runtime_type = type;
+
+			compressed_tracks* compressed = compress(allocator, tracks, settings, nullptr, additive_clip_format8::none);
+			CHECK(measure_midpoint_error(tracks, *compressed, 0.0F) <= precision);
+			allocator.deallocate(compressed, compressed->get_size());
+		}
+	}
+
+	// Case 3: Permanently hidden prop (scale 1e-4 on all 32 frames, child moves non-linearly).
+	// Tests cross-blend safety with parent scale overridden to 1.0, and tests keyframe stripping.
+	{
+		track_array_vqvf tracks = make_prop_clip(32);
+		for (uint32_t s = 0; s < 32; ++s)
+		{
+			tracks[0][s] = rtm::vqv_set(rtm::quat_identity(), rtm::vector_zero(), rtm::vector_set(1.0E-4F));
+			const float angle = float(s) * 0.25F;
+			tracks[1][s] = rtm::vqv_set(rtm::quat_identity(), rtm::vector_set(50.0F * std::sin(angle), 0.0F, 0.0F), rtm::vector_set(1.0F));
+		}
+
+		compression_settings settings = get_default_compression_settings();
+		settings.keyframe_stripping.threshold = precision;
+
+		compressed_tracks* compressed = compress(allocator, tracks, settings, nullptr, additive_clip_format8::none);
+		CHECK(measure_midpoint_error(tracks, *compressed, 1.0F) <= precision);
+		allocator.deallocate(compressed, compressed->get_size());
+	}
+
+	// Case 4: Own scale transitions from 0.0 (frames 0..7, rotated) to 1.0 (frames 8..15, identity).
+	// Tests own scale clamping during rotation quantization and compaction.
+	{
+		track_array_vqvf tracks = make_prop_clip(16);
+		const rtm::quatf rot = rtm::quat_from_axis_angle(rtm::vector_set(0.0F, 0.0F, 1.0F), 1.0F);
+		for (uint32_t s = 0; s < 16; ++s)
+		{
+			const bool hidden = s < 8;
+			tracks[0][s] = rtm::vqv_set(hidden ? rot : rtm::quat_identity(), rtm::vector_zero(), rtm::vector_set(hidden ? 0.0F : 1.0F));
+			tracks[1][s] = rtm::vqv_identity();
+		}
+
+		compression_settings settings = get_default_compression_settings();
+		compressed_tracks* compressed = compress(allocator, tracks, settings, nullptr, additive_clip_format8::none);
+		CHECK(measure_midpoint_error(tracks, *compressed, 0.0F) <= precision);
+		allocator.deallocate(compressed, compressed->get_size());
+	}
+}
+
 ACL_IMPL_DEPRECATION_WARNING_POP

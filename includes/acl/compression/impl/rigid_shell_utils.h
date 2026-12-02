@@ -35,6 +35,7 @@
 #include <rtm/vqvf.h>
 
 #include <algorithm>
+#include <cfloat>
 #include <cstdint>
 #include <type_traits>
 
@@ -46,6 +47,39 @@ namespace acl
 
 	namespace acl_impl
 	{
+		// A local scale with max absolute value at or below this threshold across the clip
+		// falls back to a scale floor of 1.0 when we measure error. This catches hidden props
+		// scaled to 0.0 or 0.0001 on every frame, while keeping small constant scales such as
+		// 0.01 (cm to m) and 0.001 (mm to m).
+		constexpr float k_min_scale_floor_threshold = 1.0E-4F;
+
+		// Loads the scale floor of a transform with W = 0.0 so the W component is never clamped.
+		inline rtm::vector4f RTM_SIMD_CALL load_scale_floor(const rigid_shell_metadata_t& shell)
+		{
+			return rtm::vector_set(shell.scale_floor.x, shell.scale_floor.y, shell.scale_floor.z, 0.0F);
+		}
+
+		// Returns a vector with magnitude 'scale_floor' and the sign of 'raw_scale' on each axis
+		// (+floor when raw_scale >= 0.0, -floor when raw_scale < 0.0).
+		inline rtm::vector4f RTM_SIMD_CALL get_signed_scale_floor(rtm::vector4f_arg0 raw_scale, rtm::vector4f_arg1 scale_floor)
+		{
+			const rtm::mask4f is_negative = rtm::vector_less_than(raw_scale, rtm::vector_zero());
+			return rtm::vector_select(is_negative, rtm::vector_neg(scale_floor), scale_floor);
+		}
+
+		// Clamps each scale component whose magnitude is below 'scale_floor' to 'signed_scale_floor'.
+		inline rtm::vector4f RTM_SIMD_CALL clamp_scale_to_floor(rtm::vector4f_arg0 scale, rtm::vector4f_arg1 scale_floor, rtm::vector4f_arg2 signed_scale_floor)
+		{
+			const rtm::mask4f is_below_floor = rtm::vector_less_than(rtm::vector_abs(scale), scale_floor);
+			return rtm::vector_select(is_below_floor, signed_scale_floor, scale);
+		}
+
+		// Clamps a scale sample using its own sign for each component below 'scale_floor'.
+		inline rtm::vector4f RTM_SIMD_CALL clamp_scale_to_floor(rtm::vector4f_arg0 scale, rtm::vector4f_arg1 scale_floor)
+		{
+			return clamp_scale_to_floor(scale, scale_floor, get_signed_scale_floor(scale, scale_floor));
+		}
+
 		// We use the raw data to compute the rigid shell of each transform.
 		// The rigid shell of a transform covers its own shell and the shells of its descendants.
 		// Its shell distance is in the local space of the transform, before its own scale: the test that uses it
@@ -83,12 +117,14 @@ namespace acl
 			const bool has_additive_base = space_context.has_base();
 			const clip_topology_t* topology = raw_clip.get_topology();
 
-			// The largest length of the local translation and the largest local scale of each transform
+			// The largest length of the local translation and the per-axis min/max absolute local scale of each transform
 			float* max_translation_lengths = allocate_type_array<float>(allocator, num_transforms);
-			float* max_scales = allocate_type_array<float>(allocator, num_transforms);
+			rtm::vector4f* min_abs_scales = allocate_type_array<rtm::vector4f>(allocator, num_transforms);
+			rtm::vector4f* max_abs_scales = allocate_type_array<rtm::vector4f>(allocator, num_transforms);
 
 			std::fill(max_translation_lengths, max_translation_lengths + num_transforms, 0.0F);
-			std::fill(max_scales, max_scales + num_transforms, 0.0F);
+			std::fill(min_abs_scales, min_abs_scales + num_transforms, rtm::vector_set(FLT_MAX));
+			std::fill(max_abs_scales, max_abs_scales + num_transforms, rtm::vector_zero());
 
 			// Our output buffer we'll return
 			rigid_shell_metadata_t* shell_metadata = allocate_type_array<rigid_shell_metadata_t>(allocator, num_transforms);
@@ -101,6 +137,8 @@ namespace acl
 				transform_shell_metadata.local_shell_distance = raw_clip.get_transform_shell_distance(transform_index);
 				transform_shell_metadata.precision = raw_clip.get_transform_precision(transform_index);
 				transform_shell_metadata.dominant_transform_index = transform_index;
+				transform_shell_metadata.scale_floor = rtm::float3f{ 1.0F, 1.0F, 1.0F };
+				transform_shell_metadata.needs_scale_clamp = false;
 			}
 
 			for (uint32_t sample_index = 0; sample_index < num_samples; ++sample_index)
@@ -117,12 +155,34 @@ namespace acl
 						local_transform = space_context.apply_base(sample_index, transform_index, local_transform);
 
 					const rtm::vector4f abs_scale = rtm::vector_abs(local_transform.scale);
-					const float largest_scale = rtm::scalar_max(rtm::scalar_max(rtm::vector_get_x(abs_scale), rtm::vector_get_y(abs_scale)), rtm::vector_get_z(abs_scale));
 					const float translation_length = rtm::vector_length3(local_transform.translation);
 
 					max_translation_lengths[transform_index] = rtm::scalar_max(translation_length, max_translation_lengths[transform_index]);
-					max_scales[transform_index] = rtm::scalar_max(largest_scale, max_scales[transform_index]);
+					min_abs_scales[transform_index] = rtm::vector_min(abs_scale, min_abs_scales[transform_index]);
+					max_abs_scales[transform_index] = rtm::vector_max(abs_scale, max_abs_scales[transform_index]);
 				}
+			}
+
+			// Compute the per-axis scale floor for each transform
+			for (uint32_t transform_index = 0; transform_index < num_transforms; ++transform_index)
+			{
+				const rtm::vector4f min_abs = min_abs_scales[transform_index];
+				const rtm::vector4f max_abs = max_abs_scales[transform_index];
+
+				const float max_x = rtm::vector_get_x(max_abs);
+				const float max_y = rtm::vector_get_y(max_abs);
+				const float max_z = rtm::vector_get_z(max_abs);
+
+				const float floor_x = max_x <= k_min_scale_floor_threshold ? 1.0F : rtm::scalar_min(max_x * 0.5F, 1.0F);
+				const float floor_y = max_y <= k_min_scale_floor_threshold ? 1.0F : rtm::scalar_min(max_y * 0.5F, 1.0F);
+				const float floor_z = max_z <= k_min_scale_floor_threshold ? 1.0F : rtm::scalar_min(max_z * 0.5F, 1.0F);
+
+				rigid_shell_metadata_t& transform_shell = shell_metadata[transform_index];
+				transform_shell.scale_floor = rtm::float3f{ floor_x, floor_y, floor_z };
+				transform_shell.needs_scale_clamp =
+					rtm::vector_get_x(min_abs) < floor_x ||
+					rtm::vector_get_y(min_abs) < floor_y ||
+					rtm::vector_get_z(min_abs) < floor_z;
 			}
 
 			// Each transform gives its shell to its parent, the children come before their parent
@@ -135,8 +195,14 @@ namespace acl
 				const rigid_shell_metadata_t& transform_shell = shell_metadata[transform_index];
 				rigid_shell_metadata_t& parent_shell = shell_metadata[parent_index];
 
+				const rtm::vector4f max_abs = max_abs_scales[transform_index];
+				const float effective_max_x = rtm::scalar_max(rtm::vector_get_x(max_abs), transform_shell.scale_floor.x);
+				const float effective_max_y = rtm::scalar_max(rtm::vector_get_y(max_abs), transform_shell.scale_floor.y);
+				const float effective_max_z = rtm::scalar_max(rtm::vector_get_z(max_abs), transform_shell.scale_floor.z);
+				const float max_scale = rtm::scalar_max(rtm::scalar_max(effective_max_x, effective_max_y), effective_max_z);
+
 				// The shell of the transform in the space of its parent, before the parent scale
-				const float shell_distance = max_translation_lengths[transform_index] + (max_scales[transform_index] * transform_shell.local_shell_distance);
+				const float shell_distance = max_translation_lengths[transform_index] + (max_scale * transform_shell.local_shell_distance);
 
 				// We scale both distances to the smallest precision
 				const float min_precision = rtm::scalar_min(transform_shell.precision, parent_shell.precision);
@@ -156,7 +222,8 @@ namespace acl
 			}
 
 			deallocate_type_array(allocator, max_translation_lengths, num_transforms);
-			deallocate_type_array(allocator, max_scales, num_transforms);
+			deallocate_type_array(allocator, min_abs_scales, num_transforms);
+			deallocate_type_array(allocator, max_abs_scales, num_transforms);
 
 			return shell_metadata;
 		}
@@ -530,6 +597,8 @@ namespace acl
 				shell_metadata.local_shell_distance = metadata.shell_distance;
 				shell_metadata.precision = metadata.precision;
 				shell_metadata.dominant_transform_index = transform_index;
+				shell_metadata.scale_floor = rtm::float3f{ 1.0F, 1.0F, 1.0F };
+				shell_metadata.needs_scale_clamp = false;
 			}
 
 			for (uint32_t segment_sample_index = 0; segment_sample_index < num_samples; ++segment_sample_index)

@@ -57,6 +57,7 @@ See [migrating](docs/migrating.md) for the changes that can affect your code.
 *  Add the `calculate_compression_error` overloads that take the compression settings. They measure the error as compression does
 *  Fix the constant and default sub-track tests, the rigid shells, and the bit rate algorithm v2 with mixed precisions. Before, a large parent scale, a scale below 1, mixed precisions, or a rotation between two non-uniform scales could give an error far above the precision
 *  Fix the lossy pre-process tests for transform tracks: they now measure the error in object space with the parent transform, and the constant and default track sanitizers test the unmodified samples so a sub-track does not collapse twice
+*  Clamp small and zero scales to a per-axis floor during pre-process, loop optimization, constant and default sub-track compaction, bit rate search v2, and contributing error measurement. Before, a zero or near-zero ancestor scale could hide child errors at integer frames and cause large errors between frames or during cross-blends
 *  Loop optimization and the detailed segment stats support the error metrics that convert transforms
 *  Fix the compression of a clip with one sample and a base with more than one sample. The clip now uses the first base sample
 *  Fix `split_database_bulk_data`, which gave a null pointer to `std::memcpy` when a quality tier is empty

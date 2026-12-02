@@ -193,7 +193,8 @@ namespace acl
 				context.allocator,
 				clip_adapter,
 				context.get_space_context(),
-				*context.settings.error_metric);
+				*context.settings.error_metric,
+				context.get_shell_metadata());
 
 			if (is_looping)
 			{
@@ -288,8 +289,10 @@ namespace acl
 			// Returns true if the object space error stays within the dominant precision at each sample
 			// when we replace each sample of a track with a lossy transform.
 			// The functor 'lossy_transform_fn' returns the lossy transform from the raw transform.
+			// When 'clamp_self_scale' is true, the scale of the tested track is clamped to its scale floor
+			// so a zero or near-zero own scale does not hide rotation errors.
 			template<class lossy_transform_fn_type>
-			bool is_lossy_track_within_precision(uint32_t track_index, const lossy_transform_fn_type& lossy_transform_fn)
+			bool is_lossy_track_within_precision(uint32_t track_index, const lossy_transform_fn_type& lossy_transform_fn, bool clamp_self_scale)
 			{
 				initialize();
 				prepare_track(track_index);
@@ -317,12 +320,12 @@ namespace acl
 
 					const rtm::vqvf raw_transform = get_transform_track_sample(track_, sample_index, vq_scale);
 					m_local_pose[track_index] = raw_transform;
-					update_object_pose(&track_index, 1, sample_index, false);
+					update_object_pose(&track_index, 1, sample_index, false, clamp_self_scale);
 					std::memcpy(m_raw_object_transform, m_object_pose + (track_index * m_transform_size), m_transform_size);
 
 					const rtm::vqvf lossy_transform = lossy_transform_fn(raw_transform);
 					m_local_pose[track_index] = lossy_transform;
-					update_object_pose(&track_index, 1, sample_index, true);
+					update_object_pose(&track_index, 1, sample_index, true, clamp_self_scale);
 
 					const rtm::scalarf vtx_error_sq = m_error_metric.calculate_error_squared(calculate_error_args);
 
@@ -394,14 +397,15 @@ namespace acl
 					m_local_pose[chain_transform_index] = get_transform_track_sample(m_track_list[chain_transform_index], sample_index, vq_scale);
 				}
 
-				update_object_pose(m_chain_indices, m_chain_length, sample_index, false);
+				update_object_pose(m_chain_indices, m_chain_length, sample_index, false, true);
 				std::memcpy(m_parent_object_transforms + (sample_index * m_transform_size), m_object_pose + (parent_index * m_transform_size), m_transform_size);
 				m_num_prepared_samples = sample_index + 1;
 			}
 
 			// Puts the local transforms of the dirty transforms in object space, the base applies to them
 			// The parent of each dirty transform must be in the object space pose, or before it in the list
-			void update_object_pose(const uint32_t* dirty_transform_indices, uint32_t num_dirty_transforms, uint32_t sample_index, bool is_lossy)
+			// When 'clamp_scales' is true, each dirty transform scale is clamped to its scale floor after the base applies
+			void update_object_pose(const uint32_t* dirty_transform_indices, uint32_t num_dirty_transforms, uint32_t sample_index, bool is_lossy, bool clamp_scales)
 			{
 				const transform_space_context_t& space_context = m_context.get_space_context();
 				if (space_context.has_base())
@@ -414,6 +418,21 @@ namespace acl
 					apply_additive_to_base_args.local_transforms = m_local_pose;
 					apply_additive_to_base_args.num_transforms = m_num_transforms;
 					m_error_metric.apply_additive_to_base(apply_additive_to_base_args, m_local_pose);
+				}
+
+				if (clamp_scales)
+				{
+					const rigid_shell_metadata_t* shell_metadata = m_context.get_shell_metadata();
+					for (uint32_t dirty_index = 0; dirty_index < num_dirty_transforms; ++dirty_index)
+					{
+						const uint32_t dirty_transform_index = dirty_transform_indices[dirty_index];
+						const rigid_shell_metadata_t& dirty_shell = shell_metadata[dirty_transform_index];
+						if (dirty_shell.needs_scale_clamp)
+						{
+							const rtm::vector4f floor = load_scale_floor(dirty_shell);
+							m_local_pose[dirty_transform_index].scale = clamp_scale_to_floor(m_local_pose[dirty_transform_index].scale, floor);
+						}
+					}
 				}
 
 				if (m_needs_conversion)
@@ -472,7 +491,8 @@ namespace acl
 			lossy_transform_fn.reference = reference;
 			lossy_transform_fn.sub_track_type = sub_track_type;
 
-			return test_context.is_lossy_track_within_precision(track_index, lossy_transform_fn);
+			const bool clamp_self_scale = sub_track_type == animation_track_type8::rotation;
+			return test_context.is_lossy_track_within_precision(track_index, lossy_transform_fn, clamp_self_scale);
 		}
 
 		template<class track_array_type>
@@ -503,7 +523,7 @@ namespace acl
 					continue;
 
 				// The error metric tells if the rotation axis is visible
-				if (!test_context.is_lossy_track_within_precision(track_index, pre_process_identity_rotation_fn()))
+				if (!test_context.is_lossy_track_within_precision(track_index, pre_process_identity_rotation_fn(), true))
 					continue;
 
 				for (uint32_t sample_index = 0; sample_index < num_samples_per_track; ++sample_index)
@@ -692,7 +712,7 @@ namespace acl
 					continue;	// The samples have a uniform scale
 
 				// With the lossy policy, the error metric tells if the non-uniform scale is visible
-				if (!is_lossy || !test_context.is_lossy_track_within_precision(track_index, pre_process_uniform_scale_fn()))
+				if (!is_lossy || !test_context.is_lossy_track_within_precision(track_index, pre_process_uniform_scale_fn(), false))
 					return false;	// This track needs its non-uniform scale
 			}
 

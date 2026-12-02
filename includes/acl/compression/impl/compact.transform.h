@@ -148,6 +148,7 @@ namespace acl
 				calculate_error_args.transform1 = m_object_pose + (transform_index * m_transform_size);
 
 				const rtm::scalarf precision_sq = rtm::scalar_set(shell.precision * shell.precision);
+				const bool clamp_self_scale = sub_track_type == animation_track_type8::rotation;
 
 				for (uint32_t sample_index = 0; sample_index < m_num_samples; ++sample_index)
 				{
@@ -161,7 +162,7 @@ namespace acl
 
 					const rtm::vqvf raw_transform = rtm::vqv_set(raw_rotation, raw_translation, raw_scale);
 					m_local_pose[transform_index] = raw_transform;
-					update_object_pose(&transform_index, 1, sample_index, false);
+					update_object_pose(&transform_index, 1, sample_index, false, clamp_self_scale);
 					std::memcpy(m_raw_object_transform, m_object_pose + (transform_index * m_transform_size), m_transform_size);
 
 					// Fix up our lossy transform with the reference value
@@ -181,7 +182,7 @@ namespace acl
 					}
 
 					m_local_pose[transform_index] = lossy_transform;
-					update_object_pose(&transform_index, 1, sample_index, true);
+					update_object_pose(&transform_index, 1, sample_index, true, clamp_self_scale);
 
 					const rtm::scalarf vtx_error_sq = m_error_metric.calculate_error_squared(calculate_error_args);
 
@@ -227,14 +228,15 @@ namespace acl
 						m_local_pose[chain_transform_index] = rtm::vqv_set(raw_rotation, raw_translation, raw_scale);
 					}
 
-					update_object_pose(m_chain_indices, chain_length, sample_index, false);
+					update_object_pose(m_chain_indices, chain_length, sample_index, false, true);
 					std::memcpy(m_parent_object_transforms + (sample_index * m_transform_size), m_object_pose + (parent_index * m_transform_size), m_transform_size);
 				}
 			}
 
 			// Puts the local transforms of the dirty transforms in object space, the base applies to them
 			// The parent of each dirty transform must be in the object space pose, or before it in the list
-			void update_object_pose(const uint32_t* dirty_transform_indices, uint32_t num_dirty_transforms, uint32_t sample_index, bool is_lossy)
+			// When 'clamp_scales' is true, each dirty transform scale is clamped to its scale floor after the base applies
+			void update_object_pose(const uint32_t* dirty_transform_indices, uint32_t num_dirty_transforms, uint32_t sample_index, bool is_lossy, bool clamp_scales)
 			{
 				if (m_space_context.has_base())
 				{
@@ -246,6 +248,21 @@ namespace acl
 					apply_additive_to_base_args.local_transforms = m_local_pose;
 					apply_additive_to_base_args.num_transforms = m_num_transforms;
 					m_error_metric.apply_additive_to_base(apply_additive_to_base_args, m_local_pose);
+				}
+
+				if (clamp_scales)
+				{
+					const rigid_shell_metadata_t* shell_metadata = m_clip_context.clip_shell_metadata;
+					for (uint32_t dirty_index = 0; dirty_index < num_dirty_transforms; ++dirty_index)
+					{
+						const uint32_t dirty_transform_index = dirty_transform_indices[dirty_index];
+						const rigid_shell_metadata_t& dirty_shell = shell_metadata[dirty_transform_index];
+						if (dirty_shell.needs_scale_clamp)
+						{
+							const rtm::vector4f floor = load_scale_floor(dirty_shell);
+							m_local_pose[dirty_transform_index].scale = clamp_scale_to_floor(m_local_pose[dirty_transform_index].scale, floor);
+						}
+					}
 				}
 
 				if (m_needs_conversion)
