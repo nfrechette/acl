@@ -36,8 +36,9 @@
 
 #include <rtm/scalarf.h>
 
-#include <cstdint>
 #include <algorithm>
+#include <cstdint>
+#include <cstring>
 
 ACL_IMPL_FILE_PRAGMA_PUSH
 
@@ -280,21 +281,38 @@ namespace acl
 
 	namespace acl_impl
 	{
-		// Modify an interpolation alpha value given the interpolator of the first sample.
+		// Returns the interpolation alpha for a constant sample.
 		// A constant sample keeps its value until the next sample. The next sample is used
-		// only when the alpha is 1.0 (e.g. with the ceil or nearest rounding policy).
-		inline float apply_sample_interpolator(float interpolation_alpha, sample_interpolator_t interpolator)
+		// when the rounding policy selects it (ceil or nearest), or when the policy is none
+		// (or per_track) and float error at a sample time puts sample_index within a few ULPs
+		// below the next integer (for example 63.0 / 30.0 * 30.0 = 62.9999962).
+		inline float find_constant_interpolation_alpha(
+			float sample_time,
+			float sample_rate,
+			uint32_t sample_index0,
+			float interpolation_alpha,
+			sample_rounding_policy rounding_policy)
 		{
-			return interpolator == sample_interpolator_t::constant ? rtm::scalar_floor(interpolation_alpha) : interpolation_alpha;
-		}
+			if (rounding_policy != sample_rounding_policy::none && rounding_policy != sample_rounding_policy::per_track)
+				return interpolation_alpha;
 
-#if defined(RTM_SSE2_INTRINSICS)
-		// Without SSE2, 'rtm::scalarf' is a 'float' and the function above is used
-		inline rtm::scalarf RTM_SIMD_CALL apply_sample_interpolator(rtm::scalarf_arg0 interpolation_alpha, sample_interpolator_t interpolator)
-		{
-			return interpolator == sample_interpolator_t::constant ? rtm::scalar_floor(interpolation_alpha) : interpolation_alpha;
+			// Guard samples far from the next integer, large indices (>= 2^21) where adjacent
+			// floats are >= 0.25 apart, and wrap end-of-clip where sample_index0 resets to 0.
+			if (!(interpolation_alpha >= 0.5F))
+				return 0.0F;
+
+			const float sample_index = rtm::scalar_cast(rtm::scalar_mul(rtm::scalar_set(sample_time), rtm::scalar_set(sample_rate)));
+			const float next_sample_index = float(sample_index0 + 1);
+			if (sample_index >= next_sample_index)
+				return 1.0F;
+
+			uint32_t sample_index_bits;
+			uint32_t next_sample_index_bits;
+			std::memcpy(&sample_index_bits, &sample_index, sizeof(uint32_t));
+			std::memcpy(&next_sample_index_bits, &next_sample_index, sizeof(uint32_t));
+			constexpr uint32_t k_max_ulp_distance = 4;
+			return (next_sample_index_bits - sample_index_bits) < k_max_ulp_distance ? 1.0F : 0.0F;
 		}
-#endif
 	}
 
 	ACL_IMPL_VERSION_NAMESPACE_END
