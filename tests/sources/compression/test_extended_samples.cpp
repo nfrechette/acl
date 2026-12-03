@@ -201,7 +201,7 @@ namespace
 		REQUIRE(tracks != nullptr);
 
 		const track_metadata* per_track_metadata = get_scalar_tracks_header(*tracks).get_track_metadata();
-		CHECK(get_tracks_header(*tracks).get_has_extended_samples());
+		CHECK(tracks->has_extended_samples());
 		CHECK(per_track_metadata[0].get_sample_interpolation_mode() == sample_interpolation_mode_t::mixed);
 		CHECK(per_track_metadata[0].get_bit_rate() != 0);
 
@@ -508,7 +508,7 @@ namespace
 			CHECK(per_track_metadata[0].get_sample_interpolation_mode() == test_case.expected_mode);
 
 			// Only a track with a linear mode has no extended samples
-			CHECK(get_tracks_header(*tracks).get_has_extended_samples() == (test_case.expected_mode != sample_interpolation_mode_t::linear));
+			CHECK(tracks->has_extended_samples() == (test_case.expected_mode != sample_interpolation_mode_t::linear));
 
 			// The output must not change: the decompressed values must match the raw values
 			const track_type8 track_type = raw_tracks.get_track_type();
@@ -580,4 +580,30 @@ TEST_CASE("extended samples mode float1f", "[compression][extended_samples]")
 TEST_CASE("extended samples mode float4f", "[compression][extended_samples]")
 {
 	test_extended_samples_mode<track_array_float4f_ex>();
+}
+
+TEST_CASE("has_extended_samples transform tracks", "[compression][extended_samples]")
+{
+	ansi_allocator allocator;
+
+	track_desc_transformf desc;
+	desc.output_index = 0;
+
+	track_vqvf track_ = track_vqvf::make_reserve(desc, allocator, k_num_samples, k_sample_rate);
+	for (uint32_t sample_index = 0; sample_index < k_num_samples; ++sample_index)
+		track_[sample_index] = rtm::vqv_identity();
+
+	track_array_vqvf raw_tracks(allocator, 1);
+	raw_tracks[0] = std::move(track_);
+
+	const compression_settings settings = get_default_compression_settings();
+	output_stats stats;
+	compressed_tracks* tracks = nullptr;
+	const error_result result = compress_track_list(allocator, raw_tracks, settings, tracks, stats);
+	REQUIRE(result.empty());
+	REQUIRE(tracks != nullptr);
+
+	CHECK(!tracks->has_extended_samples());
+
+	allocator.deallocate(tracks, tracks->get_size());
 }

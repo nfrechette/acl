@@ -118,6 +118,10 @@ namespace acl
 		/// Only supported with vqv transform tracks.
 		ACL_NO_DISCARD bool has_stripped_keyframes() const;
 
+		/// Returns true if a scalar track uses an extended sample interpolator, false otherwise.
+		/// See `sample_interpolator_t` for details.
+		ACL_NO_DISCARD bool has_extended_samples() const;
+
 		/// Returns the default scale value used during compression.
 		/// Depending on the additive type, this value will either be 0 or 1.
 		/// Only supported with vqv transform tracks.
