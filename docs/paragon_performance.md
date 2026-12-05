@@ -1,14 +1,14 @@
 # Paragon database performance
 
-|                       | v2.1.0 | v2.0.0 | v1.3.0 |
+|                       | v2.2.0 | v2.1.0 | v2.0.0 |
 | --------------------- | ------------- | ------------- | ------------- |
-| **Compressed size**   | 181.25 MB | 208.93 MB | 208.32 MB |
-| **Compression ratio** | 23.59 : 1 | 20.47 : 1 | 20.53 : 1 |
-| **Compression time**  | 22m 40.51s | 8m 10.69s | 10m 23.05s |
-| **Compression speed**  | 3218.44 KB/sec | 8923.56 KB/sec | 7027.87 KB/sec |
-| **Max error**         | 3.9834 cm | 4.1029 cm | 2.8669 cm |
-| **Error 99<sup>th</sup> percentile** | 0.0096 cm | 0.0099 cm | 0.0099 cm |
-| **Samples below error threshold** | 99.52 % | 99.04 % | 99.04 % |
+| **Compressed size**   | 166.10 MB | 181.25 MB | 208.93 MB |
+| **Compression ratio** | 25.74 : 1 | 23.59 : 1 | 20.47 : 1 |
+| **Compression time**  | 10m 58.20s | 22m 40.51s | 8m 10.69s |
+| **Compression speed**  | 6652.55 KB/sec | 3218.44 KB/sec | 8923.56 KB/sec |
+| **Max error**         | 0.2861 cm | 3.9834 cm | 4.1029 cm |
+| **Error 99<sup>th</sup> percentile** | 0.0091 cm | 0.0096 cm | 0.0099 cm |
+| **Samples below error threshold** | 99.99 % | 99.52 % | 99.04 % |
 
 Notes:
 
