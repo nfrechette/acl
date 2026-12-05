@@ -10,12 +10,6 @@
 | **Error 99<sup>th</sup> percentile** | 0.0091 cm | 0.0096 cm | 0.0099 cm |
 | **Samples below error threshold** | 99.99 % | 99.52 % | 99.04 % |
 
-Notes:
-
-*  The error is unusually high and above **1 cm** for **4** exotic clips
-*  Starting with v1.3.0 measurements have been made with a Ryzen 2950X CPU while prior versions used an Intel i7 6850K.
-*  Even though the 'max error' appears to have increased significantly in 2.0.0, the error is not visible to the naked eye due to the exotic nature of the clip it happens in
-
 # Data and method used
 
 To compile these statistics, a large number of animations from [Paragon](https://www.epicgames.com/paragon) are used.
