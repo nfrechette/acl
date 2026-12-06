@@ -44,6 +44,9 @@
 
 #if defined(__APPLE__)
 #include <pthread.h>
+#elif defined(__linux__)
+#include <sched.h>
+#include <cstdio>
 #endif
 
 //////////////////////////////////////////////////////////////////////////
@@ -147,6 +150,55 @@ bool request_performance_core()
 	// the scheduler puts the thread on a performance core. It can move the thread to an efficiency core
 	// only when all the performance cores are busy.
 	return pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0) == 0;
+#elif defined(__linux__)
+	// Linux and Android can pin a thread to a core. A phone has cores with different speeds,
+	// and its fastest core does not have a fixed index. We pin the thread to the allowed core with
+	// the highest maximum frequency. When two cores have the same frequency, we use the core
+	// with the higher index because the OS often handles interrupts on core 0.
+	cpu_set_t allowed_cores;
+	CPU_ZERO(&allowed_cores);
+	if (sched_getaffinity(0, sizeof(allowed_cores), &allowed_cores) != 0)
+		return false;
+
+	int selected_core = -1;
+	long selected_max_frequency_khz = -1;
+	for (int core_index = 0; core_index < CPU_SETSIZE; ++core_index)
+	{
+		if (!CPU_ISSET(core_index, &allowed_cores))
+			continue;
+
+		// When the OS does not give the frequency, all the cores have the same value and we use the last allowed core
+		long max_frequency_khz = 0;
+
+		char frequency_filename[128];
+		std::snprintf(frequency_filename, sizeof(frequency_filename), "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", core_index);
+
+		std::FILE* frequency_file = std::fopen(frequency_filename, "r");
+		if (frequency_file != nullptr)
+		{
+			if (std::fscanf(frequency_file, "%ld", &max_frequency_khz) != 1)
+				max_frequency_khz = 0;
+			std::fclose(frequency_file);
+		}
+
+		if (max_frequency_khz >= selected_max_frequency_khz)
+		{
+			selected_core = core_index;
+			selected_max_frequency_khz = max_frequency_khz;
+		}
+	}
+
+	if (selected_core < 0)
+		return false;
+
+	cpu_set_t selected_cores;
+	CPU_ZERO(&selected_cores);
+	CPU_SET(selected_core, &selected_cores);
+	if (sched_setaffinity(0, sizeof(selected_cores), &selected_cores) != 0)
+		return false;
+
+	std::printf("The benchmark runs on core %d (maximum frequency: %ld kHz)\n", selected_core, selected_max_frequency_khz);
+	return true;
 #else
 	return true;
 #endif

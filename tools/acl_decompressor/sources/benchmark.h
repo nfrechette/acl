@@ -45,6 +45,7 @@
 extern acl::ansi_allocator s_allocator;
 
 // Tells the OS to run the calling thread on a performance core, when the OS has a method for it.
+// On Linux and Android, it pins the calling thread to the allowed core with the highest maximum frequency.
 // Returns false when the OS rejects the request.
 bool request_performance_core();
 

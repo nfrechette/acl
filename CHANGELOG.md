@@ -98,6 +98,7 @@ See [migrating](docs/migrating.md) for the changes that can affect your code.
 *  Add the `-analyze` action to `make.py` to run the clang static analyzer on the public headers
 *  Add the `-fast_math` option to `make.py` to compile the public headers with fast math, and a CI workflow that uses it
 *  On macOS and iOS, the decompression benchmark runs on a performance core
+*  On Linux and Android, the decompression benchmark runs on the allowed core with the highest maximum frequency. Before, the command-line tool used core 5 and the Android app used no fixed core
 
 ## 2.1.0
 
