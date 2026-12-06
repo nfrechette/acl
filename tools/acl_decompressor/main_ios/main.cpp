@@ -22,7 +22,7 @@
 // SOFTWARE.
 ////////////////////////////////////////////////////////////////////////////////
 
-#include "run_benchmarks.h"
+#include "ios_app.h"
 
 #include <CoreFoundation/CoreFoundation.h>
 
@@ -89,8 +89,11 @@ static int read_clip(const std::string& clip_filename, std::vector<unsigned char
 	return out_buffer.empty() ? -1 : 0;
 }
 
-int run_benchmarks()
+int run_ios_app(int argc, char* argv[])
 {
+	(void)argc;
+	(void)argv;
+
 	// iOS cannot pin a thread to a core, the QoS class keeps the benchmark thread on a performance core
 	if (!request_performance_core())
 	{
@@ -165,6 +168,8 @@ int run_benchmarks()
 
 	if (num_failed_decompression != 0)
 		printf("Number of decompression failures: %d\n", num_failed_decompression);
+
+	printf("Done!\n");
 
 	return num_failed_decompression;
 }

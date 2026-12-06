@@ -22,8 +22,7 @@
 // SOFTWARE.
 ////////////////////////////////////////////////////////////////////////////////
 
-
-#include "run_benchmarks.h"
+#include "ios_app.h"
 
 #import <UIKit/UIKit.h>
 
@@ -32,17 +31,16 @@
 #include <cstdio>
 #include <cstdlib>
 
-// iOS stops an app that does not complete its launch in 20 seconds (watchdog code 0x8BADF00D),
-// except when a debugger is attached. A run of the benchmarks takes longer than that.
-// Thus the app shows a window to complete its launch, then it runs the benchmarks on a separate thread.
-// When the benchmarks are done, the app exits.
+// See 'ios_app.h': the app shows a window to complete its launch, then it calls 'run_ios_app' on a separate thread.
 
-static void* benchmark_thread_main(void*)
+static int s_argc = 0;
+static char** s_argv = nullptr;
+
+static void* app_thread_main(void*)
 {
-	const int exit_code = run_benchmarks();
+	const int exit_code = run_ios_app(s_argc, s_argv);
 
 	dispatch_async(dispatch_get_main_queue(), ^{
-		printf("Done!\n");
 		fflush(stdout);
 		exit(exit_code);
 	});
@@ -50,7 +48,7 @@ static void* benchmark_thread_main(void*)
 	return nullptr;
 }
 
-static bool start_benchmark_thread()
+static bool start_app_thread()
 {
 	pthread_attr_t attr;
 	pthread_attr_init(&attr);
@@ -59,7 +57,7 @@ static bool start_benchmark_thread()
 	pthread_attr_setstacksize(&attr, 8 * 1024 * 1024);
 
 	pthread_t thread;
-	const int result = pthread_create(&thread, &attr, &benchmark_thread_main, nullptr);
+	const int result = pthread_create(&thread, &attr, &app_thread_main, nullptr);
 	pthread_attr_destroy(&attr);
 
 	if (result != 0)
@@ -69,11 +67,11 @@ static bool start_benchmark_thread()
 	return true;
 }
 
-@interface acl_scene_delegate : UIResponder <UIWindowSceneDelegate>
+@interface acl_ios_scene_delegate : UIResponder <UIWindowSceneDelegate>
 @property (strong, nonatomic) UIWindow* window;
 @end
 
-@implementation acl_scene_delegate
+@implementation acl_ios_scene_delegate
 
 - (void)scene:(UIScene*)scene willConnectToSession:(UISceneSession*)session options:(UISceneConnectionOptions*)connectionOptions
 {
@@ -83,7 +81,8 @@ static bool start_benchmark_thread()
 	UILabel* label = [[UILabel alloc] initWithFrame:view_controller.view.bounds];
 	label.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 	label.textAlignment = NSTextAlignmentCenter;
-	label.text = @"The ACL decompression benchmarks are running.";
+	label.numberOfLines = 0;
+	label.text = [NSString stringWithFormat:@"%@ is running.", [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleName"]];
 	[view_controller.view addSubview:label];
 
 	self.window = [[UIWindow alloc] initWithWindowScene:static_cast<UIWindowScene*>(scene)];
@@ -102,25 +101,28 @@ static bool start_benchmark_thread()
 	// When the device locks, iOS suspends the app: keep the device awake until the end
 	UIApplication.sharedApplication.idleTimerDisabled = YES;
 
-	if (!start_benchmark_thread())
+	if (!start_app_thread())
 	{
-		printf("Failed to start the benchmark thread\n");
+		printf("Failed to start the app thread\n");
 		exit(-1);
 	}
 }
 
 @end
 
-@interface acl_app_delegate : UIResponder <UIApplicationDelegate>
+@interface acl_ios_app_delegate : UIResponder <UIApplicationDelegate>
 @end
 
-@implementation acl_app_delegate
+@implementation acl_ios_app_delegate
 @end
 
 int main(int argc, char* argv[])
 {
+	s_argc = argc;
+	s_argv = argv;
+
 	@autoreleasepool
 	{
-		return UIApplicationMain(argc, argv, nil, NSStringFromClass([acl_app_delegate class]));
+		return UIApplicationMain(argc, argv, nil, NSStringFromClass([acl_ios_app_delegate class]));
 	}
 }

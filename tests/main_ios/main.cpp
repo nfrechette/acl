@@ -22,10 +22,12 @@
 // SOFTWARE.
 ////////////////////////////////////////////////////////////////////////////////
 
+#include "ios_app.h"
+
 #define CATCH_CONFIG_RUNNER
 #include "catch2.impl.h"
 
-int main(int argc, char* argv[])
+int run_ios_app(int argc, char* argv[])
 {
 	int result = Catch::Session().run(argc, argv);
 

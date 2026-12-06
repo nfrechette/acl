@@ -69,4 +69,7 @@ add_definitions(-DACL_USE_SJSON)
 # Set XCode properties
 set_property(TARGET ${PROJECT_NAME} PROPERTY XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.acl.acl-regression-tester")
 
-target_link_libraries(${PROJECT_NAME} "-framework CoreFoundation")
+target_link_libraries(${PROJECT_NAME} PRIVATE "-framework CoreFoundation")
+
+# Complete the launch of the app before the regression tests run
+setup_ios_app(${PROJECT_NAME})

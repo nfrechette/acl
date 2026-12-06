@@ -22,6 +22,8 @@
 // SOFTWARE.
 ////////////////////////////////////////////////////////////////////////////////
 
+#include "ios_app.h"
+
 #include <CoreFoundation/CoreFoundation.h>
 
 #include <cstdint>
@@ -98,8 +100,11 @@ static int read_metadata(std::vector<std::string>& out_configs, std::vector<std:
 	return result;
 }
 
-int main(int argc, char* argv[])
+int run_ios_app(int argc, char* argv[])
 {
+	(void)argc;
+	(void)argv;
+
 	std::vector<std::string> configs;
 	std::vector<std::string> clips;
 	int result = read_metadata(configs, clips);

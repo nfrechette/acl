@@ -46,7 +46,7 @@
                         <key>UISceneConfigurationName</key>
                         <string>Default Configuration</string>
                         <key>UISceneDelegateClassName</key>
-                        <string>acl_scene_delegate</string>
+                        <string>acl_ios_scene_delegate</string>
                     </dict>
                 </array>
             </dict>
