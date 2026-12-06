@@ -1,5 +1,8 @@
 project(acl_decompressor)
 
+# The app delegate is in Objective-C++
+enable_language(OBJCXX)
+
 # Google Benchmark
 set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "No need to run benchmark's tests" FORCE)
 add_subdirectory("${PROJECT_SOURCE_DIR}/../../../external/benchmark" google_benchmark)
@@ -45,7 +48,9 @@ create_source_groups("${ALL_COMMON_SOURCE_FILES}" ${PROJECT_SOURCE_DIR}/..)
 
 # Grab all of our main source files
 file(GLOB_RECURSE ALL_MAIN_SOURCE_FILES LIST_DIRECTORIES false
-	${PROJECT_SOURCE_DIR}/*.cpp)
+	${PROJECT_SOURCE_DIR}/*.h
+	${PROJECT_SOURCE_DIR}/*.cpp
+	${PROJECT_SOURCE_DIR}/*.mm)
 
 create_source_groups("${ALL_MAIN_SOURCE_FILES}" ${PROJECT_SOURCE_DIR})
 
@@ -67,7 +72,9 @@ add_definitions(-DACL_USE_SJSON)
 
 # Set XCode properties
 set_property(TARGET ${PROJECT_NAME} PROPERTY XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.acl.acl-decompressor")
+set_property(TARGET ${PROJECT_NAME} PROPERTY XCODE_ATTRIBUTE_CLANG_ENABLE_OBJC_ARC YES)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE "-framework CoreFoundation")
+target_link_libraries(${PROJECT_NAME} PRIVATE "-framework UIKit")
 
 set_target_properties(${PROJECT_NAME} PROPERTIES MACOSX_BUNDLE_INFO_PLIST ${PROJECT_SOURCE_DIR}/Info.plist.in)

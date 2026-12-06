@@ -99,6 +99,7 @@ See [migrating](docs/migrating.md) for the changes that can affect your code.
 *  Add the `-fast_math` option to `make.py` to compile the public headers with fast math, and a CI workflow that uses it
 *  On macOS and iOS, the decompression benchmark runs on a performance core
 *  On Linux and Android, the decompression benchmark runs on the allowed core with the highest maximum frequency. Before, the command-line tool used core 5 and the Android app used no fixed core
+*  Fix the iOS decompression benchmark: iOS stopped it after 20 seconds without a debugger (launch watchdog) and left a partial `benchmark_results.json`. The app now completes its launch, runs the benchmarks on a separate thread, and writes the results to a temporary file that it renames at the end
 
 ## 2.1.0
 
