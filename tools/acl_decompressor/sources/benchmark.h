@@ -42,6 +42,14 @@
 // Whether or not to enable BTB flushing (slow to compile)
 //#define ACL_IMPL_BENCHMARK_ENABLE_BTB_FLUSH
 
+// The number of other clips that the cold benchmark decompresses before each measurement.
+// In a game, the decompression of a clip usually follows the decompression of a different clip.
+// The other clips give the branch predictor the same type of history. The benchmark does not measure them.
+// With 0, the branch predictor holds only the history of the clip that the benchmark measures.
+#if !defined(ACL_IMPL_BENCHMARK_NUM_OTHER_CLIPS)
+	#define ACL_IMPL_BENCHMARK_NUM_OTHER_CLIPS 0
+#endif
+
 extern acl::ansi_allocator s_allocator;
 
 // Tells the OS to run the calling thread on a performance core, when the OS has a method for it.
