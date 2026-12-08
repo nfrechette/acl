@@ -10,7 +10,9 @@ This define prevents the usage of intrinsics unless explicitly requested by the 
 
 ### ACL_USE_POPCOUNT
 
-This enables the usage of the `POPCNT` intrinsics [when available](https://en.wikipedia.org/wiki/Bit_Manipulation_Instruction_Sets) on x86/x64 CPUs. It is currently not possible to determine at compile time when it is supported. For example *Haswell* CPUs have support for AVX2 but not `POPCNT`. The macro is automatically enabled on *Xbox One* but not yet on *PlayStation 4* (even though it is supported, contributions welcome).
+This macro makes ACL use the `popcnt` and `lzcnt` [instructions](https://en.wikipedia.org/wiki/X86_Bit_manipulation_instruction_set) on x86 and x64 processors, with all compiler flags. ACL defines it automatically on *Xbox One* but not yet on *PlayStation 4* (the processor supports it, contributions welcome).
+
+Without this macro, ACL uses each instruction when the flags of the compiler target it: `popcnt` with the x86-64-v2 level (`-march=x86-64-v2` or `/arch:AVX`, or with MSVC when `__SSE4_2__` is defined), and `lzcnt` with the x86-64-v3 level (`-march=x86-64-v3` or `/arch:AVX2`). Windows 11 requires `popcnt` but not `lzcnt`. See [configuration macros](configuration_macros.md).
 
 ### ACL_USE_SJSON
 

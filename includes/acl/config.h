@@ -82,18 +82,28 @@
 // You can disable deprecation warnings by defining ACL_NO_DEPRECATION
 //#define ACL_NO_DEPRECATION
 
-// x86 popcount/leading zero count intrinsic support can be enabled by defining ACL_USE_POPCOUNT
+// ACL uses the x86 popcnt instruction when the compiler targets it: with Clang and GCC when they define
+// __POPCNT__ (for example with -mpopcnt or -march=x86-64-v2), and with MSVC with /arch:AVX or later.
+// MSVC defines no macro for /arch:SSE4.2: with MSVC and SSE4.2, define __SSE4_2__ on the command line
+// (also define __SSE3__, __SSSE3__, and __SSE4_1__ for the SSE4 code of RTM).
+// ACL uses the x86 lzcnt instruction when the compiler targets it: with Clang and GCC when they define
+// __LZCNT__ (for example with -mlzcnt or -march=x86-64-v3), and with MSVC with /arch:AVX2 or later.
+// Windows 11 requires popcnt, but it does not require lzcnt.
+//
+// Define ACL_USE_POPCOUNT to use both popcnt and lzcnt with any compiler flags.
 // Note that this is a hardware feature and if the CPU does not support it, the
 // behavior is undefined. Make sure your platform supports it before enabling this.
+// On a CPU without lzcnt, the lzcnt instruction runs as bsr and returns a wrong result.
 // XboxOne and PlayStation 4 are both based on AMD Jaguar which supports this. New generations support it as well.
-// popcnt/lzcnt are a minimum requirement for Windows 11.
 //#define ACL_USE_POPCOUNT
 
 // x86 BMI intrinsic support can be enabled by defining ACL_BMI_INTRINSICS
+// ACL defines it when the compiler targets BMI: with Clang and GCC when they define __BMI__
+// (for example with -mbmi or -march=x86-64-v3), and with MSVC with /arch:AVX2 or later.
 // Note that this is a hardware feature and if the CPU does not support it, the
 // behavior is undefined. Make sure your platform supports it before enabling this.
 // XboxOne and PlayStation 4 are both based on AMD Jaguar which supports this. New generations support it as well.
-// BMI is a minimum requirement for Windows 11.
+// Windows 11 does not require BMI: some CPUs with AVX do not have it (for example Sandy Bridge and Ivy Bridge).
 //#define ACL_BMI_INTRINSICS
 
 // Disables usage of 8-wide AVX when AVX is enabled

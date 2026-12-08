@@ -26,11 +26,22 @@ ACL detects the SIMD instruction sets with RTM. These macros enable x86 and x64 
 
 | Macro | Effect |
 | --- | --- |
-| `ACL_USE_POPCOUNT` | Use the `popcnt` and `lzcnt` instructions to count bits. If the processor does not support them, the behavior is undefined. Windows 11 requires them. ACL defines this macro on Xbox One. |
-| `ACL_BMI_INTRINSICS` | Use the BMI instructions. If the processor does not support them, the behavior is undefined. Windows 11 requires them. ACL defines this macro on Xbox One, when the compiler defines `__BMI__` (for example with `-mbmi`), and with MSVC when AVX is enabled. |
+| `ACL_USE_POPCOUNT` | Use the `popcnt` and `lzcnt` instructions to count bits, with all compiler flags. If the processor does not support them, the behavior is undefined. A processor without `lzcnt` runs the instruction as `bsr`, which gives a wrong result. ACL defines this macro on Xbox One. |
+| `ACL_BMI_INTRINSICS` | Use the BMI instructions. If the processor does not support them, the behavior is undefined. ACL defines this macro on Xbox One, when the compiler defines `__BMI__` (for example with `-mbmi` or `-march=x86-64-v3`), and with MSVC with `/arch:AVX2` or later. |
 | `ACL_NO_8_WIDE_AVX` | Do not use the 8-wide AVX instructions when AVX is enabled. On older processors that split each 8-wide instruction in two (for example AMD Jaguar), the 4-wide code can be faster. |
 
 Both `ACL_USE_POPCOUNT` and `ACL_BMI_INTRINSICS` stop the compilation on a processor that is not x86 or x64.
+
+Without `ACL_USE_POPCOUNT`, ACL selects `popcnt` and `lzcnt` separately from the flags of the compiler:
+
+| Instruction | Clang and GCC | MSVC |
+| --- | --- | --- |
+| `popcnt` | The compiler defines `__POPCNT__` (for example with `-mpopcnt` or `-march=x86-64-v2`) | `/arch:AVX` or later, or `__SSE4_2__` is defined |
+| `lzcnt` | The compiler defines `__LZCNT__` (for example with `-mlzcnt` or `-march=x86-64-v3`) | `/arch:AVX2` or later |
+
+Windows 11 requires `popcnt`. It does not require `lzcnt` or BMI: some processors with AVX do not have them.
+
+MSVC defines no macro for `/arch:SSE4.2`. To use `popcnt` and the SSE4 code of RTM with MSVC without AVX, define `__SSE3__`, `__SSSE3__`, `__SSE4_1__`, and `__SSE4_2__` on the command line. `make.py -isa v2` does this. MSVC accepts the SSE4 intrinsics with all the `/arch` values.
 
 ## Decompression performance
 
