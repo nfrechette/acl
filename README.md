@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./docs/images/acl_banner.jpg" alt="Animation Compression Library" width="720" />
+</p>
+
 [![CLA assistant](https://cla-assistant.io/readme/badge/nfrechette/acl)](https://cla-assistant.io/nfrechette/acl)
 [![All Contributors](https://img.shields.io/github/all-contributors/nfrechette/acl)](CONTRIBUTORS.md)
 [![Build status](https://github.com/nfrechette/acl/actions/workflows/build_push.yml/badge.svg)](https://github.com/nfrechette/acl/actions)
