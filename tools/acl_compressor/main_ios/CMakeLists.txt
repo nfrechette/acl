@@ -46,3 +46,9 @@ endif()
 if(USE_SJSON)
 	add_definitions(-DACL_USE_SJSON)
 endif()
+
+# Set XCode properties
+set_property(TARGET ${PROJECT_NAME} PROPERTY XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.acl.acl-compressor")
+
+# Complete the launch of the app before the compressor runs
+setup_ios_app(${PROJECT_NAME})

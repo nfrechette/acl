@@ -1,3 +1,5 @@
+![Animation Compression Library](images/acl_banner.jpg)
+
 # Supported algorithms
 
 ACL aims to support a few core algorithms that are well suited for production use and other algorithms that are interesting to compare against.

@@ -38,9 +38,14 @@
 
 // See config.h for details on how to configure the hardware bitscan features for your project
 
-#if defined(ACL_USE_POPCOUNT)
+#if defined(ACL_IMPL_USE_POPCNT)
 	// The popcount intrinsic is enabled
 	#include <nmmintrin.h>
+#endif
+
+#if defined(ACL_IMPL_USE_LZCNT)
+	// The leading zero count intrinsic is enabled
+	#include <immintrin.h>
 #endif
 
 #if defined(ACL_BMI_INTRINSICS)
@@ -70,7 +75,7 @@ namespace acl
 	/// Counts the number of `1` bits (aka: pop-count)
 	ACL_NO_DISCARD inline uint64_t count_set_bits(uint64_t value)
 	{
-#if defined(ACL_USE_POPCOUNT)
+#if defined(ACL_IMPL_USE_POPCNT)
 	#if defined(RTM_ARCH_X86)
 		uint32_t count = _mm_popcnt_u32(static_cast<uint32_t>(value >> 32));
 		return count + _mm_popcnt_u32(static_cast<uint32_t>(value));
@@ -89,7 +94,7 @@ namespace acl
 	/// Counts the number of `1` bits (aka: pop-count)
 	ACL_NO_DISCARD inline uint32_t count_set_bits(uint32_t value)
 	{
-#if defined(ACL_USE_POPCOUNT)
+#if defined(ACL_IMPL_USE_POPCNT)
 		return _mm_popcnt_u32(value);
 #elif defined(RTM_NEON_INTRINSICS)
 		return static_cast<uint32_t>(vget_lane_u32(vpaddl_u16(vpaddl_u8(vcnt_u8(vcreate_u8(value)))), 0));
@@ -103,7 +108,7 @@ namespace acl
 	/// Counts the number of `1` bits (aka: pop-count)
 	ACL_NO_DISCARD inline uint16_t count_set_bits(uint16_t value)
 	{
-#if defined(ACL_USE_POPCOUNT)
+#if defined(ACL_IMPL_USE_POPCNT)
 		return static_cast<uint16_t>(_mm_popcnt_u32(value));
 #elif defined(RTM_NEON_INTRINSICS)
 		return static_cast<uint16_t>(vget_lane_u16(vpaddl_u8(vcnt_u8(vcreate_u8(value))), 0));
@@ -115,7 +120,7 @@ namespace acl
 	/// Counts the number of `1` bits (aka: pop-count)
 	ACL_NO_DISCARD inline uint8_t count_set_bits(uint8_t value)
 	{
-#if defined(ACL_USE_POPCOUNT)
+#if defined(ACL_IMPL_USE_POPCNT)
 		return static_cast<uint8_t>(_mm_popcnt_u32(value));
 #elif defined(RTM_NEON_INTRINSICS)
 		return static_cast<uint8_t>(vget_lane_u8(vcnt_u8(vcreate_u8(value)), 0));
@@ -127,7 +132,7 @@ namespace acl
 	/// Starting at the MSB, counts the number of leading zeros
 	ACL_NO_DISCARD inline uint32_t count_leading_zeros(uint32_t value)
 	{
-#if defined(ACL_USE_POPCOUNT)
+#if defined(ACL_IMPL_USE_LZCNT)
 		return _lzcnt_u32(value);
 #elif defined(RTM_COMPILER_MSVC)
 		unsigned long first_set_bit_index;
@@ -147,7 +152,7 @@ namespace acl
 	/// Starting at the MSB, counts the number of leading zeros
 	ACL_NO_DISCARD inline uint64_t count_leading_zeros(uint64_t value)
 	{
-#if defined(ACL_USE_POPCOUNT)
+#if defined(ACL_IMPL_USE_LZCNT)
 	#if defined(RTM_ARCH_X86)
 		uint32_t count = _lzcnt_u32(static_cast<uint32_t>(value >> 32));
 		if (count != 32)

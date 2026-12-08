@@ -416,12 +416,23 @@ namespace acl
 					// See 'initialize_v2'
 					quantization_size += 2 * sizeof(rtm::vqvf) * num_cached_transforms;
 
-					// See 'initialize_v2_runtime'
+					// See 'initialize_v2_clamped'
+					const bool can_clamp_scale = desc.track_type != track_type8::vqf || has_base;
+					if (can_clamp_scale)
+					{
+						quantization_size += 2 * sizeof(rtm::vqvf) * num_cached_transforms;
+						quantization_size += sizeof(rtm::vector4f) * num_cached_transforms;
+						quantization_size += 2 * sizeof(bool) * num_transforms;
+					}
+
+					// See 'initialize_v2_runtime' and 'initialize_v2_clamped_runtime'
 					if (needs_conversion)
 					{
 						quantization_size += 2 * metric_transform_size * num_cached_transforms;
 						quantization_size += metric_transform_size * (num_transforms + v2_adapter_policy::k_num_scratch_transforms);
 						quantization_size += sizeof(rtm::vqvf) * num_transforms;
+						if (can_clamp_scale)
+							quantization_size += 2 * metric_transform_size * num_cached_transforms;
 					}
 
 					// See 'initialize_v2_scale'

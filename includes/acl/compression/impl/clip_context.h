@@ -158,6 +158,14 @@ namespace acl
 
 			// The index of the dominant transform (current transform index for leaf transforms)
 			uint32_t dominant_transform_index;
+
+			// Minimum magnitude of each local scale component when we measure error, so a near-zero
+			// or zero scale does not hide errors between frames or during cross-blends.
+			// Equal to min(0.5 * max_abs_scale, 1.0) per axis, or 1.0 when max_abs_scale is at or below the threshold.
+			rtm::float3f scale_floor;
+
+			// True when at least one sample of this transform has a scale component below 'scale_floor'
+			bool needs_scale_clamp;
 		};
 
 		// Represents the working space for a clip (raw or lossy)

@@ -171,6 +171,13 @@ extern "C" jint Java_com_acl_decompressor_MainActivity_nativeMain(JNIEnv* env, j
 	int argc = 3;
 	char* argv[3] = { argv_0_executable_name, argv_1_benchmark_out, argv_2_benchmark_out_format };
 
+	// Pin the benchmark thread to the fastest core: the cores of a phone do not all have the same speed
+	if (!request_performance_core())
+	{
+		__android_log_print(ANDROID_LOG_ERROR, "acl", "Failed to pin the benchmark thread to a core");
+		return -1;
+	}
+
 	benchmark::Initialize(&argc, argv);
 
 	// Run benchmarks

@@ -293,7 +293,8 @@ jobs:
         compiler: [vs2026, vs2026-clang]
         build_config: [debug, release]
         cpu: [x86, x64, arm64, arm64ec]
-        simd: [-simd, -nosimd, -avx]
+        # -isa baseline builds with SSE2 only: the other x86 and x64 jobs use SSE4.2 or AVX
+        simd: [-simd, -nosimd, -avx, '-isa baseline']
         exclude:
           # Don't run arm64 with clang
           - compiler: vs2026-clang
@@ -307,6 +308,11 @@ jobs:
           # Don't run AVX with arm64ec
           - cpu: arm64ec
             simd: -avx
+          # The instruction set level is x86 and x64 only
+          - cpu: arm64
+            simd: '-isa baseline'
+          - cpu: arm64ec
+            simd: '-isa baseline'
     steps:
       - name: Git checkout
         uses: actions/checkout@v7

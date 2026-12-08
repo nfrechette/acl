@@ -22,9 +22,11 @@
 // SOFTWARE.
 ////////////////////////////////////////////////////////////////////////////////
 
+#include "ios_app.h"
+
 #include "acl_compressor.h"
 
-int main(int argc, char* argv[])
+int run_ios_app(int argc, char* argv[])
 {
 	return main_impl(argc, argv);
 }

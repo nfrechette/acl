@@ -48,19 +48,21 @@ namespace acl
 		/// Default scale value is 1.0
 		none				= 0,
 
-		/// Clip is in relative space, transform_mul or equivalent is used to combine them.
+		/// Clip is in relative space, `rtm::vqv_mul` or equivalent combines them.
 		/// Default scale value is 1.0
-		/// transform = transform_mul(additive_transform, base_transform)
+		/// `transform = rtm::vqv_mul(additive_transform, base_transform)`
 		relative			= 1,
 
-		/// Clip is in additive space where scale is combined with: base_scale * additive_scale
+		/// Clip is in additive space where scale is combined with: `base_scale * additive_scale`
+		/// Rotation is combined with: `rtm::quat_mul(additive_rotation, base_rotation)`
 		/// Default scale value is 1.0
-		/// transform = transform_add0(additive_transform, base_transform)
+		/// `transform = transform_add0(base_transform, additive_transform)`
 		additive0			= 2,
 
-		/// Clip is in additive space where scale is combined with: base_scale * (1.0 + additive_scale)
+		/// Clip is in additive space where scale is combined with: `base_scale * (1.0 + additive_scale)`
+		/// Rotation is combined with: `rtm::quat_mul(base_rotation, additive_rotation)`
 		/// Default scale value is 0.0
-		/// transform = transform_add1(additive_transform, base_transform)
+		/// `transform = transform_add1(base_transform, additive_transform)`
 		additive1			= 3,
 
 		/// Clip is combined with its base by a custom base adapter, see `itransform_base_adapter_t`.
@@ -151,7 +153,8 @@ namespace acl
 	}
 
 	/// Combines an additive transform with its base transform with the `additive0` format.
-	/// The scale is: base_scale * additive_scale.
+	/// The rotation is: `rtm::quat_mul(additive.rotation, base.rotation)`.
+	/// The scale is: `base_scale * additive_scale`.
 	ACL_NO_DISCARD inline rtm::vqvf RTM_SIMD_CALL transform_add0(rtm::vqvf_arg0 base, rtm::vqvf_arg1 additive)
 	{
 		const rtm::quatf rotation = rtm::quat_mul(additive.rotation, base.rotation);
@@ -161,22 +164,42 @@ namespace acl
 	}
 
 	/// Combines an additive transform with its base transform with the `additive1` format.
-	/// The scale is: base_scale * (1.0 + additive_scale).
+	/// The rotation is: `rtm::quat_mul(base.rotation, additive.rotation)`.
+	/// The scale is: `base_scale * (1.0 + additive_scale)`.
 	ACL_NO_DISCARD inline rtm::vqvf RTM_SIMD_CALL transform_add1(rtm::vqvf_arg0 base, rtm::vqvf_arg1 additive)
 	{
-		const rtm::quatf rotation = rtm::quat_mul(additive.rotation, base.rotation);
+		const rtm::quatf rotation = rtm::quat_mul(base.rotation, additive.rotation);
 		const rtm::vector4f translation = rtm::vector_add(additive.translation, base.translation);
 		const rtm::vector4f scale = rtm::vector_mul(rtm::vector_add(rtm::vector_set(1.0F), additive.scale), base.scale);
 		return rtm::vqv_set(rotation, translation, scale);
 	}
 
-	/// Combines an additive transform with its base transform with the `additive0` or `additive1` format.
+	/// Combines an additive transform with its base transform with the `additive0` format.
+	/// The rotation is: `rtm::quat_mul(additive.rotation, base.rotation)`.
 	/// The function ignores the scale and the scale of the result is 1.0.
-	ACL_NO_DISCARD inline rtm::vqvf RTM_SIMD_CALL transform_add_no_scale(rtm::vqvf_arg0 base, rtm::vqvf_arg1 additive)
+	ACL_NO_DISCARD inline rtm::vqvf RTM_SIMD_CALL transform_add0_no_scale(rtm::vqvf_arg0 base, rtm::vqvf_arg1 additive)
 	{
 		const rtm::quatf rotation = rtm::quat_mul(additive.rotation, base.rotation);
 		const rtm::vector4f translation = rtm::vector_add(additive.translation, base.translation);
 		return rtm::vqv_set(rotation, translation, rtm::vector_set(1.0F));
+	}
+
+	/// Combines an additive transform with its base transform with the `additive1` format.
+	/// The rotation is: `rtm::quat_mul(base.rotation, additive.rotation)`.
+	/// The function ignores the scale and the scale of the result is 1.0.
+	ACL_NO_DISCARD inline rtm::vqvf RTM_SIMD_CALL transform_add1_no_scale(rtm::vqvf_arg0 base, rtm::vqvf_arg1 additive)
+	{
+		const rtm::quatf rotation = rtm::quat_mul(base.rotation, additive.rotation);
+		const rtm::vector4f translation = rtm::vector_add(additive.translation, base.translation);
+		return rtm::vqv_set(rotation, translation, rtm::vector_set(1.0F));
+	}
+
+	/// Combines an additive transform with its base transform with the `additive0` format.
+	/// The function ignores the scale and the scale of the result is 1.0.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use transform_add0_no_scale or transform_add1_no_scale instead, to be removed in v2.3")
+	inline rtm::vqvf RTM_SIMD_CALL transform_add_no_scale(rtm::vqvf_arg0 base, rtm::vqvf_arg1 additive)
+	{
+		return transform_add0_no_scale(base, additive);
 	}
 
 	/// Combines an additive transform with its base transform with the given additive format.
@@ -204,8 +227,8 @@ namespace acl
 		default:
 		case additive_clip_format8::none:			return additive;
 		case additive_clip_format8::relative:		return rtm::vqv_mul_no_scale(additive, base);
-		case additive_clip_format8::additive0:		return transform_add_no_scale(base, additive);
-		case additive_clip_format8::additive1:		return transform_add_no_scale(base, additive);
+		case additive_clip_format8::additive0:		return transform_add0_no_scale(base, additive);
+		case additive_clip_format8::additive1:		return transform_add1_no_scale(base, additive);
 		}
 	}
 
@@ -216,6 +239,7 @@ namespace acl
 	}
 
 	/// Converts a transform into an additive transform with the `additive0` format.
+	/// The rotation is: `rtm::quat_mul(transform.rotation, rtm::quat_conjugate(base.rotation))`.
 	ACL_NO_DISCARD inline rtm::vqvf RTM_SIMD_CALL convert_to_additive0(rtm::vqvf_arg0 base, rtm::vqvf_arg1 transform)
 	{
 		const rtm::quatf rotation = rtm::quat_mul(transform.rotation, rtm::quat_conjugate(base.rotation));
@@ -225,9 +249,10 @@ namespace acl
 	}
 
 	/// Converts a transform into an additive transform with the `additive1` format.
+	/// The rotation is: `rtm::quat_mul(rtm::quat_conjugate(base.rotation), transform.rotation)`.
 	ACL_NO_DISCARD inline rtm::vqvf RTM_SIMD_CALL convert_to_additive1(rtm::vqvf_arg0 base, rtm::vqvf_arg1 transform)
 	{
-		const rtm::quatf rotation = rtm::quat_mul(transform.rotation, rtm::quat_conjugate(base.rotation));
+		const rtm::quatf rotation = rtm::quat_mul(rtm::quat_conjugate(base.rotation), transform.rotation);
 		const rtm::vector4f translation = rtm::vector_sub(transform.translation, base.translation);
 		const rtm::vector4f scale = rtm::vector_sub(rtm::vector_mul(transform.scale, rtm::vector_reciprocal(base.scale)), rtm::vector_set(1.0F));
 		return rtm::vqv_set(rotation, translation, scale);

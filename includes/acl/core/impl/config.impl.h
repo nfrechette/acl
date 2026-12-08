@@ -27,6 +27,10 @@
 // Included only once from config.h
 
 #include <rtm/impl/detect_arch.h>
+#include <rtm/impl/detect_compiler.h>
+
+// The code below tests the macros of the compiler directly. config.h is often the first header that a
+// translation unit includes, thus the SIMD macros of RTM (for example RTM_AVX_INTRINSICS) are not defined yet.
 
 // popcnt/lzcnt intrinsic support
 #if !defined(ACL_USE_POPCOUNT) && !defined(RTM_NO_INTRINSICS)
@@ -43,6 +47,28 @@
 	#endif
 #endif
 
+// ACL_IMPL_USE_POPCNT and ACL_IMPL_USE_LZCNT select the popcnt and lzcnt instructions separately.
+// x86-64-v2 (SSE4.2) has popcnt, but only x86-64-v3 (AVX2) has lzcnt. On a processor without lzcnt,
+// the lzcnt instruction runs as bsr and returns a wrong result: it does not fault.
+#if defined(ACL_USE_POPCOUNT)
+	// ACL_USE_POPCOUNT selects both instructions, as in previous releases
+	#define ACL_IMPL_USE_POPCNT
+	#define ACL_IMPL_USE_LZCNT
+#elif !defined(RTM_NO_INTRINSICS) && (defined(RTM_ARCH_X86) || defined(RTM_ARCH_X64))
+	// Clang and GCC define __POPCNT__ with -mpopcnt, -msse4.2, or -march=x86-64-v2 and later.
+	// MSVC does not define __POPCNT__: each processor with SSE4.2 or AVX has popcnt.
+	// MSVC defines __AVX__ with /arch:AVX, but it defines no macro for /arch:SSE4.2: the integration defines __SSE4_2__.
+	#if defined(__POPCNT__) || (defined(RTM_COMPILER_MSVC) && (defined(__SSE4_2__) || defined(__AVX__)))
+		#define ACL_IMPL_USE_POPCNT
+	#endif
+
+	// Clang and GCC define __LZCNT__ with -mlzcnt or -march=x86-64-v3 and later.
+	// MSVC does not define __LZCNT__: each processor with AVX2 has lzcnt.
+	#if defined(__LZCNT__) || (defined(RTM_COMPILER_MSVC) && defined(__AVX2__))
+		#define ACL_IMPL_USE_LZCNT
+	#endif
+#endif
+
 // BMI intrinsic support
 #if !defined(ACL_BMI_INTRINSICS) && !defined(RTM_NO_INTRINSICS)
 	// TODO: Enable this for other publicly available console defines as well
@@ -50,12 +76,12 @@
 		// Enable BMI type instructions on Xbox One
 		#define ACL_BMI_INTRINSICS
 	#elif defined(__BMI__)
-		// Clang and GCC define __BMI__ when -mbmi is used
+		// Clang and GCC define __BMI__ when -mbmi or -march=x86-64-v3 is used
 		#define ACL_BMI_INTRINSICS
-	#elif defined(RTM_AVX_INTRINSICS) && defined(RTM_COMPILER_MSVC)
-		// Enable BMI when AVX is enabled except with clang under Windows
-		// Note: It seems that the Clang toolchain with MSVC enables BMI only with AVX2 unlike
-		// MSVC which enables it with AVX
+	#elif defined(RTM_COMPILER_MSVC) && defined(__AVX2__)
+		// MSVC does not define __BMI__: each processor with AVX2 has BMI1.
+		// A processor with AVX but without AVX2 can lack BMI1 (for example Sandy Bridge and Ivy Bridge),
+		// and the andn instruction faults there.
 		#define ACL_BMI_INTRINSICS
 	#endif
 #endif

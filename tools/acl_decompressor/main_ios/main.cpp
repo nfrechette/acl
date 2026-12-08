@@ -22,16 +22,17 @@
 // SOFTWARE.
 ////////////////////////////////////////////////////////////////////////////////
 
+#include "ios_app.h"
+
 #include <CoreFoundation/CoreFoundation.h>
 
 #include <cstdint>
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <vector>
 #include <fstream>
 #include <sstream>
-
-#include <sjson/parser.h>
 
 #include <benchmark/benchmark.h>
 #include <sjson/parser.h>
@@ -88,8 +89,11 @@ static int read_clip(const std::string& clip_filename, std::vector<unsigned char
 	return out_buffer.empty() ? -1 : 0;
 }
 
-int main(int argc, char* argv[])
+int run_ios_app(int argc, char* argv[])
 {
+	(void)argc;
+	(void)argv;
+
 	// iOS cannot pin a thread to a core, the QoS class keeps the benchmark thread on a performance core
 	if (!request_performance_core())
 	{
@@ -107,7 +111,13 @@ int main(int argc, char* argv[])
 	std::strcpy(output_directory, getenv("HOME"));
 	std::strcat(output_directory, "/Documents");
 
+	// Google Benchmark writes the results as it runs. If the app stops before the end, a partial file remains.
+	// To prevent this, we write to a temporary file and rename it when all the benchmarks are done.
 	const std::string output_filename = std::string(output_directory) + "/benchmark_results.json";
+	const std::string tmp_output_filename = output_filename + ".tmp";
+
+	// Remove the results of the previous run: a stale file must not look like the output of this run
+	std::remove(output_filename.c_str());
 
 	std::vector<acl::compressed_tracks*> compressed_clips;
 	for (const std::string& clip : clips)
@@ -130,7 +140,7 @@ int main(int argc, char* argv[])
 	snprintf(argv_0_executable_name, sizeof(argv_0_executable_name), "iOS Bundle");
 
 	char argv_1_benchmark_out[2048];
-	snprintf(argv_1_benchmark_out, sizeof(argv_1_benchmark_out), "--benchmark_out=%s", output_filename.c_str());
+	snprintf(argv_1_benchmark_out, sizeof(argv_1_benchmark_out), "--benchmark_out=%s", tmp_output_filename.c_str());
 
 	char argv_2_benchmark_out_format[64];
 	snprintf(argv_2_benchmark_out_format, sizeof(argv_2_benchmark_out_format), "--benchmark_out_format=json");
@@ -142,6 +152,13 @@ int main(int argc, char* argv[])
 
 	// Run benchmarks
 	benchmark::RunSpecifiedBenchmarks();
+
+	// RunSpecifiedBenchmarks closes the output file before it returns
+	if (std::rename(tmp_output_filename.c_str(), output_filename.c_str()) != 0)
+	{
+		printf("Failed to rename %s to %s\n", tmp_output_filename.c_str(), output_filename.c_str());
+		return -1;
+	}
 
 	// Clean up
 	clear_benchmark_state();

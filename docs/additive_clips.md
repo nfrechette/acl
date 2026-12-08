@@ -53,9 +53,11 @@ This is the standard way to represent things in local space of something else. F
 
 *I couldn't come up with a better name for this, suggestions welcome!*
 
-Clips in this space have their rotations multiplied with the base, the translations are added, and the scale is combined as follow:
+In this format, ACL applies the additive rotation first and then the base rotation, adds the translations, and multiplies the scales:
 
-`scale = additive_scale * base_scale`
+*  `rotation = rtm::quat_mul(additive_rotation, base_rotation)` (in Hamilton order: `base_rotation * additive_rotation`)
+*  `translation = base_translation + additive_translation`
+*  `scale = base_scale * additive_scale`
 
 Among others, this mode is used by [ozz-animation](http://guillaumeblanc.github.io/ozz-animation/).
 
@@ -63,11 +65,13 @@ Among others, this mode is used by [ozz-animation](http://guillaumeblanc.github.
 
 *I couldn't come up with a better name for this, suggestions welcome!*
 
-Clips in this space have their rotations multiplied with the base, the translations are added, and the scale is combined as follow:
+In this format, ACL applies the base rotation first and then the additive rotation, adds the translations, and combines the scales with an offset from 1.0:
 
-`scale = (1.0 + additive_scale) * base_scale`
+*  `rotation = rtm::quat_mul(base_rotation, additive_rotation)` (in Hamilton order: `additive_rotation * base_rotation`)
+*  `translation = base_translation + additive_translation`
+*  `scale = base_scale * (1.0 + additive_scale)`
 
-This is the additive mode used by Unreal 4.
+This is the additive mode used by Unreal Engine.
 
 ## Custom base format
 

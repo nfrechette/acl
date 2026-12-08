@@ -12,6 +12,8 @@ site_dir: build/docs/site
 
 theme:
   name: material
+  logo: images/acl_logo.jpg
+  favicon: images/acl_logo.jpg
   features:
     - navigation.sections
     - navigation.top

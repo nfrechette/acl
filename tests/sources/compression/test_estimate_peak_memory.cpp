@@ -310,6 +310,17 @@ namespace
 TEST_CASE("estimate the peak memory usage of transform compression", "[compression][transform]")
 {
 	check_vqv_estimates(k_clip_shapes, get_transform_settings(), "default");
+
+	// A clip with a zero scale exercises the clamped v2 buffers
+	peak_allocator allocator;
+	track_array_vqvf zero_scale_tracks = make_vqv_clip(allocator, clip_shape_t{ 16, 32, false });
+	zero_scale_tracks[0][0].scale = rtm::vector_zero();
+
+	compression_settings settings = get_transform_settings();
+	check_estimate(allocator, zero_scale_tracks, settings, nullptr, "zero scale");
+
+	settings.transform_runtime_type = transform_runtime_type_t::matrix3x4f;
+	check_estimate(allocator, zero_scale_tracks, settings, nullptr, "zero scale matrix3x4f");
 }
 
 TEST_CASE("estimate the peak memory usage of transform compression with full precision formats", "[compression][transform]")

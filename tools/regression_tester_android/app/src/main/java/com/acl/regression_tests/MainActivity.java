@@ -16,7 +16,11 @@ public class MainActivity extends Activity {
 
 		TextView resultTextView = new TextView(this);
 
-		int result = nativeMain(getAssets());
+		// Optional intent extra: the number of threads that run the regression tests (default: one for each core)
+		// For example: adb shell am start -n "com.acl.regression_tests/com.acl.regression_tests.MainActivity" --ei num_threads 1
+		int numThreads = getIntent().getIntExtra("num_threads", 0);
+
+		int result = nativeMain(getAssets(), numThreads);
 
 		if (result == 0)
 			resultTextView.setText("Success!");
@@ -28,5 +32,5 @@ public class MainActivity extends Activity {
 		setContentView(resultTextView);
 	}
 
-	public native int nativeMain(AssetManager assetManager);
+	public native int nativeMain(AssetManager assetManager, int numThreads);
 }

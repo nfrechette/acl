@@ -59,3 +59,6 @@ add_definitions(-DACL_ALLOCATOR_TRACK_ALL_ALLOCATIONS)
 
 # Set XCode properties
 set_property(TARGET ${PROJECT_NAME} PROPERTY XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.acl.acl-unit-tests")
+
+# Complete the launch of the app before the tests run
+setup_ios_app(${PROJECT_NAME})

@@ -70,4 +70,5 @@ set_property(TARGET ${PROJECT_NAME} PROPERTY XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDEN
 
 target_link_libraries(${PROJECT_NAME} PRIVATE "-framework CoreFoundation")
 
-set_target_properties(${PROJECT_NAME} PROPERTIES MACOSX_BUNDLE_INFO_PLIST ${PROJECT_SOURCE_DIR}/Info.plist.in)
+# Complete the launch of the app before the benchmarks run
+setup_ios_app(${PROJECT_NAME})

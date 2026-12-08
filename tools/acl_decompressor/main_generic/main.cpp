@@ -82,10 +82,6 @@
 extern "C" __declspec(dllimport) int __stdcall IsDebuggerPresent();
 #endif
 
-#if defined(__linux__)
-#include <sched.h>
-#endif
-
 static bool is_sjson_file(const char* filename)
 {
 	const size_t filename_len = std::strlen(filename);
@@ -182,16 +178,12 @@ int main(int argc, char* argv[])
 	const DWORD_PTR logical_core_index = physical_core_index * 2;
 	SetProcessAffinityMask(GetCurrentProcess(), 1 << logical_core_index);
 #elif defined(__linux__)
-	// Use an arbitrary core that isn't 0
-	const int core_index = 5;
-
-	cpu_set_t mask;
-	CPU_ZERO(&mask);
-	CPU_SET(core_index, &mask);
-
-	const int status = sched_setaffinity(0, sizeof(mask), &mask);
-	if (status != 0)
+	// Pin the benchmark thread to the fastest core: on a phone, the cores do not all have the same speed
+	if (!request_performance_core())
+	{
+		printf("Failed to pin the benchmark thread to a core\n");
 		return -1;
+	}
 #elif defined(__APPLE__)
 	// macOS cannot pin a thread to a core, the QoS class keeps the benchmark thread on a performance core
 	if (!request_performance_core())

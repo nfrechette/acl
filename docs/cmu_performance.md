@@ -1,16 +1,14 @@
 # Carnegie-Mellon University database performance
 
-|                       | v2.1.0 | v2.0.0 | v1.3.0 |
+|                       | v2.2.0 | v2.1.0 | v2.0.0 |
 | --------------------- | ---------- | ---------- | ---------- |
-| **Compressed size**   | 65.66 MB | 72.14 MB | 71.00 MB |
-| **Compression ratio** | 21.77 : 1 | 19.81 : 1 | 20.13 : 1 |
-| **Compression time**  | 1m 45s | 1m 55s | 2m 22s |
-| **Compression speed**  | 13959.52 KB/sec | 12727.73 KB/sec | 10285.52 KB/sec |
-| **Max error**         | 0.0495 cm | 0.0725 cm | 0.0725 cm |
-| **Error 99<sup>th</sup> percentile** | 0.0089 cm | 0.0089 cm | 0.0089 cm |
-| **Samples below error threshold** | 99.96 % | 99.86 % | 99.86 % |
-
-*Note: Starting with v1.3.0 measurements have been made with a Ryzen 2950X CPU while prior versions used an Intel i7 6850K.*
+| **Compressed size**   | 66.58 MB | 65.66 MB | 72.14 MB |
+| **Compression ratio** | 21.47 : 1 | 21.77 : 1 | 19.81 : 1 |
+| **Compression time**  | 2m 51s | 1m 45s | 1m 55s |
+| **Compression speed**  | 8568.21 KB/sec | 13959.52 KB/sec | 12727.73 KB/sec |
+| **Max error**         | 0.0100 cm | 0.0495 cm | 0.0725 cm |
+| **Error 99<sup>th</sup> percentile** | 0.0092 cm | 0.0089 cm | 0.0089 cm |
+| **Samples below error threshold** | 100.00 % | 99.96 % | 99.86 % |
 
 # Data and method used
 

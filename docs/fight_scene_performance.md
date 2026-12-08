@@ -1,16 +1,14 @@
 # Matinee fight scene performance
 
-|                       | v2.1.0 | v2.0.0 | v1.3.0 |
+|                       | v2.2.0 | v2.1.0 | v2.0.0 |
 | --------------------- | --------- | --------- | --------- |
-| **Compressed size**   | 8.06 MB | 8.18 MB | 8.18 MB |
-| **Compression ratio** | 7.74 : 1 | 7.62 : 1 | 7.63 : 1 |
-| **Compression time**  | 5.27s | 3.86s | 4.89s |
-| **Compression speed**  | 12125.77 KB/sec | 16534.75 KB/sec | 13074.59 KB/sec |
-| **Max error**         | 0.0235 cm | 0.0635 cm | 0.0634 cm |
-| **Error 99<sup>th</sup> percentile** | 0.0094 cm | 0.0201 cm | 0.0201 cm |
-| **Samples below error threshold** | 99.94 % | 97.91 % | 97.90 % |
-
-*Note: Starting with v1.3.0 measurements have been made with a Ryzen 2950X CPU while prior versions used an Intel i7 6850K.*
+| **Compressed size**   | 7.77 MB | 8.06 MB | 8.18 MB |
+| **Compression ratio** | 8.03 : 1 | 7.74 : 1 | 7.62 : 1 |
+| **Compression time**  | 10.45s | 5.27s | 3.86s |
+| **Compression speed**  | 6114.78 KB/sec | 12125.77 KB/sec | 16534.75 KB/sec |
+| **Max error**         | 0.0100 cm | 0.0235 cm | 0.0635 cm |
+| **Error 99<sup>th</sup> percentile** | 0.0095 cm | 0.0094 cm | 0.0201 cm |
+| **Samples below error threshold** | 100.00 % | 99.94 % | 97.91 % |
 
 # Data and method used
 

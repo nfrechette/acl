@@ -70,14 +70,15 @@ namespace acl
 
 			// Seeking related data
 			float interpolation_alpha = 0.0F;								//  12 |  16
-			float sample_time = 0.0F;										//  16 |  20
+			float constant_interpolation_alpha = 0.0F;						//  16 |  20
+			float sample_time = 0.0F;										//  20 |  24
 
-			uint32_t key_frame_bit_offsets[2] = { 0 };						//  20 |  24	// Variable quantization
+			uint32_t key_frame_bit_offsets[2] = { 0 };						//  24 |  28	// Variable quantization
 
-			uint8_t looping_policy = 0;										//  28 |  32
-			uint8_t rounding_policy = 0;									//  29 |  33
+			uint8_t looping_policy = 0;										//  32 |  36
+			uint8_t rounding_policy = 0;									//  33 |  37
 
-			uint8_t padding_tail[sizeof(void*) == 4 ? 34 : 30] = { 0 };		//  30 |  34
+			uint8_t padding_tail[sizeof(void*) == 4 ? 30 : 26] = { 0 };		//  34 |  38
 
 			//////////////////////////////////////////////////////////////////////////
 
@@ -216,6 +217,9 @@ namespace acl
 			uint32_t key_frame1;
 			find_linear_interpolation_samples_with_sample_rate(header.num_samples, header.sample_rate, sample_time, rounding_policy, looping_policy_, key_frame0, key_frame1, context.interpolation_alpha);
 
+			if (decompression_settings_type::are_extended_samples_supported() && header.get_has_extended_samples())
+				context.constant_interpolation_alpha = acl_impl::find_constant_interpolation_alpha(sample_time, header.sample_rate, key_frame0, context.interpolation_alpha, rounding_policy);
+
 			context.rounding_policy = static_cast<uint8_t>(rounding_policy);
 
 			const acl_impl::scalar_tracks_header& scalars_header = acl_impl::get_scalar_tracks_header(*context.tracks);
@@ -295,21 +299,36 @@ namespace acl
 
 			const acl_impl::scalar_tracks_header& scalars_header = acl_impl::get_scalar_tracks_header(*context.tracks);
 			const rtm::scalarf interpolation_alpha = rtm::scalar_set(context.interpolation_alpha);
+			const rtm::scalarf constant_interpolation_alpha = rtm::scalar_set(context.constant_interpolation_alpha);
 
 			const sample_rounding_policy rounding_policy = static_cast<sample_rounding_policy>(context.rounding_policy);
 
 			float interpolation_alpha_per_policy[k_num_sample_rounding_policies] = {};
+			float constant_alpha_per_policy[k_num_sample_rounding_policies] = {};
 			if (decompression_settings_type::is_per_track_rounding_supported())
 			{
 				const float alpha = context.interpolation_alpha;
 				const float no_rounding_alpha = apply_rounding_policy(alpha, sample_rounding_policy::none);
+				const float floor_alpha = apply_rounding_policy(alpha, sample_rounding_policy::floor);
+				const float ceil_alpha = apply_rounding_policy(alpha, sample_rounding_policy::ceil);
+				const float nearest_alpha = apply_rounding_policy(alpha, sample_rounding_policy::nearest);
 
 				interpolation_alpha_per_policy[static_cast<int>(sample_rounding_policy::none)] = no_rounding_alpha;
-				interpolation_alpha_per_policy[static_cast<int>(sample_rounding_policy::floor)] = apply_rounding_policy(alpha, sample_rounding_policy::floor);
-				interpolation_alpha_per_policy[static_cast<int>(sample_rounding_policy::ceil)] = apply_rounding_policy(alpha, sample_rounding_policy::ceil);
-				interpolation_alpha_per_policy[static_cast<int>(sample_rounding_policy::nearest)] = apply_rounding_policy(alpha, sample_rounding_policy::nearest);
+				interpolation_alpha_per_policy[static_cast<int>(sample_rounding_policy::floor)] = floor_alpha;
+				interpolation_alpha_per_policy[static_cast<int>(sample_rounding_policy::ceil)] = ceil_alpha;
+				interpolation_alpha_per_policy[static_cast<int>(sample_rounding_policy::nearest)] = nearest_alpha;
 				// We'll assert if we attempt to use this, but in case they are skipped/disabled, we interpolate
 				interpolation_alpha_per_policy[static_cast<int>(sample_rounding_policy::per_track)] = no_rounding_alpha;
+
+				if (decompression_settings_type::are_extended_samples_supported())
+				{
+					const float constant_none_alpha = context.constant_interpolation_alpha;
+					constant_alpha_per_policy[static_cast<int>(sample_rounding_policy::none)] = constant_none_alpha;
+					constant_alpha_per_policy[static_cast<int>(sample_rounding_policy::floor)] = floor_alpha;
+					constant_alpha_per_policy[static_cast<int>(sample_rounding_policy::ceil)] = ceil_alpha;
+					constant_alpha_per_policy[static_cast<int>(sample_rounding_policy::nearest)] = nearest_alpha;
+					constant_alpha_per_policy[static_cast<int>(sample_rounding_policy::per_track)] = constant_none_alpha;
+				}
 			}
 
 			const acl_impl::track_metadata* per_track_metadata = scalars_header.get_track_metadata();
@@ -343,12 +362,15 @@ namespace acl
 				const uint32_t num_bits_per_component = num_bits_at_bit_rate[bit_rate];
 
 				rtm::scalarf alpha = interpolation_alpha;
+				rtm::scalarf constant_alpha = constant_interpolation_alpha;
 				if (decompression_settings_type::is_per_track_rounding_supported())
 				{
 					const sample_rounding_policy rounding_policy_ = writer.get_rounding_policy(rounding_policy, track_index);
 					ACL_ASSERT(rounding_policy_ != sample_rounding_policy::per_track, "track_writer::get_rounding_policy() cannot return per_track");
 
 					alpha = rtm::scalar_set(interpolation_alpha_per_policy[static_cast<int>(rounding_policy_)]);
+					if (decompression_settings_type::are_extended_samples_supported())
+						constant_alpha = rtm::scalar_set(constant_alpha_per_policy[static_cast<int>(rounding_policy_)]);
 				}
 
 				if (track_type == track_type8::float1f && decompression_settings_type::is_track_type_supported(track_type8::float1f))
@@ -390,7 +412,7 @@ namespace acl
 							range_values += 2;
 						}
 
-						value = rtm::scalar_lerp(value0, value1, apply_sample_interpolator(alpha, interpolator));
+						value = rtm::scalar_lerp(value0, value1, interpolator == sample_interpolator_t::constant ? constant_alpha : alpha);
 
 						const uint32_t num_sample_bits = num_bits_per_component;
 						track_bit_offset0 += num_sample_bits;
@@ -439,7 +461,7 @@ namespace acl
 							range_values += 4;
 						}
 
-						value = rtm::vector_lerp(value0, value1, apply_sample_interpolator(alpha, interpolator));
+						value = rtm::vector_lerp(value0, value1, interpolator == sample_interpolator_t::constant ? constant_alpha : alpha);
 
 						const uint32_t num_sample_bits = num_bits_per_component * 2;
 						track_bit_offset0 += num_sample_bits;
@@ -488,7 +510,7 @@ namespace acl
 							range_values += 6;
 						}
 
-						value = rtm::vector_lerp(value0, value1, apply_sample_interpolator(alpha, interpolator));
+						value = rtm::vector_lerp(value0, value1, interpolator == sample_interpolator_t::constant ? constant_alpha : alpha);
 
 						const uint32_t num_sample_bits = num_bits_per_component * 3;
 						track_bit_offset0 += num_sample_bits;
@@ -537,7 +559,7 @@ namespace acl
 							range_values += 8;
 						}
 
-						value = rtm::vector_lerp(value0, value1, apply_sample_interpolator(alpha, interpolator));
+						value = rtm::vector_lerp(value0, value1, interpolator == sample_interpolator_t::constant ? constant_alpha : alpha);
 
 						const uint32_t num_sample_bits = num_bits_per_component * 4;
 						track_bit_offset0 += num_sample_bits;
@@ -586,7 +608,7 @@ namespace acl
 							range_values += 8;
 						}
 
-						value = rtm::vector_lerp(value0, value1, apply_sample_interpolator(alpha, interpolator));
+						value = rtm::vector_lerp(value0, value1, interpolator == sample_interpolator_t::constant ? constant_alpha : alpha);
 
 						const uint32_t num_sample_bits = num_bits_per_component * 4;
 						track_bit_offset0 += num_sample_bits;
@@ -626,13 +648,20 @@ namespace acl
 			const scalar_tracks_header& scalars_header = get_scalar_tracks_header(*context.tracks);
 
 			rtm::scalarf interpolation_alpha = rtm::scalar_set(context.interpolation_alpha);
+			rtm::scalarf constant_interpolation_alpha = rtm::scalar_set(context.constant_interpolation_alpha);
 			if (decompression_settings_type::is_per_track_rounding_supported())
 			{
 				const sample_rounding_policy rounding_policy = static_cast<sample_rounding_policy>(context.rounding_policy);
 				const sample_rounding_policy rounding_policy_ = writer.get_rounding_policy(rounding_policy, track_index);
 				ACL_ASSERT(rounding_policy_ != sample_rounding_policy::per_track, "track_writer::get_rounding_policy() cannot return per_track");
 
-				interpolation_alpha = rtm::scalar_set(apply_rounding_policy(context.interpolation_alpha, rounding_policy_));
+				const float alpha = apply_rounding_policy(context.interpolation_alpha, rounding_policy_);
+				interpolation_alpha = rtm::scalar_set(alpha);
+				if (decompression_settings_type::are_extended_samples_supported())
+				{
+					const bool use_constant_none = rounding_policy_ == sample_rounding_policy::none || rounding_policy_ == sample_rounding_policy::per_track;
+					constant_interpolation_alpha = rtm::scalar_set(use_constant_none ? context.constant_interpolation_alpha : alpha);
+				}
 			}
 
 			const compressed_tracks_version16 version = context.get_version();
@@ -710,7 +739,7 @@ namespace acl
 						value1 = rtm::scalar_mul_add(value1, range_extent, range_min);
 					}
 
-					value = rtm::scalar_lerp(value0, value1, apply_sample_interpolator(interpolation_alpha, interpolator));
+					value = rtm::scalar_lerp(value0, value1, interpolator == sample_interpolator_t::constant ? constant_interpolation_alpha : interpolation_alpha);
 				}
 
 				writer.write_float1(track_index, value);
@@ -749,7 +778,7 @@ namespace acl
 						value1 = rtm::vector_mul_add(value1, range_extent, range_min);
 					}
 
-					value = rtm::vector_lerp(value0, value1, apply_sample_interpolator(interpolation_alpha, interpolator));
+					value = rtm::vector_lerp(value0, value1, interpolator == sample_interpolator_t::constant ? constant_interpolation_alpha : interpolation_alpha);
 				}
 
 				writer.write_float2(track_index, value);
@@ -788,7 +817,7 @@ namespace acl
 						value1 = rtm::vector_mul_add(value1, range_extent, range_min);
 					}
 
-					value = rtm::vector_lerp(value0, value1, apply_sample_interpolator(interpolation_alpha, interpolator));
+					value = rtm::vector_lerp(value0, value1, interpolator == sample_interpolator_t::constant ? constant_interpolation_alpha : interpolation_alpha);
 				}
 
 				writer.write_float3(track_index, value);
@@ -827,7 +856,7 @@ namespace acl
 						value1 = rtm::vector_mul_add(value1, range_extent, range_min);
 					}
 
-					value = rtm::vector_lerp(value0, value1, apply_sample_interpolator(interpolation_alpha, interpolator));
+					value = rtm::vector_lerp(value0, value1, interpolator == sample_interpolator_t::constant ? constant_interpolation_alpha : interpolation_alpha);
 				}
 
 				writer.write_float4(track_index, value);
@@ -866,7 +895,7 @@ namespace acl
 						value1 = rtm::vector_mul_add(value1, range_extent, range_min);
 					}
 
-					value = rtm::vector_lerp(value0, value1, apply_sample_interpolator(interpolation_alpha, interpolator));
+					value = rtm::vector_lerp(value0, value1, interpolator == sample_interpolator_t::constant ? constant_interpolation_alpha : interpolation_alpha);
 				}
 
 				writer.write_vector4(track_index, value);

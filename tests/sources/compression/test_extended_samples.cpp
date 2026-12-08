@@ -201,7 +201,7 @@ namespace
 		REQUIRE(tracks != nullptr);
 
 		const track_metadata* per_track_metadata = get_scalar_tracks_header(*tracks).get_track_metadata();
-		CHECK(get_tracks_header(*tracks).get_has_extended_samples());
+		CHECK(tracks->has_extended_samples());
 		CHECK(per_track_metadata[0].get_sample_interpolation_mode() == sample_interpolation_mode_t::mixed);
 		CHECK(per_track_metadata[0].get_bit_rate() != 0);
 
@@ -508,7 +508,7 @@ namespace
 			CHECK(per_track_metadata[0].get_sample_interpolation_mode() == test_case.expected_mode);
 
 			// Only a track with a linear mode has no extended samples
-			CHECK(get_tracks_header(*tracks).get_has_extended_samples() == (test_case.expected_mode != sample_interpolation_mode_t::linear));
+			CHECK(tracks->has_extended_samples() == (test_case.expected_mode != sample_interpolation_mode_t::linear));
 
 			// The output must not change: the decompressed values must match the raw values
 			const track_type8 track_type = raw_tracks.get_track_type();
@@ -580,4 +580,255 @@ TEST_CASE("extended samples mode float1f", "[compression][extended_samples]")
 TEST_CASE("extended samples mode float4f", "[compression][extended_samples]")
 {
 	test_extended_samples_mode<track_array_float4f_ex>();
+}
+
+TEST_CASE("has_extended_samples transform tracks", "[compression][extended_samples]")
+{
+	ansi_allocator allocator;
+
+	track_desc_transformf desc;
+	desc.output_index = 0;
+
+	track_vqvf track_ = track_vqvf::make_reserve(desc, allocator, k_num_samples, k_sample_rate);
+	for (uint32_t sample_index = 0; sample_index < k_num_samples; ++sample_index)
+		track_[sample_index] = rtm::vqv_identity();
+
+	track_array_vqvf raw_tracks(allocator, 1);
+	raw_tracks[0] = std::move(track_);
+
+	const compression_settings settings = get_default_compression_settings();
+	output_stats stats;
+	compressed_tracks* tracks = nullptr;
+	const error_result result = compress_track_list(allocator, raw_tracks, settings, tracks, stats);
+	REQUIRE(result.empty());
+	REQUIRE(tracks != nullptr);
+
+	CHECK(!tracks->has_extended_samples());
+
+	allocator.deallocate(tracks, tracks->get_size());
+}
+
+TEST_CASE("extended samples constant steps on exact frame times", "[compression][extended_samples]")
+{
+	ansi_allocator allocator;
+
+	// 64 samples at 30 Hz: frame 63 (the last sample) rounds down to 62.9999962 in float.
+	// 16 samples at 30000 / 1001 Hz: frames 1, 2, 4, ... round down in float.
+	const struct
+	{
+		uint32_t num_samples;
+		float sample_rate;
+	} configs[] =
+	{
+		{ 64, 30.0F },
+		{ 16, 30000.0F / 1001.0F },
+	};
+
+	for (const auto& config : configs)
+	{
+		INFO("num_samples: " << config.num_samples << ", sample_rate: " << config.sample_rate);
+
+		track_desc_scalarf desc0;
+		desc0.output_index = 0;
+		desc0.precision = 0.0001F;
+
+		track_desc_scalarf desc1 = desc0;
+		desc1.output_index = 1;
+
+		// Track 0 is constant on each sample, track 1 is linear on each sample
+		track_float1f_ex track0 = track_float1f_ex::make_reserve(desc0, allocator, config.num_samples, config.sample_rate);
+		track_float1f_ex track1 = track_float1f_ex::make_reserve(desc1, allocator, config.num_samples, config.sample_rate);
+		for (uint32_t sample_index = 0; sample_index < config.num_samples; ++sample_index)
+		{
+			const float value = float(sample_index) * 2.0F + 1.0F;
+			set_sample(track0[sample_index], sample_interpolator_t::constant, value);
+			set_sample(track1[sample_index], sample_interpolator_t::linear, value);
+		}
+
+		track_array_float1f_ex raw_tracks(allocator, 2);
+		raw_tracks[0] = std::move(track0);
+		raw_tracks[1] = std::move(track1);
+
+		const compression_settings settings = get_default_compression_settings();
+		output_stats stats;
+		compressed_tracks* tracks = nullptr;
+		const error_result result = compress_track_list(allocator, raw_tracks, settings, tracks, stats);
+		REQUIRE(result.empty());
+		REQUIRE(tracks != nullptr);
+		CHECK(tracks->has_extended_samples());
+
+		decompression_context<default_scalar_decompression_settings> context;
+		REQUIRE(context.initialize(*tracks));
+
+		decompression_context<debug_scalar_decompression_settings> debug_context;
+		REQUIRE(debug_context.initialize(*tracks));
+
+		debug_track_writer raw_tracks_writer(allocator, track_type8::float1f, 2);
+		debug_track_writer raw_track_writer(allocator, track_type8::float1f, 2);
+		debug_track_writer lossy_tracks_writer(allocator, track_type8::float1f, 2);
+		debug_track_writer lossy_track_writer(allocator, track_type8::float1f, 2);
+		debug_track_writer_per_track_rounding per_track_writer(allocator, track_type8::float1f, 2);
+		per_track_writer.rounding_policy = sample_rounding_policy::none;
+
+		const float duration = tracks->get_finite_duration();
+
+		for (uint32_t sample_index = 0; sample_index < config.num_samples; ++sample_index)
+		{
+			INFO("sample_index: " << sample_index);
+
+			const float sample_time = rtm::scalar_min(float(sample_index) / config.sample_rate, duration);
+			const float expected_value = float(sample_index) * 2.0F + 1.0F;
+
+			raw_tracks.sample_tracks(sample_time, sample_rounding_policy::none, raw_tracks_writer);
+			raw_tracks.sample_track(0, sample_time, sample_rounding_policy::none, raw_track_writer);
+
+			context.seek(sample_time, sample_rounding_policy::none);
+			context.decompress_tracks(lossy_tracks_writer);
+			context.decompress_track(0, lossy_track_writer);
+
+			debug_context.seek(sample_time, sample_rounding_policy::per_track);
+			debug_context.decompress_tracks(per_track_writer);
+
+			CHECK(rtm::scalar_near_equal(raw_tracks_writer.read_float1(0), expected_value, k_value_threshold));
+			CHECK(rtm::scalar_near_equal(raw_track_writer.read_float1(0), expected_value, k_value_threshold));
+			CHECK(rtm::scalar_near_equal(lossy_tracks_writer.read_float1(0), expected_value, k_value_threshold));
+			CHECK(rtm::scalar_near_equal(lossy_track_writer.read_float1(0), expected_value, k_value_threshold));
+			CHECK(rtm::scalar_near_equal(per_track_writer.read_float1(0), expected_value, k_value_threshold));
+
+			// Track 1 (linear) must also stay near the sample value
+			CHECK(rtm::scalar_near_equal(lossy_tracks_writer.read_float1(1), expected_value, k_value_threshold));
+
+			// A time genuinely before the step must hold the previous sample value
+			if (sample_index > 0)
+			{
+				const float before_time = (float(sample_index) - 0.01F) / config.sample_rate;
+				const float previous_value = float(sample_index - 1) * 2.0F + 1.0F;
+
+				raw_tracks.sample_tracks(before_time, sample_rounding_policy::none, raw_tracks_writer);
+				context.seek(before_time, sample_rounding_policy::none);
+				context.decompress_tracks(lossy_tracks_writer);
+
+				CHECK(rtm::scalar_near_equal(raw_tracks_writer.read_float1(0), previous_value, k_value_threshold));
+				CHECK(rtm::scalar_near_equal(lossy_tracks_writer.read_float1(0), previous_value, k_value_threshold));
+			}
+		}
+
+		// Past duration clamps to the last sample and must return it
+		const float past_duration = duration + 1.0F;
+		const float last_value = float(config.num_samples - 1) * 2.0F + 1.0F;
+
+		raw_tracks.sample_tracks(past_duration, sample_rounding_policy::none, raw_tracks_writer);
+		raw_tracks.sample_track(0, past_duration, sample_rounding_policy::none, raw_track_writer);
+		context.seek(past_duration, sample_rounding_policy::none);
+		context.decompress_tracks(lossy_tracks_writer);
+		context.decompress_track(0, lossy_track_writer);
+
+		CHECK(rtm::scalar_near_equal(raw_tracks_writer.read_float1(0), last_value, k_value_threshold));
+		CHECK(rtm::scalar_near_equal(raw_track_writer.read_float1(0), last_value, k_value_threshold));
+		CHECK(rtm::scalar_near_equal(lossy_tracks_writer.read_float1(0), last_value, k_value_threshold));
+		CHECK(rtm::scalar_near_equal(lossy_track_writer.read_float1(0), last_value, k_value_threshold));
+
+		allocator.deallocate(tracks, tracks->get_size());
+	}
+}
+
+TEST_CASE("extended samples wrap at duration with float rounding", "[compression][extended_samples]")
+{
+	ansi_allocator allocator;
+
+	// 63 samples at 30 Hz with wrap: duration is 63.0 / 30.0, whose product is 62.9999962.
+	constexpr uint32_t num_samples = 63;
+	constexpr float sample_rate = 30.0F;
+
+	track_desc_scalarf desc;
+	desc.output_index = 0;
+	desc.precision = 0.0001F;
+
+	track_float1f_ex track_ = track_float1f_ex::make_reserve(desc, allocator, num_samples, sample_rate);
+	for (uint32_t sample_index = 0; sample_index < num_samples; ++sample_index)
+		set_sample(track_[sample_index], sample_interpolator_t::constant, float(sample_index) + 1.0F);
+
+	track_array_float1f_ex raw_tracks(allocator, 1);
+	raw_tracks[0] = std::move(track_);
+	raw_tracks.set_looping_policy(sample_looping_policy::wrap);
+
+	const compression_settings settings = get_default_compression_settings();
+	output_stats stats;
+	compressed_tracks* tracks = nullptr;
+	const error_result result = compress_track_list(allocator, raw_tracks, settings, tracks, stats);
+	REQUIRE(result.empty());
+	REQUIRE(tracks != nullptr);
+	CHECK(tracks->get_looping_policy() == sample_looping_policy::wrap);
+
+	decompression_context<default_scalar_decompression_settings> context;
+	REQUIRE(context.initialize(*tracks));
+
+	debug_track_writer raw_writer(allocator, track_type8::float1f, 1);
+	debug_track_writer lossy_writer(allocator, track_type8::float1f, 1);
+	debug_track_writer lossy_track_writer(allocator, track_type8::float1f, 1);
+
+	const float duration = tracks->get_finite_duration();
+	const float first_value = 1.0F;
+
+	raw_tracks.sample_tracks(duration, sample_rounding_policy::none, raw_writer);
+	context.seek(duration, sample_rounding_policy::none);
+	context.decompress_tracks(lossy_writer);
+	context.decompress_track(0, lossy_track_writer);
+
+	CHECK(rtm::scalar_near_equal(raw_writer.read_float1(0), first_value, k_value_threshold));
+	CHECK(rtm::scalar_near_equal(lossy_writer.read_float1(0), first_value, k_value_threshold));
+	CHECK(rtm::scalar_near_equal(lossy_track_writer.read_float1(0), first_value, k_value_threshold));
+
+	allocator.deallocate(tracks, tracks->get_size());
+}
+
+TEST_CASE("find_constant_interpolation_alpha large sample indices", "[core][utils]")
+{
+	// At 2^22 and 2^23, the next integer is within 1-2 ULPs, yet alpha is 0.0 (exact integer).
+	CHECK(find_constant_interpolation_alpha(4194304.0F, 1.0F, 4194304, 0.0F, sample_rounding_policy::none) == 0.0F);
+	CHECK(find_constant_interpolation_alpha(8388608.0F, 1.0F, 8388608, 0.0F, sample_rounding_policy::none) == 0.0F);
+}
+
+TEST_CASE("scalar decompression with extended samples disabled", "[compression][extended_samples]")
+{
+	struct linear_only_settings : public default_scalar_decompression_settings
+	{
+		static constexpr bool are_extended_samples_supported() { return false; }
+		static constexpr bool is_per_track_rounding_supported() { return true; }
+	};
+
+	ansi_allocator allocator;
+
+	track_desc_scalarf desc;
+	desc.output_index = 0;
+	desc.precision = 0.0001F;
+
+	track_float1f track_ = track_float1f::make_reserve(desc, allocator, k_num_samples, k_sample_rate);
+	for (uint32_t sample_index = 0; sample_index < k_num_samples; ++sample_index)
+		track_[sample_index] = k_sample_values[sample_index];
+
+	track_array_float1f raw_tracks(allocator, 1);
+	raw_tracks[0] = std::move(track_);
+
+	const compression_settings settings = get_default_compression_settings();
+	output_stats stats;
+	compressed_tracks* tracks = nullptr;
+	REQUIRE(compress_track_list(allocator, raw_tracks, settings, tracks, stats).empty());
+	REQUIRE(tracks != nullptr);
+	CHECK(!tracks->has_extended_samples());
+
+	decompression_context<linear_only_settings> context;
+	REQUIRE(context.initialize(*tracks));
+
+	debug_track_writer_per_track_rounding writer(allocator, track_type8::float1f, 1);
+	writer.rounding_policy = sample_rounding_policy::none;
+
+	context.seek(0.1F, sample_rounding_policy::per_track);
+	context.decompress_tracks(writer);
+	CHECK(rtm::scalar_near_equal(writer.read_float1(0), 2.6F, k_value_threshold));
+
+	context.decompress_track(0, writer);
+	CHECK(rtm::scalar_near_equal(writer.read_float1(0), 2.6F, k_value_threshold));
+
+	allocator.deallocate(tracks, tracks->get_size());
 }

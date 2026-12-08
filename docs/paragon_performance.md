@@ -1,20 +1,14 @@
 # Paragon database performance
 
-|                       | v2.1.0 | v2.0.0 | v1.3.0 |
+|                       | v2.2.0 | v2.1.0 | v2.0.0 |
 | --------------------- | ------------- | ------------- | ------------- |
-| **Compressed size**   | 181.25 MB | 208.93 MB | 208.32 MB |
-| **Compression ratio** | 23.59 : 1 | 20.47 : 1 | 20.53 : 1 |
-| **Compression time**  | 22m 40.51s | 8m 10.69s | 10m 23.05s |
-| **Compression speed**  | 3218.44 KB/sec | 8923.56 KB/sec | 7027.87 KB/sec |
-| **Max error**         | 3.9834 cm | 4.1029 cm | 2.8669 cm |
-| **Error 99<sup>th</sup> percentile** | 0.0096 cm | 0.0099 cm | 0.0099 cm |
-| **Samples below error threshold** | 99.52 % | 99.04 % | 99.04 % |
-
-Notes:
-
-*  The error is unusually high and above **1 cm** for **4** exotic clips
-*  Starting with v1.3.0 measurements have been made with a Ryzen 2950X CPU while prior versions used an Intel i7 6850K.
-*  Even though the 'max error' appears to have increased significantly in 2.0.0, the error is not visible to the naked eye due to the exotic nature of the clip it happens in
+| **Compressed size**   | 166.10 MB | 181.25 MB | 208.93 MB |
+| **Compression ratio** | 25.74 : 1 | 23.59 : 1 | 20.47 : 1 |
+| **Compression time**  | 10m 58.20s | 22m 40.51s | 8m 10.69s |
+| **Compression speed**  | 6652.55 KB/sec | 3218.44 KB/sec | 8923.56 KB/sec |
+| **Max error**         | 0.2861 cm | 3.9834 cm | 4.1029 cm |
+| **Error 99<sup>th</sup> percentile** | 0.0091 cm | 0.0096 cm | 0.0099 cm |
+| **Samples below error threshold** | 99.99 % | 99.52 % | 99.04 % |
 
 # Data and method used
 

@@ -129,6 +129,12 @@ namespace acl
 
 	inline bool compressed_tracks::has_stripped_keyframes() const { return acl_impl::get_tracks_header(*this).get_has_stripped_keyframes(); }
 
+	inline bool compressed_tracks::has_extended_samples() const
+	{
+		const acl_impl::tracks_header& header = acl_impl::get_tracks_header(*this);
+		return !acl_impl::is_transform_track_type(header.track_type) && header.get_has_extended_samples();
+	}
+
 	inline int32_t compressed_tracks::get_default_scale() const { return acl_impl::get_tracks_header(*this).get_default_scale(); }
 
 	inline sample_looping_policy compressed_tracks::get_looping_policy() const

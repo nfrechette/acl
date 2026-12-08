@@ -32,6 +32,7 @@
 #include "acl/compression/compression_settings.h"
 #include "acl/compression/impl/clip_context.h"
 #include "acl/compression/impl/compression_stats.h"
+#include "acl/compression/impl/rigid_shell_utils.h"
 #include "acl/compression/impl/segment_context.h"
 #include "acl/compression/impl/transform_clip_adapters.h"
 #include "acl/compression/impl/transform_space_context.h"
@@ -58,7 +59,8 @@ namespace acl
 			iallocator& allocator,
 			const clip_adapter_t& raw_clip,
 			const transform_space_context_t& space_context,
-			const itransform_error_metric& error_metric)
+			const itransform_error_metric& error_metric,
+			const rigid_shell_metadata_t* shell_metadata)
 		{
 			static_assert(std::is_base_of<transform_clip_adapter_t, clip_adapter_t>::value, "Clip adapter must derive from transform_clip_adapter_t");
 
@@ -138,46 +140,46 @@ namespace acl
 				error_metric.apply_additive_to_base(apply_additive_to_base_args, clip_transforms_last);
 			}
 
-			// Convert to the transform type of the error metric
-			if (needs_conversion)
+			auto check_wrapping = [&]() -> bool
 			{
-				itransform_error_metric::convert_transforms_args convert_transforms_args;
-				convert_transforms_args.dirty_transform_indices = dirty_transform_indices;
-				convert_transforms_args.num_dirty_transforms = num_transforms;
-				convert_transforms_args.transforms = clip_transforms_first;
-				convert_transforms_args.num_transforms = num_transforms;
-				convert_transforms_args.sample_index = first_sample_index;
-				convert_transforms_args.is_lossy = false;
-				convert_transforms_args.is_additive_base = false;
+				// Convert to the transform type of the error metric
+				if (needs_conversion)
+				{
+					itransform_error_metric::convert_transforms_args convert_transforms_args;
+					convert_transforms_args.dirty_transform_indices = dirty_transform_indices;
+					convert_transforms_args.num_dirty_transforms = num_transforms;
+					convert_transforms_args.transforms = clip_transforms_first;
+					convert_transforms_args.num_transforms = num_transforms;
+					convert_transforms_args.sample_index = first_sample_index;
+					convert_transforms_args.is_lossy = false;
+					convert_transforms_args.is_additive_base = false;
 
-				error_metric.convert_transforms(convert_transforms_args, local_transforms_first);
+					error_metric.convert_transforms(convert_transforms_args, local_transforms_first);
 
-				convert_transforms_args.transforms = clip_transforms_last;
-				convert_transforms_args.sample_index = last_sample_index;
+					convert_transforms_args.transforms = clip_transforms_last;
+					convert_transforms_args.sample_index = last_sample_index;
 
-				error_metric.convert_transforms(convert_transforms_args, local_transforms_last);
-			}
+					error_metric.convert_transforms(convert_transforms_args, local_transforms_last);
+				}
 
-			// Convert to object space
-			{
-				itransform_error_metric::local_to_object_space_args local_to_object_space_args;
-				local_to_object_space_args.dirty_transform_indices = dirty_transform_indices;
-				local_to_object_space_args.num_dirty_transforms = num_transforms;
-				local_to_object_space_args.parent_transform_indices = parent_transform_indices;
-				local_to_object_space_args.local_transforms = (const void*)local_transforms_first;
-				local_to_object_space_args.num_transforms = num_transforms;
+				// Convert to object space
+				{
+					itransform_error_metric::local_to_object_space_args local_to_object_space_args;
+					local_to_object_space_args.dirty_transform_indices = dirty_transform_indices;
+					local_to_object_space_args.num_dirty_transforms = num_transforms;
+					local_to_object_space_args.parent_transform_indices = parent_transform_indices;
+					local_to_object_space_args.local_transforms = (const void*)local_transforms_first;
+					local_to_object_space_args.num_transforms = num_transforms;
 
-				error_metric.local_to_object_space(local_to_object_space_args, object_transforms_first);
+					error_metric.local_to_object_space(local_to_object_space_args, object_transforms_first);
 
-				local_to_object_space_args.local_transforms = (const void*)local_transforms_last;
+					local_to_object_space_args.local_transforms = (const void*)local_transforms_last;
 
-				error_metric.local_to_object_space(local_to_object_space_args, object_transforms_last);
-			}
+					error_metric.local_to_object_space(local_to_object_space_args, object_transforms_last);
+				}
 
-			// Detect if our last sample matches the first, if it does we are looping and we can
-			// remove the last sample and wrap instead of clamping
-			bool is_wrapping = true;
-			{
+				// Detect if our last sample matches the first, if it does we are looping and we can
+				// remove the last sample and wrap instead of clamping
 				for (uint32_t transform_index = 0; transform_index < num_transforms; ++transform_index)
 				{
 					const float shell_distance = raw_clip.get_transform_shell_distance(transform_index);
@@ -193,11 +195,40 @@ namespace acl
 
 					// If our error exceeds the desired precision, we are not wrapping
 					if (rtm::scalar_greater_than(error_sq, precision_sq))
+						return false;
+				}
+
+				return true;
+			};
+
+			bool is_wrapping = check_wrapping();
+
+			// If the first and last poses match, check again with small and zero scales clamped
+			// so a zero ancestor scale does not hide child mismatches between the first and last frames
+			if (is_wrapping && shell_metadata != nullptr)
+			{
+				bool any_clamped = false;
+				for (uint32_t transform_index = 0; transform_index < num_transforms; ++transform_index)
+				{
+					const rigid_shell_metadata_t& shell = shell_metadata[transform_index];
+					if (!shell.needs_scale_clamp)
+						continue;
+
+					const rtm::vector4f floor = load_scale_floor(shell);
+					const rtm::vector4f signed_floor = get_signed_scale_floor(clip_transforms_first[transform_index].scale, floor);
+					const rtm::vector4f clamped_first = clamp_scale_to_floor(clip_transforms_first[transform_index].scale, floor, signed_floor);
+					const rtm::vector4f clamped_last = clamp_scale_to_floor(clip_transforms_last[transform_index].scale, floor, signed_floor);
+					if (!rtm::vector_all_equal3(clamped_first, clip_transforms_first[transform_index].scale) ||
+						!rtm::vector_all_equal3(clamped_last, clip_transforms_last[transform_index].scale))
 					{
-						is_wrapping = false;
-						break;
+						clip_transforms_first[transform_index].scale = clamped_first;
+						clip_transforms_last[transform_index].scale = clamped_last;
+						any_clamped = true;
 					}
 				}
+
+				if (any_clamped)
+					is_wrapping = check_wrapping();
 			}
 
 			deallocate_type_array(allocator, dirty_transform_indices, num_transforms);
@@ -251,7 +282,8 @@ namespace acl
 				*context.allocator,
 				transform_clip_context_adapter_t(context),
 				space_context,
-				*settings.error_metric);
+				*settings.error_metric,
+				context.clip_shell_metadata);
 
 			if (is_wrapping)
 			{

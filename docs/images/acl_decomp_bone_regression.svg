@@ -1,0 +1,205 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="362" viewBox="0 0 880 362" role="img" aria-labelledby="chart-title chart-desc">
+<title id="chart-title">decompress_bone in the regression clips (ACL 2.2)</title>
+<desc id="chart-desc">decompress_bone in the regression clips (ACL 2.2): the median time of each of the 42 regression clips on each platform.</desc>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<text x="16.0" y="28.0" font-size="17" fill="#191919" font-weight="600">decompress_bone in the regression clips (ACL 2.2)</text>
+<text x="16.0" y="50.0" font-size="13" fill="#666666">Median time of one call, forward playback, cold CPU cache. Each dot is one of the 42 clips. The bar shows the median.</text>
+<text x="864.0" y="82.0" font-size="12" fill="#666666" text-anchor="end">median</text>
+<line x1="299.4" y1="92.0" x2="299.4" y2="300.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="299.4" y="318.0" font-size="12" fill="#666666" text-anchor="middle">0</text>
+<line x1="422.5" y1="92.0" x2="422.5" y2="300.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="422.5" y="318.0" font-size="12" fill="#666666" text-anchor="middle">1</text>
+<line x1="545.6" y1="92.0" x2="545.6" y2="300.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="545.6" y="318.0" font-size="12" fill="#666666" text-anchor="middle">2</text>
+<line x1="668.6" y1="92.0" x2="668.6" y2="300.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="668.6" y="318.0" font-size="12" fill="#666666" text-anchor="middle">3</text>
+<line x1="791.7" y1="92.0" x2="791.7" y2="300.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="791.7" y="318.0" font-size="12" fill="#666666" text-anchor="middle">4</text>
+<line x1="299.4" y1="300.0" x2="791.7" y2="300.0" stroke="#b3b3b3" stroke-width="1.0"/>
+<text x="545.6" y="340.0" font-size="12" fill="#666666" text-anchor="middle">Time (us), lower is better</text>
+<text x="285.4" y="122.5" font-size="13" fill="#191919" text-anchor="end">Ryzen 2950X x64 (VS 2026, x86-64-v3)</text>
+<circle cx="623.5" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>09_02: 2.63 us</title></circle>
+<circle cx="621.6" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>102_09: 2.62 us</title></circle>
+<circle cx="624.2" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>103_01: 2.64 us</title></circle>
+<circle cx="640.2" cy="104.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>104_30: 2.77 us</title></circle>
+<circle cx="478.3" cy="131.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>121_10: 1.45 us</title></circle>
+<circle cx="622.1" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>127_14: 2.62 us</title></circle>
+<circle cx="662.8" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>12_04: 2.95 us</title></circle>
+<circle cx="680.7" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>137_32: 3.10 us</title></circle>
+<circle cx="663.9" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>137_41: 2.96 us</title></circle>
+<circle cx="642.9" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>13_07: 2.79 us</title></circle>
+<circle cx="622.4" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>140_05: 2.62 us</title></circle>
+<circle cx="668.4" cy="104.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>142_17: 3.00 us</title></circle>
+<circle cx="671.1" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>144_34: 3.02 us</title></circle>
+<circle cx="669.8" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_02: 3.01 us</title></circle>
+<circle cx="667.4" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_04: 2.99 us</title></circle>
+<circle cx="669.7" cy="131.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_05: 3.01 us</title></circle>
+<circle cx="663.3" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>26_06: 2.96 us</title></circle>
+<circle cx="680.1" cy="127.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_02: 3.09 us</title></circle>
+<circle cx="661.0" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_06: 2.94 us</title></circle>
+<circle cx="673.1" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_08: 3.04 us</title></circle>
+<circle cx="655.4" cy="127.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>28_01: 2.89 us</title></circle>
+<circle cx="659.1" cy="100.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>28_04: 2.92 us</title></circle>
+<circle cx="674.1" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>29_12: 3.04 us</title></circle>
+<circle cx="671.0" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>29_13: 3.02 us</title></circle>
+<circle cx="658.4" cy="113.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_01: 2.92 us</title></circle>
+<circle cx="659.9" cy="136.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_07: 2.93 us</title></circle>
+<circle cx="673.5" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_11: 3.04 us</title></circle>
+<circle cx="680.3" cy="109.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_12: 3.09 us</title></circle>
+<circle cx="673.1" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>31_14: 3.04 us</title></circle>
+<circle cx="660.7" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>31_20: 2.94 us</title></circle>
+<circle cx="673.7" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>32_11: 3.04 us</title></circle>
+<circle cx="671.0" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>32_12: 3.02 us</title></circle>
+<circle cx="665.1" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>40_08: 2.97 us</title></circle>
+<circle cx="647.1" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>49_09: 2.83 us</title></circle>
+<circle cx="639.2" cy="131.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>49_15: 2.76 us</title></circle>
+<circle cx="620.8" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>76_07: 2.61 us</title></circle>
+<circle cx="619.0" cy="131.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>81_16: 2.60 us</title></circle>
+<circle cx="636.9" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>81_18: 2.74 us</title></circle>
+<circle cx="618.5" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>82_01: 2.59 us</title></circle>
+<circle cx="619.6" cy="104.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>82_18: 2.60 us</title></circle>
+<circle cx="478.1" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>90_10: 1.45 us</title></circle>
+<circle cx="620.8" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>93_01: 2.61 us</title></circle>
+<line x1="660.3" y1="101.0" x2="660.3" y2="135.0" stroke="#191919" stroke-width="2.0"/>
+<text x="864.0" y="122.5" font-size="13" fill="#191919" text-anchor="end">2.93 us</text>
+<line x1="16.0" y1="144.0" x2="864.0" y2="144.0" stroke="#f0f0f0" stroke-width="1.0"/>
+<text x="285.4" y="174.5" font-size="13" fill="#191919" text-anchor="end">M1 Max arm64 (macOS)</text>
+<circle cx="414.8" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>09_02: 0.937 us</title></circle>
+<circle cx="414.6" cy="156.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>102_09: 0.936 us</title></circle>
+<circle cx="415.0" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>103_01: 0.939 us</title></circle>
+<circle cx="419.9" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>104_30: 0.979 us</title></circle>
+<circle cx="363.1" cy="183.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>121_10: 0.517 us</title></circle>
+<circle cx="415.0" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>127_14: 0.939 us</title></circle>
+<circle cx="428.1" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>12_04: 1.05 us</title></circle>
+<circle cx="420.1" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>137_32: 0.981 us</title></circle>
+<circle cx="420.0" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>137_41: 0.980 us</title></circle>
+<circle cx="419.5" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>13_07: 0.976 us</title></circle>
+<circle cx="415.7" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>140_05: 0.945 us</title></circle>
+<circle cx="422.8" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>142_17: 1.00 us</title></circle>
+<circle cx="422.4" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>144_34: 0.999 us</title></circle>
+<circle cx="429.7" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_02: 1.06 us</title></circle>
+<circle cx="431.5" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_04: 1.07 us</title></circle>
+<circle cx="431.6" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_05: 1.07 us</title></circle>
+<circle cx="420.1" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>26_06: 0.980 us</title></circle>
+<circle cx="419.6" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_02: 0.977 us</title></circle>
+<circle cx="420.1" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_06: 0.981 us</title></circle>
+<circle cx="420.8" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_08: 0.986 us</title></circle>
+<circle cx="420.4" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>28_01: 0.983 us</title></circle>
+<circle cx="424.8" cy="183.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>28_04: 1.02 us</title></circle>
+<circle cx="429.5" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>29_12: 1.06 us</title></circle>
+<circle cx="428.9" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>29_13: 1.05 us</title></circle>
+<circle cx="419.0" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_01: 0.971 us</title></circle>
+<circle cx="418.9" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_07: 0.971 us</title></circle>
+<circle cx="428.0" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_11: 1.04 us</title></circle>
+<circle cx="429.6" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_12: 1.06 us</title></circle>
+<circle cx="420.6" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>31_14: 0.984 us</title></circle>
+<circle cx="421.1" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>31_20: 0.988 us</title></circle>
+<circle cx="427.0" cy="156.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>32_11: 1.04 us</title></circle>
+<circle cx="429.1" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>32_12: 1.05 us</title></circle>
+<circle cx="423.5" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>40_08: 1.01 us</title></circle>
+<circle cx="419.8" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>49_09: 0.978 us</title></circle>
+<circle cx="420.0" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>49_15: 0.980 us</title></circle>
+<circle cx="414.8" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>76_07: 0.938 us</title></circle>
+<circle cx="414.4" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>81_16: 0.934 us</title></circle>
+<circle cx="419.9" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>81_18: 0.979 us</title></circle>
+<circle cx="414.8" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>82_01: 0.937 us</title></circle>
+<circle cx="414.6" cy="183.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>82_18: 0.936 us</title></circle>
+<circle cx="362.9" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>90_10: 0.516 us</title></circle>
+<circle cx="414.8" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>93_01: 0.938 us</title></circle>
+<line x1="420.1" y1="153.0" x2="420.1" y2="187.0" stroke="#191919" stroke-width="2.0"/>
+<text x="864.0" y="174.5" font-size="13" fill="#191919" text-anchor="end">0.980 us</text>
+<line x1="16.0" y1="196.0" x2="864.0" y2="196.0" stroke="#f0f0f0" stroke-width="1.0"/>
+<text x="285.4" y="226.5" font-size="13" fill="#191919" text-anchor="end">iPad Pro 10.5 arm64</text>
+<circle cx="642.2" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>09_02: 2.79 us</title></circle>
+<circle cx="644.4" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>102_09: 2.80 us</title></circle>
+<circle cx="644.0" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>103_01: 2.80 us</title></circle>
+<circle cx="667.9" cy="213.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>104_30: 2.99 us</title></circle>
+<circle cx="482.4" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>121_10: 1.49 us</title></circle>
+<circle cx="643.5" cy="208.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>127_14: 2.80 us</title></circle>
+<circle cx="703.1" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>12_04: 3.28 us</title></circle>
+<circle cx="689.1" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>137_32: 3.17 us</title></circle>
+<circle cx="684.5" cy="235.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>137_41: 3.13 us</title></circle>
+<circle cx="662.6" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>13_07: 2.95 us</title></circle>
+<circle cx="643.7" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>140_05: 2.80 us</title></circle>
+<circle cx="685.5" cy="208.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>142_17: 3.14 us</title></circle>
+<circle cx="702.3" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>144_34: 3.27 us</title></circle>
+<circle cx="706.2" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_02: 3.31 us</title></circle>
+<circle cx="701.0" cy="240.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_04: 3.26 us</title></circle>
+<circle cx="707.6" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_05: 3.32 us</title></circle>
+<circle cx="679.1" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>26_06: 3.09 us</title></circle>
+<circle cx="674.8" cy="240.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_02: 3.05 us</title></circle>
+<circle cx="677.0" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_06: 3.07 us</title></circle>
+<circle cx="680.3" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_08: 3.10 us</title></circle>
+<circle cx="679.9" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>28_01: 3.09 us</title></circle>
+<circle cx="696.1" cy="231.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>28_04: 3.22 us</title></circle>
+<circle cx="707.9" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>29_12: 3.32 us</title></circle>
+<circle cx="700.1" cy="204.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>29_13: 3.26 us</title></circle>
+<circle cx="678.3" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_01: 3.08 us</title></circle>
+<circle cx="675.9" cy="204.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_07: 3.06 us</title></circle>
+<circle cx="704.3" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_11: 3.29 us</title></circle>
+<circle cx="699.1" cy="217.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_12: 3.25 us</title></circle>
+<circle cx="677.8" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>31_14: 3.07 us</title></circle>
+<circle cx="683.1" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>31_20: 3.12 us</title></circle>
+<circle cx="703.7" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>32_11: 3.29 us</title></circle>
+<circle cx="704.2" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>32_12: 3.29 us</title></circle>
+<circle cx="690.1" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>40_08: 3.17 us</title></circle>
+<circle cx="671.4" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>49_09: 3.02 us</title></circle>
+<circle cx="668.7" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>49_15: 3.00 us</title></circle>
+<circle cx="645.1" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>76_07: 2.81 us</title></circle>
+<circle cx="643.2" cy="235.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>81_16: 2.79 us</title></circle>
+<circle cx="667.7" cy="231.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>81_18: 2.99 us</title></circle>
+<circle cx="644.3" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>82_01: 2.80 us</title></circle>
+<circle cx="647.0" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>82_18: 2.82 us</title></circle>
+<circle cx="484.0" cy="235.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>90_10: 1.50 us</title></circle>
+<circle cx="646.3" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>93_01: 2.82 us</title></circle>
+<line x1="678.0" y1="205.0" x2="678.0" y2="239.0" stroke="#191919" stroke-width="2.0"/>
+<text x="864.0" y="226.5" font-size="13" fill="#191919" text-anchor="end">3.08 us</text>
+<line x1="16.0" y1="248.0" x2="864.0" y2="248.0" stroke="#f0f0f0" stroke-width="1.0"/>
+<text x="285.4" y="278.5" font-size="13" fill="#191919" text-anchor="end">Pixel 9 arm64</text>
+<circle cx="458.3" cy="260.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>09_02: 1.29 us</title></circle>
+<circle cx="457.6" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>102_09: 1.29 us</title></circle>
+<circle cx="457.7" cy="287.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>103_01: 1.29 us</title></circle>
+<circle cx="467.6" cy="265.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>104_30: 1.37 us</title></circle>
+<circle cx="390.9" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>121_10: 0.743 us</title></circle>
+<circle cx="458.8" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>127_14: 1.30 us</title></circle>
+<circle cx="469.3" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>12_04: 1.38 us</title></circle>
+<circle cx="470.4" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>137_32: 1.39 us</title></circle>
+<circle cx="467.5" cy="283.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>137_41: 1.37 us</title></circle>
+<circle cx="467.8" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>13_07: 1.37 us</title></circle>
+<circle cx="460.8" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>140_05: 1.31 us</title></circle>
+<circle cx="470.5" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>142_17: 1.39 us</title></circle>
+<circle cx="468.4" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>144_34: 1.37 us</title></circle>
+<circle cx="471.0" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_02: 1.39 us</title></circle>
+<circle cx="470.3" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_04: 1.39 us</title></circle>
+<circle cx="469.9" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_05: 1.39 us</title></circle>
+<circle cx="470.9" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>26_06: 1.39 us</title></circle>
+<circle cx="469.7" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_02: 1.38 us</title></circle>
+<circle cx="471.3" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_06: 1.40 us</title></circle>
+<circle cx="472.2" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_08: 1.40 us</title></circle>
+<circle cx="471.5" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>28_01: 1.40 us</title></circle>
+<circle cx="471.3" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>28_04: 1.40 us</title></circle>
+<circle cx="471.4" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>29_12: 1.40 us</title></circle>
+<circle cx="470.9" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>29_13: 1.39 us</title></circle>
+<circle cx="470.7" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_01: 1.39 us</title></circle>
+<circle cx="470.3" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_07: 1.39 us</title></circle>
+<circle cx="472.9" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_11: 1.41 us</title></circle>
+<circle cx="471.9" cy="292.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_12: 1.40 us</title></circle>
+<circle cx="472.6" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>31_14: 1.41 us</title></circle>
+<circle cx="470.7" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>31_20: 1.39 us</title></circle>
+<circle cx="472.1" cy="256.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>32_11: 1.40 us</title></circle>
+<circle cx="472.0" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>32_12: 1.40 us</title></circle>
+<circle cx="472.4" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>40_08: 1.41 us</title></circle>
+<circle cx="471.5" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>49_09: 1.40 us</title></circle>
+<circle cx="471.9" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>49_15: 1.40 us</title></circle>
+<circle cx="461.0" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>76_07: 1.31 us</title></circle>
+<circle cx="460.5" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>81_16: 1.31 us</title></circle>
+<circle cx="471.3" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>81_18: 1.40 us</title></circle>
+<circle cx="461.2" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>82_01: 1.31 us</title></circle>
+<circle cx="460.8" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>82_18: 1.31 us</title></circle>
+<circle cx="391.4" cy="287.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>90_10: 0.747 us</title></circle>
+<circle cx="461.5" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>93_01: 1.32 us</title></circle>
+<line x1="470.4" y1="257.0" x2="470.4" y2="291.0" stroke="#191919" stroke-width="2.0"/>
+<text x="864.0" y="278.5" font-size="13" fill="#191919" text-anchor="end">1.39 us</text>
+</g>
+</svg>

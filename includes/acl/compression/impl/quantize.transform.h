@@ -176,6 +176,17 @@ namespace acl
 			uint32_t max_num_transform_chains = 0;
 			uint32_t max_chain_length = 0;
 
+			// v2 scale clamp (allocated on demand when a segment has a transform with scale below its scale floor)
+			rtm::vqvf* object_transforms_raw_clamped = nullptr;			// 1 per transform, per sample, in segment
+			rtm::vqvf* cached_transforms_lossy_clamped = nullptr;		// 1 per transform, per sample, in segment
+			uint8_t* object_transforms_raw_clamped_runtime = nullptr;	// 1 per transform, per sample, in segment (only when the runtime type is not rtm::vqvf)
+			uint8_t* cached_transforms_lossy_clamped_runtime = nullptr;	// 1 per transform, per sample, in segment (only when the runtime type is not rtm::vqvf)
+			rtm::vector4f* signed_scale_floors = nullptr;				// 1 per transform, per sample, in segment
+			bool* transform_has_clamped_scale = nullptr;				// 1 per transform
+			bool* has_clamped_ancestor_or_self = nullptr;				// 1 per transform
+			size_t clamped_runtime_transform_size = 0;					// The size of a transform in the clamped runtime buffers above
+			bool segment_needs_scale_clamp = false;
+
 			// Contributing error, v1 and v2
 			rtm::vqvf* lossy_transforms_start = nullptr;		// 1 per transform
 			rtm::vqvf* lossy_transforms_end = nullptr;			// 1 per transform
@@ -258,6 +269,12 @@ namespace acl
 				deallocate_type_array(allocator, object_transforms_raw, num_bones * segmenting_settings.max_num_samples);
 				deallocate_type_array(allocator, cached_transforms_lossy, num_bones * segmenting_settings.max_num_samples);
 				deallocate_runtime_buffers();
+				deallocate_type_array(allocator, object_transforms_raw_clamped, num_bones * segmenting_settings.max_num_samples);
+				deallocate_type_array(allocator, cached_transforms_lossy_clamped, num_bones * segmenting_settings.max_num_samples);
+				deallocate_type_array(allocator, signed_scale_floors, num_bones * segmenting_settings.max_num_samples);
+				deallocate_type_array(allocator, transform_has_clamped_scale, num_bones);
+				deallocate_type_array(allocator, has_clamped_ancestor_or_self, num_bones);
+				deallocate_clamped_runtime_buffers();
 				deallocate_type_array(allocator, critical_transform_indices, num_bones);
 				deallocate_type_array(allocator, critical_chain_child_indices, num_bones);
 				deallocate_type_array(allocator, critical_measure_order, num_bones);
@@ -363,6 +380,39 @@ namespace acl
 				scratch_pose_vqvf = nullptr;
 				scratch_pose_runtime = nullptr;
 				runtime_transform_size = 0;
+			}
+
+			void initialize_v2_clamped()
+			{
+				if (object_transforms_raw_clamped != nullptr)
+					return;	// Already initialized
+
+				object_transforms_raw_clamped = allocate_type_array<rtm::vqvf>(allocator, num_bones * segmenting_settings.max_num_samples);
+				cached_transforms_lossy_clamped = allocate_type_array<rtm::vqvf>(allocator, num_bones * segmenting_settings.max_num_samples);
+				signed_scale_floors = allocate_type_array<rtm::vector4f>(allocator, num_bones * segmenting_settings.max_num_samples);
+				transform_has_clamped_scale = allocate_type_array<bool>(allocator, num_bones);
+				has_clamped_ancestor_or_self = allocate_type_array<bool>(allocator, num_bones);
+			}
+
+			void initialize_v2_clamped_runtime(size_t transform_size)
+			{
+				if (transform_size <= clamped_runtime_transform_size)
+					return;	// Already initialized
+
+				deallocate_clamped_runtime_buffers();
+
+				clamped_runtime_transform_size = transform_size;
+				object_transforms_raw_clamped_runtime = allocate_type_array_aligned<uint8_t>(allocator, transform_size * num_bones * segmenting_settings.max_num_samples, 64);
+				cached_transforms_lossy_clamped_runtime = allocate_type_array_aligned<uint8_t>(allocator, transform_size * num_bones * segmenting_settings.max_num_samples, 64);
+			}
+
+			void deallocate_clamped_runtime_buffers()
+			{
+				deallocate_type_array(allocator, object_transforms_raw_clamped_runtime, clamped_runtime_transform_size * num_bones * segmenting_settings.max_num_samples);
+				deallocate_type_array(allocator, cached_transforms_lossy_clamped_runtime, clamped_runtime_transform_size * num_bones * segmenting_settings.max_num_samples);
+				object_transforms_raw_clamped_runtime = nullptr;
+				cached_transforms_lossy_clamped_runtime = nullptr;
+				clamped_runtime_transform_size = 0;
 			}
 
 			void initialize_v2_scale()
@@ -1087,7 +1137,8 @@ namespace acl
 			const uint32_t* transform_chain_indices, uint32_t transform_chain_length,
 			const uint8_t* object_transforms_raw,
 			const uint8_t* cached_transforms_lossy,
-			float max_allowed_error)
+			float max_allowed_error,
+			bool clamp_transform_scale = false)
 		{
 			const bool has_additive_base = context.has_additive_base;
 			const float sample_rate = context.sample_rate;
@@ -1099,6 +1150,7 @@ namespace acl
 			const bool uses_cache = policy.uses_cache();
 			const size_t transform_size = policy.get_transform_size();
 			const size_t pose_size = transform_size * num_transforms;
+			const rtm::vector4f scale_floor = clamp_transform_scale ? load_scale_floor(context.clip.clip_shell_metadata[transform_index_being_optimized]) : rtm::vector_zero();
 
 			ACL_ASSERT(uses_cache || transform_chain_indices[transform_chain_length - 1] == transform_index_being_optimized, "Last chain transform index should be the transform being optimized");
 
@@ -1122,6 +1174,12 @@ namespace acl
 				// Apply our additive onto our base, before the conversion
 				if (has_additive_base)
 					local_transform_lossy = context.space_context.apply_base(context.segment_sample_start_index + sample_index, transform_index_being_optimized, local_transform_lossy);
+
+				if (clamp_transform_scale)
+				{
+					const rtm::vector4f signed_floor = context.signed_scale_floors[(sample_index * num_transforms) + transform_index_being_optimized];
+					local_transform_lossy.scale = clamp_scale_to_floor(local_transform_lossy.scale, scale_floor, signed_floor);
+				}
 
 				const uint8_t* cached_pose_lossy = cached_transforms_lossy + (sample_index * pose_size);
 				const uint32_t clip_sample_index = context.segment_sample_start_index + sample_index;
@@ -1172,7 +1230,8 @@ namespace acl
 			quantization_context& context, const policy_t& policy,
 			uint32_t transform_index_being_optimized,
 			const uint32_t* critical_transform_indices, const uint32_t* critical_chain_child_indices, uint32_t num_critical_transforms,
-			uint8_t* cached_transforms_lossy)
+			uint8_t* cached_transforms_lossy,
+			bool clamp_transform_scale = false)
 		{
 			const bool has_additive_base = context.has_additive_base;
 			const float sample_rate = context.sample_rate;
@@ -1182,6 +1241,7 @@ namespace acl
 			const bool needs_chain_child = policy.needs_chain_child();
 			const size_t transform_size = policy.get_transform_size();
 			const size_t pose_size = transform_size * num_transforms;
+			const rtm::vector4f scale_floor = clamp_transform_scale ? load_scale_floor(context.clip.clip_shell_metadata[transform_index_being_optimized]) : rtm::vector_zero();
 
 			context.local_query.build(transform_index_being_optimized, context.bit_rate_per_bone[transform_index_being_optimized]);
 
@@ -1198,6 +1258,12 @@ namespace acl
 				// Apply our additive onto our base, before the conversion
 				if (has_additive_base)
 					local_transform_lossy = context.space_context.apply_base(context.segment_sample_start_index + sample_index, transform_index_being_optimized, local_transform_lossy);
+
+				if (clamp_transform_scale)
+				{
+					const rtm::vector4f signed_floor = context.signed_scale_floors[(sample_index * num_transforms) + transform_index_being_optimized];
+					local_transform_lossy.scale = clamp_scale_to_floor(local_transform_lossy.scale, scale_floor, signed_floor);
+				}
 
 				uint8_t* cached_pose_lossy = cached_transforms_lossy + (sample_index * pose_size);
 				const uint32_t clip_sample_index = context.segment_sample_start_index + sample_index;
@@ -2217,12 +2283,23 @@ namespace acl
 			// When the runtime transform type is rtm::vqvf, we convert the poses in place
 			uint8_t* object_transforms_raw = reinterpret_cast<uint8_t*>(context.object_transforms_raw);
 			uint8_t* cached_transforms_lossy = reinterpret_cast<uint8_t*>(context.cached_transforms_lossy);
+			const bool segment_needs_scale_clamp = context.segment_needs_scale_clamp;
+			uint8_t* object_transforms_raw_clamped = segment_needs_scale_clamp ? reinterpret_cast<uint8_t*>(context.object_transforms_raw_clamped) : nullptr;
+			uint8_t* cached_transforms_lossy_clamped = segment_needs_scale_clamp ? reinterpret_cast<uint8_t*>(context.cached_transforms_lossy_clamped) : nullptr;
 			if (policy.needs_conversion())
 			{
 				context.initialize_v2_runtime(runtime_transform_size);
 
 				object_transforms_raw = context.object_transforms_raw_runtime;
 				cached_transforms_lossy = context.cached_transforms_lossy_runtime;
+
+				if (segment_needs_scale_clamp)
+				{
+					context.initialize_v2_clamped_runtime(runtime_transform_size);
+
+					object_transforms_raw_clamped = context.object_transforms_raw_clamped_runtime;
+					cached_transforms_lossy_clamped = context.cached_transforms_lossy_clamped_runtime;
+				}
 			}
 
 			// Convert our poses into the runtime transform type and then to object space
@@ -2234,6 +2311,15 @@ namespace acl
 				const uint32_t clip_sample_index = context.segment_sample_start_index + sample_index;
 				policy.local_to_object_space(*context.topology, local_pose_raw, object_transforms_raw + (sample_index * pose_size), clip_sample_index, false);
 				policy.local_to_object_space(*context.topology, local_pose_lossy, cached_transforms_lossy + (sample_index * pose_size), clip_sample_index, true);
+
+				if (segment_needs_scale_clamp)
+				{
+					const rtm::vqvf* local_pose_raw_clamped = context.object_transforms_raw_clamped + (sample_index * num_transforms);
+					const rtm::vqvf* local_pose_lossy_clamped = context.cached_transforms_lossy_clamped + (sample_index * num_transforms);
+
+					policy.local_to_object_space(*context.topology, local_pose_raw_clamped, object_transforms_raw_clamped + (sample_index * pose_size), clip_sample_index, false);
+					policy.local_to_object_space(*context.topology, local_pose_lossy_clamped, cached_transforms_lossy_clamped + (sample_index * pose_size), clip_sample_index, true);
+				}
 			}
 
 #if ACL_IMPL_DEBUG_VARIABLE_QUANTIZATION >= ACL_IMPL_DEBUG_LEVEL_BASIC_INFO
@@ -2353,6 +2439,8 @@ namespace acl
 
 					// Update our cached transforms using our existing bit rate
 					update_cached_transforms_v2(context, policy, transform_index, critical_transform_indices, critical_chain_child_indices, num_critical_transforms, cached_transforms_lossy);
+					if (segment_needs_scale_clamp)
+						update_cached_transforms_v2(context, policy, transform_index, critical_transform_indices, critical_chain_child_indices, num_critical_transforms, cached_transforms_lossy_clamped, context.transform_has_clamped_scale[transform_index]);
 
 					continue;	// Every track bit rate is constant/default, nothing else to do
 				}
@@ -2423,13 +2511,27 @@ namespace acl
 						const uint32_t* transform_chain = use_transform_chains ? transform_chains[critical_chain_index] : nullptr;
 						const uint32_t transform_chain_length = use_transform_chains ? transform_chain_counts[critical_chain_index] : 0;
 
-						const float critical_transform_error = calculate_max_error_at_bit_rate_object_v2(
+						float critical_transform_error = calculate_max_error_at_bit_rate_object_v2(
 							context, policy,
 							transform_index, critical_transform_index, critical_chain_child_indices[critical_chain_index],
 							transform_chain, transform_chain_length,
 							object_transforms_raw,
 							cached_transforms_lossy,
 							precision_threshold);
+
+						if (segment_needs_scale_clamp && context.has_clamped_ancestor_or_self[critical_transform_index] && critical_transform_error < precision_threshold)
+						{
+							const float clamped_error = calculate_max_error_at_bit_rate_object_v2(
+								context, policy,
+								transform_index, critical_transform_index, critical_chain_child_indices[critical_chain_index],
+								transform_chain, transform_chain_length,
+								object_transforms_raw_clamped,
+								cached_transforms_lossy_clamped,
+								precision_threshold,
+								context.transform_has_clamped_scale[transform_index]);
+
+							critical_transform_error = rtm::scalar_max(critical_transform_error, clamped_error);
+						}
 
 						if (critical_transform_error >= precision_threshold)
 						{
@@ -2533,13 +2635,27 @@ namespace acl
 						const uint32_t* transform_chain = use_transform_chains ? transform_chains[critical_chain_index] : nullptr;
 						const uint32_t transform_chain_length = use_transform_chains ? transform_chain_counts[critical_chain_index] : 0;
 
-						const float critical_transform_error = calculate_max_error_at_bit_rate_object_v2(
+						float critical_transform_error = calculate_max_error_at_bit_rate_object_v2(
 							context, policy,
 							transform_index, critical_transform_index, critical_chain_child_indices[critical_chain_index],
 							transform_chain, transform_chain_length,
 							object_transforms_raw,
 							cached_transforms_lossy,
 							reject_error);
+
+						if (segment_needs_scale_clamp && context.has_clamped_ancestor_or_self[critical_transform_index] && critical_transform_error < reject_error)
+						{
+							const float clamped_error = calculate_max_error_at_bit_rate_object_v2(
+								context, policy,
+								transform_index, critical_transform_index, critical_chain_child_indices[critical_chain_index],
+								transform_chain, transform_chain_length,
+								object_transforms_raw_clamped,
+								cached_transforms_lossy_clamped,
+								reject_error,
+								context.transform_has_clamped_scale[transform_index]);
+
+							critical_transform_error = rtm::scalar_max(critical_transform_error, clamped_error);
+						}
 
 						// Each critical transform must stay within its own precision
 						const float critical_transform_precision = context.metadata[critical_transform_index].precision;
@@ -2664,6 +2780,8 @@ namespace acl
 
 				// Update our cached transforms using our new bit rate
 				update_cached_transforms_v2(context, policy, transform_index, critical_transform_indices, critical_chain_child_indices, num_critical_transforms, cached_transforms_lossy);
+				if (segment_needs_scale_clamp)
+					update_cached_transforms_v2(context, policy, transform_index, critical_transform_indices, critical_chain_child_indices, num_critical_transforms, cached_transforms_lossy_clamped, context.transform_has_clamped_scale[transform_index]);
 			}
 		}
 
@@ -2761,8 +2879,20 @@ namespace acl
 				context.all_local_query.bind(context.bit_rate_database);
 			context.all_local_query.build(context.bit_rate_per_bone);
 
+			const rigid_shell_metadata_t* clip_shell_metadata = context.clip.clip_shell_metadata;
+			bool clip_needs_scale_clamp = false;
+			for (uint32_t transform_index = 0; transform_index < num_transforms; ++transform_index)
+			{
+				if (clip_shell_metadata[transform_index].needs_scale_clamp)
+				{
+					clip_needs_scale_clamp = true;
+					break;
+				}
+			}
+
 			const rtm::vector4f default_scale = rtm::vector_set(1.0F);
 			rtm::mask4f has_default_scale = rtm::mask_set(true, true, true, true);
+			bool segment_needs_scale_clamp = false;
 
 			// Build our cached transforms by sampling everything in local space
 			for (uint32_t sample_index = 0; sample_index < num_samples; ++sample_index)
@@ -2792,9 +2922,77 @@ namespace acl
 				// Test if we have scale after applying our base pose since it might introduce scale
 				for (uint32_t transform_index = 0; transform_index < num_transforms; ++transform_index)
 					has_default_scale = rtm::mask_and(rtm::vector_equal(default_scale, object_pose_raw[transform_index].scale), has_default_scale);
+
+				if (clip_needs_scale_clamp && !segment_needs_scale_clamp)
+				{
+					for (uint32_t transform_index = 0; transform_index < num_transforms; ++transform_index)
+					{
+						const rigid_shell_metadata_t& shell = clip_shell_metadata[transform_index];
+						if (!shell.needs_scale_clamp)
+							continue;
+
+						const rtm::vector4f floor = load_scale_floor(shell);
+						const rtm::mask4f raw_below = rtm::vector_less_than(rtm::vector_abs(object_pose_raw[transform_index].scale), floor);
+						const rtm::mask4f lossy_below = rtm::vector_less_than(rtm::vector_abs(cached_pose_lossy[transform_index].scale), floor);
+						if (rtm::mask_any_true3(rtm::mask_or(raw_below, lossy_below)))
+						{
+							segment_needs_scale_clamp = true;
+							break;
+						}
+					}
+				}
 			}
 
-			const bool has_scale = rtm::mask_any_true3(rtm::mask_not(has_default_scale));
+			context.segment_needs_scale_clamp = segment_needs_scale_clamp;
+			if (segment_needs_scale_clamp)
+			{
+				context.initialize_v2_clamped();
+				std::fill_n(context.transform_has_clamped_scale, num_transforms, false);
+
+				for (uint32_t sample_index = 0; sample_index < num_samples; ++sample_index)
+				{
+					const size_t pose_offset = size_t(sample_index) * num_transforms;
+					const rtm::vqvf* object_pose_raw = object_transforms_raw + pose_offset;
+					const rtm::vqvf* cached_pose_lossy = cached_transforms_lossy + pose_offset;
+					rtm::vqvf* object_pose_raw_clamped = context.object_transforms_raw_clamped + pose_offset;
+					rtm::vqvf* cached_pose_lossy_clamped = context.cached_transforms_lossy_clamped + pose_offset;
+					rtm::vector4f* pose_signed_floors = context.signed_scale_floors + pose_offset;
+
+					for (uint32_t transform_index = 0; transform_index < num_transforms; ++transform_index)
+					{
+						rtm::vqvf raw_transform = object_pose_raw[transform_index];
+						rtm::vqvf lossy_transform = cached_pose_lossy[transform_index];
+
+						const rigid_shell_metadata_t& shell = clip_shell_metadata[transform_index];
+						if (shell.needs_scale_clamp)
+						{
+							const rtm::vector4f floor = load_scale_floor(shell);
+							const rtm::vector4f signed_floor = get_signed_scale_floor(raw_transform.scale, floor);
+							pose_signed_floors[transform_index] = signed_floor;
+
+							const rtm::vector4f clamped_raw_scale = clamp_scale_to_floor(raw_transform.scale, floor, signed_floor);
+							const rtm::vector4f clamped_lossy_scale = clamp_scale_to_floor(lossy_transform.scale, floor, signed_floor);
+							if (!rtm::vector_all_equal3(clamped_raw_scale, raw_transform.scale) || !rtm::vector_all_equal3(clamped_lossy_scale, lossy_transform.scale))
+								context.transform_has_clamped_scale[transform_index] = true;
+
+							raw_transform.scale = clamped_raw_scale;
+							lossy_transform.scale = clamped_lossy_scale;
+						}
+
+						object_pose_raw_clamped[transform_index] = raw_transform;
+						cached_pose_lossy_clamped[transform_index] = lossy_transform;
+					}
+				}
+
+				for (const uint32_t transform_index : context.topology->roots_first_iterator())
+				{
+					const uint32_t parent_index = context.topology->transforms[transform_index].parent_index;
+					const bool parent_clamped = parent_index != k_invalid_track_index && context.has_clamped_ancestor_or_self[parent_index];
+					context.has_clamped_ancestor_or_self[transform_index] = context.transform_has_clamped_scale[transform_index] || parent_clamped;
+				}
+			}
+
+			const bool has_scale = rtm::mask_any_true3(rtm::mask_not(has_default_scale)) || segment_needs_scale_clamp;
 
 			find_optimal_bit_rates_v2_fn_t find_optimal_bit_rates_fn{ context };
 			dispatch_v2_policy(context, has_scale, find_optimal_bit_rates_fn);
@@ -2994,6 +3192,17 @@ namespace acl
 
 				const uint32_t num_transforms = context.num_bones;
 				const size_t pose_size = m_transform_size * num_transforms;
+				const rigid_shell_metadata_t* clip_shell_metadata = context.clip.clip_shell_metadata;
+
+				bool clip_needs_scale_clamp = false;
+				for (uint32_t transform_index = 0; transform_index < num_transforms; ++transform_index)
+				{
+					if (clip_shell_metadata[transform_index].needs_scale_clamp)
+					{
+						clip_needs_scale_clamp = true;
+						break;
+					}
+				}
 
 				for (uint32_t sample_index = 0; sample_index < context.num_samples; ++sample_index)
 				{
@@ -3013,6 +3222,81 @@ namespace acl
 							local_pose_raw[transform_index] = context.space_context.apply_base(clip_sample_index, transform_index, local_pose_raw[transform_index]);
 					}
 
+					if (clip_needs_scale_clamp && !m_segment_needs_scale_clamp)
+					{
+						for (uint32_t transform_index = 0; transform_index < num_transforms; ++transform_index)
+						{
+							const rigid_shell_metadata_t& shell = clip_shell_metadata[transform_index];
+							if (!shell.needs_scale_clamp)
+								continue;
+
+							const rtm::vector4f floor = load_scale_floor(shell);
+							if (rtm::mask_any_true3(rtm::vector_less_than(rtm::vector_abs(local_pose_raw[transform_index].scale), floor)))
+							{
+								m_segment_needs_scale_clamp = true;
+								break;
+							}
+						}
+					}
+				}
+
+				if (m_segment_needs_scale_clamp)
+				{
+					context.initialize_v2_clamped();
+					m_object_transforms_raw_clamped = reinterpret_cast<uint8_t*>(context.object_transforms_raw_clamped);
+					m_lossy_object_pose_clamped = reinterpret_cast<uint8_t*>(context.cached_transforms_lossy_clamped);
+					if (policy.needs_conversion())
+					{
+						context.initialize_v2_clamped_runtime(m_transform_size);
+
+						m_object_transforms_raw_clamped = context.object_transforms_raw_clamped_runtime;
+						m_lossy_object_pose_clamped = context.cached_transforms_lossy_clamped_runtime;
+					}
+
+					std::fill_n(context.transform_has_clamped_scale, num_transforms, false);
+
+					for (uint32_t sample_index = 0; sample_index < context.num_samples; ++sample_index)
+					{
+						const uint32_t clip_sample_index = context.segment_sample_start_index + sample_index;
+						const size_t pose_offset = size_t(sample_index) * num_transforms;
+						const rtm::vqvf* local_pose_raw = context.object_transforms_raw + pose_offset;
+						rtm::vqvf* local_pose_raw_clamped = context.object_transforms_raw_clamped + pose_offset;
+						rtm::vector4f* pose_signed_floors = context.signed_scale_floors + pose_offset;
+
+						for (uint32_t transform_index = 0; transform_index < num_transforms; ++transform_index)
+						{
+							rtm::vqvf raw_transform = local_pose_raw[transform_index];
+							const rigid_shell_metadata_t& shell = clip_shell_metadata[transform_index];
+							if (shell.needs_scale_clamp)
+							{
+								const rtm::vector4f floor = load_scale_floor(shell);
+								const rtm::vector4f signed_floor = get_signed_scale_floor(raw_transform.scale, floor);
+								pose_signed_floors[transform_index] = signed_floor;
+
+								const rtm::vector4f clamped_scale = clamp_scale_to_floor(raw_transform.scale, floor, signed_floor);
+								if (!rtm::vector_all_equal3(clamped_scale, raw_transform.scale))
+									context.transform_has_clamped_scale[transform_index] = true;
+
+								raw_transform.scale = clamped_scale;
+							}
+							local_pose_raw_clamped[transform_index] = raw_transform;
+						}
+
+						policy.local_to_object_space(*context.topology, local_pose_raw_clamped, m_object_transforms_raw_clamped + (sample_index * pose_size), clip_sample_index, false);
+					}
+
+					for (const uint32_t transform_index : context.topology->roots_first_iterator())
+					{
+						const uint32_t parent_index = context.topology->transforms[transform_index].parent_index;
+						const bool parent_clamped = parent_index != k_invalid_track_index && context.has_clamped_ancestor_or_self[parent_index];
+						context.has_clamped_ancestor_or_self[transform_index] = context.transform_has_clamped_scale[transform_index] || parent_clamped;
+					}
+				}
+
+				for (uint32_t sample_index = 0; sample_index < context.num_samples; ++sample_index)
+				{
+					const uint32_t clip_sample_index = context.segment_sample_start_index + sample_index;
+					rtm::vqvf* local_pose_raw = context.object_transforms_raw + (sample_index * num_transforms);
 					policy.local_to_object_space(*context.topology, local_pose_raw, m_object_transforms_raw + (sample_index * pose_size), clip_sample_index, false);
 				}
 			}
@@ -3038,10 +3322,31 @@ namespace acl
 						lossy_local_pose[transform_index] = context.space_context.apply_base(clip_sample_index, transform_index, lossy_local_pose[transform_index]);
 				}
 
+				if (m_segment_needs_scale_clamp)
+				{
+					const rigid_shell_metadata_t* clip_shell_metadata = context.clip.clip_shell_metadata;
+					const rtm::vector4f* pose_signed_floors = context.signed_scale_floors + (size_t(sample_index) * num_transforms);
+					rtm::vqvf* lossy_local_pose_clamped = context.cached_transforms_lossy_clamped;
+
+					for (uint32_t transform_index = 0; transform_index < num_transforms; ++transform_index)
+					{
+						rtm::vqvf lossy_transform = lossy_local_pose[transform_index];
+						if (context.transform_has_clamped_scale[transform_index])
+						{
+							const rtm::vector4f floor = load_scale_floor(clip_shell_metadata[transform_index]);
+							lossy_transform.scale = clamp_scale_to_floor(lossy_transform.scale, floor, pose_signed_floors[transform_index]);
+						}
+						lossy_local_pose_clamped[transform_index] = lossy_transform;
+					}
+
+					m_policy.local_to_object_space(*context.topology, lossy_local_pose_clamped, m_lossy_object_pose_clamped, clip_sample_index, true);
+				}
+
 				// When the runtime transform type is rtm::vqvf, the object space pose replaces the local space pose
 				m_policy.local_to_object_space(*context.topology, lossy_local_pose, m_lossy_object_pose, clip_sample_index, true);
 
 				const uint8_t* object_pose_raw = m_object_transforms_raw + (sample_index * m_transform_size * num_transforms);
+				const uint8_t* object_pose_raw_clamped = m_segment_needs_scale_clamp ? (m_object_transforms_raw_clamped + (sample_index * m_transform_size * num_transforms)) : nullptr;
 
 				for (uint32_t transform_index = 0; transform_index < num_transforms; ++transform_index)
 				{
@@ -3050,7 +3355,12 @@ namespace acl
 					typename policy_t::error_args_type error_args;
 					m_policy.init_error_args(error_args, transform_data.shell_distance);
 
-					const rtm::scalarf error_sq = m_policy.measure(error_args, object_pose_raw + (transform_index * m_transform_size), m_lossy_object_pose + (transform_index * m_transform_size));
+					rtm::scalarf error_sq = m_policy.measure(error_args, object_pose_raw + (transform_index * m_transform_size), m_lossy_object_pose + (transform_index * m_transform_size));
+					if (m_segment_needs_scale_clamp && context.has_clamped_ancestor_or_self[transform_index])
+					{
+						const rtm::scalarf clamped_error_sq = m_policy.measure(error_args, object_pose_raw_clamped + (transform_index * m_transform_size), m_lossy_object_pose_clamped + (transform_index * m_transform_size));
+						error_sq = rtm::scalar_max(error_sq, clamped_error_sq);
+					}
 					const float precision_sq = transform_data.precision * transform_data.precision;
 
 					max_error_sq = rtm::scalar_max(max_error_sq, error_sq);
@@ -3062,8 +3372,11 @@ namespace acl
 			const quantization_context& m_context;
 			const policy_t& m_policy;
 			size_t m_transform_size;
-			uint8_t* m_object_transforms_raw;		// 1 runtime transform per transform, per sample, in segment
-			uint8_t* m_lossy_object_pose;			// 1 runtime transform per transform
+			uint8_t* m_object_transforms_raw;			// 1 runtime transform per transform, per sample, in segment
+			uint8_t* m_lossy_object_pose;				// 1 runtime transform per transform
+			uint8_t* m_object_transforms_raw_clamped = nullptr;	// 1 runtime transform per transform, per sample, in segment (optional)
+			uint8_t* m_lossy_object_pose_clamped = nullptr;		// 1 runtime transform per transform (optional)
+			bool m_segment_needs_scale_clamp = false;
 		};
 
 		// Finds the order in which we strip the keyframes of the current segment, and the error that each keyframe contributes

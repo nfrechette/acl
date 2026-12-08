@@ -44,6 +44,9 @@
 
 #if defined(__APPLE__)
 #include <pthread.h>
+#elif defined(__linux__)
+#include <sched.h>
+#include <cstdio>
 #endif
 
 //////////////////////////////////////////////////////////////////////////
@@ -134,10 +137,84 @@ struct benchmark_state
 
 	uint32_t pose_size = 0;
 	uint32_t clip_copy_buffer_size = 0;
+
+	// The clips that prepare_clip registers, in the order of the metadata file.
+	// The cold benchmark decompresses some of them before each measurement, see decompress_other_clips.
+	std::vector<acl::compressed_tracks*> all_clips;
+	acl::decompression_context<benchmark_transform_decompression_settings>* other_clip_contexts = nullptr;
+	uint32_t num_other_clip_contexts = 0;
+	uint32_t other_clip_max_num_tracks = 1;
 };
 
 acl::ansi_allocator s_allocator;
 static benchmark_state s_benchmark_state;
+
+// The number of other clips that the cold benchmark decompresses before each measurement, see benchmark.h
+static constexpr uint32_t k_num_other_clips = ACL_IMPL_BENCHMARK_NUM_OTHER_CLIPS;
+
+static void setup_other_clips()
+{
+	if (k_num_other_clips == 0 || s_benchmark_state.other_clip_contexts != nullptr)
+		return;	// Not used or already initialized
+
+	s_benchmark_state.num_other_clip_contexts = uint32_t(s_benchmark_state.all_clips.size());
+	s_benchmark_state.other_clip_contexts = acl::allocate_type_array<acl::decompression_context<benchmark_transform_decompression_settings>>(s_allocator, s_benchmark_state.num_other_clip_contexts);
+
+	for (uint32_t clip_index = 0; clip_index < s_benchmark_state.num_other_clip_contexts; ++clip_index)
+	{
+		const bool is_initialized = s_benchmark_state.other_clip_contexts[clip_index].initialize(*s_benchmark_state.all_clips[clip_index]);
+		ACL_ASSERT(is_initialized, "Failed to initialize the decompression context"); (void)is_initialized;
+
+		s_benchmark_state.other_clip_max_num_tracks = std::max<uint32_t>(s_benchmark_state.other_clip_max_num_tracks, s_benchmark_state.all_clips[clip_index]->get_num_tracks());
+	}
+
+	printf("Other clips: %u before each cold measurement, from a set of %u clips\n", k_num_other_clips, s_benchmark_state.num_other_clip_contexts);
+}
+
+// In a game, the decompression of a clip usually follows the decompression of a different clip.
+// To get the same branch predictor state, we decompress other clips before each measurement.
+// We do not measure them. Each benchmark run starts with the same clip and the same sample times,
+// thus each build does the same work. The clip that we measure is not in the sequence.
+static void decompress_other_clips(const acl::compressed_tracks& measured_tracks, DecompressionFunction decompression_function,
+	acl::acl_impl::debug_track_writer& pose_writer, uint32_t& clip_index, std::default_random_engine& random_engine)
+{
+	const uint32_t num_other_clip_contexts = s_benchmark_state.num_other_clip_contexts;
+	if (k_num_other_clips == 0 || num_other_clip_contexts < 2)
+		return;
+
+	std::uniform_real_distribution<float> sample_time_distribution(0.0F, 1.0F);
+
+	for (uint32_t other_index = 0; other_index != k_num_other_clips; ++other_index)
+	{
+		if (s_benchmark_state.all_clips[clip_index % num_other_clip_contexts] == &measured_tracks)
+			clip_index++;
+
+		const uint32_t context_index = clip_index % num_other_clip_contexts;
+		clip_index++;
+
+		const acl::compressed_tracks& other_tracks = *s_benchmark_state.all_clips[context_index];
+		acl::decompression_context<benchmark_transform_decompression_settings>& context = s_benchmark_state.other_clip_contexts[context_index];
+
+		const float duration = other_tracks.get_finite_duration(acl::sample_looping_policy::non_looping);
+		context.seek(sample_time_distribution(random_engine) * duration, acl::sample_rounding_policy::none);
+
+		switch (decompression_function)
+		{
+		case DecompressionFunction::DecompressPose:
+			context.decompress_tracks(pose_writer);
+			break;
+		case DecompressionFunction::DecompressBone:
+		{
+			const uint32_t num_tracks = other_tracks.get_num_tracks();
+			for (uint32_t bone_index = 0; bone_index < num_tracks; ++bone_index)
+				context.decompress_track(bone_index, pose_writer);
+			break;
+		}
+		case DecompressionFunction::Memcpy:
+			break;
+		}
+	}
+}
 
 bool request_performance_core()
 {
@@ -147,6 +224,55 @@ bool request_performance_core()
 	// the scheduler puts the thread on a performance core. It can move the thread to an efficiency core
 	// only when all the performance cores are busy.
 	return pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0) == 0;
+#elif defined(__linux__)
+	// Linux and Android can pin a thread to a core. A phone has cores with different speeds,
+	// and its fastest core does not have a fixed index. We pin the thread to the allowed core with
+	// the highest maximum frequency. When two cores have the same frequency, we use the core
+	// with the higher index because the OS often handles interrupts on core 0.
+	cpu_set_t allowed_cores;
+	CPU_ZERO(&allowed_cores);
+	if (sched_getaffinity(0, sizeof(allowed_cores), &allowed_cores) != 0)
+		return false;
+
+	int selected_core = -1;
+	long selected_max_frequency_khz = -1;
+	for (int core_index = 0; core_index < CPU_SETSIZE; ++core_index)
+	{
+		if (!CPU_ISSET(core_index, &allowed_cores))
+			continue;
+
+		// When the OS does not give the frequency, all the cores have the same value and we use the last allowed core
+		long max_frequency_khz = 0;
+
+		char frequency_filename[128];
+		std::snprintf(frequency_filename, sizeof(frequency_filename), "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", core_index);
+
+		std::FILE* frequency_file = std::fopen(frequency_filename, "r");
+		if (frequency_file != nullptr)
+		{
+			if (std::fscanf(frequency_file, "%ld", &max_frequency_khz) != 1)
+				max_frequency_khz = 0;
+			std::fclose(frequency_file);
+		}
+
+		if (max_frequency_khz >= selected_max_frequency_khz)
+		{
+			selected_core = core_index;
+			selected_max_frequency_khz = max_frequency_khz;
+		}
+	}
+
+	if (selected_core < 0)
+		return false;
+
+	cpu_set_t selected_cores;
+	CPU_ZERO(&selected_cores);
+	CPU_SET(selected_core, &selected_cores);
+	if (sched_setaffinity(0, sizeof(selected_cores), &selected_cores) != 0)
+		return false;
+
+	std::printf("The benchmark runs on core %d (maximum frequency: %ld kHz)\n", selected_core, selected_max_frequency_khz);
+	return true;
 #else
 	return true;
 #endif
@@ -158,6 +284,7 @@ void clear_benchmark_state()
 	acl::deallocate_type_array(s_allocator, s_benchmark_state.decompression_instances, k_num_copies);
 	acl::deallocate_type_array(s_allocator, s_benchmark_state.clip_copy_buffer, s_benchmark_state.clip_copy_buffer_size);
 	acl::deallocate_type_array(s_allocator, s_benchmark_state.flush_buffer, k_padded_flush_buffer_size);
+	acl::deallocate_type_array(s_allocator, s_benchmark_state.other_clip_contexts, s_benchmark_state.num_other_clip_contexts);
 
 	s_benchmark_state = benchmark_state();
 }
@@ -175,6 +302,7 @@ static void allocate_static_buffers()
 static void setup_benchmark_state(acl::compressed_tracks& compressed_tracks)
 {
 	allocate_static_buffers();
+	setup_other_clips();
 
 	const uint32_t num_tracks = compressed_tracks.get_num_tracks();
 	const uint32_t compressed_size = compressed_tracks.get_size();
@@ -362,6 +490,11 @@ void benchmark_decompression(benchmark::State& state)
 	uint32_t current_sample_index = 0;
 	uint8_t flush_value = 2;
 
+	// Each benchmark run decompresses the same sequence of other clips, see decompress_other_clips
+	acl::acl_impl::debug_track_writer other_pose_writer(s_allocator, acl::track_type8::vqvf, s_benchmark_state.other_clip_max_num_tracks);
+	uint32_t other_clip_index = 0;
+	std::default_random_engine other_clip_random_engine(1);
+
 	if (cpu_cache_temperature == CPUCacheTemperature::Cold)
 	{
 
@@ -407,6 +540,9 @@ void benchmark_decompression(benchmark::State& state)
 	for (auto _ : state)
 	{
 		(void)_;
+
+		if (cpu_cache_temperature == CPUCacheTemperature::Cold)
+			decompress_other_clips(compressed_tracks, decompression_function, other_pose_writer, other_clip_index, other_clip_random_engine);
 
 		const auto start = std::chrono::high_resolution_clock::now();
 
@@ -684,6 +820,7 @@ bool prepare_clip(const std::string& clip_name, const acl::compressed_tracks& ra
 	bench->ComputeStatistics("max", [](const std::vector<double>& v) { return *std::max_element(std::begin(v), std::end(v)); });
 
 	out_compressed_clips.push_back(compressed_tracks);
+	s_benchmark_state.all_clips.push_back(compressed_tracks);
 #else
 	(void)clip_name;
 	(void)raw_tracks;

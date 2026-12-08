@@ -442,6 +442,7 @@ namespace acl
 			uint32_t key_frame0,
 			uint32_t key_frame1,
 			const float* interpolation_alpha_per_policy,
+			const float* constant_alpha_per_policy,
 			sample_rounding_policy rounding_policy,
 			track_writer_type& writer)
 		{
@@ -458,12 +459,14 @@ namespace acl
 
 					const sample_rounding_policy rounding_policy_ = writer.get_rounding_policy(rounding_policy, track_index);
 					ACL_ASSERT(rounding_policy_ != sample_rounding_policy::per_track, "track_writer::get_rounding_policy() cannot return per_track");
-					const float alpha = interpolation_alpha_per_policy[static_cast<int>(rounding_policy_)];
+					const float alpha = interpolator == sample_interpolator_t::constant
+						? constant_alpha_per_policy[static_cast<int>(rounding_policy_)]
+						: interpolation_alpha_per_policy[static_cast<int>(rounding_policy_)];
 
 					const rtm::scalarf value0 = rtm::scalar_load_as_scalar(&track_[key_frame0].value);
 					const rtm::scalarf value1 = rtm::scalar_load_as_scalar(&track_[key_frame1].value);
 
-					const rtm::scalarf value = rtm::scalar_lerp(value0, value1, rtm::scalar_set(apply_sample_interpolator(alpha, interpolator)));
+					const rtm::scalarf value = rtm::scalar_lerp(value0, value1, rtm::scalar_set(alpha));
 
 					writer.write_float1(track_index, value);
 				}
@@ -476,12 +479,14 @@ namespace acl
 
 					const sample_rounding_policy rounding_policy_ = writer.get_rounding_policy(rounding_policy, track_index);
 					ACL_ASSERT(rounding_policy_ != sample_rounding_policy::per_track, "track_writer::get_rounding_policy() cannot return per_track");
-					const float alpha = interpolation_alpha_per_policy[static_cast<int>(rounding_policy_)];
+					const float alpha = interpolator == sample_interpolator_t::constant
+						? constant_alpha_per_policy[static_cast<int>(rounding_policy_)]
+						: interpolation_alpha_per_policy[static_cast<int>(rounding_policy_)];
 
 					const rtm::vector4f value0 = rtm::vector_load2(&track_[key_frame0].value);
 					const rtm::vector4f value1 = rtm::vector_load2(&track_[key_frame1].value);
 
-					const rtm::vector4f value = rtm::vector_lerp(value0, value1, apply_sample_interpolator(alpha, interpolator));
+					const rtm::vector4f value = rtm::vector_lerp(value0, value1, alpha);
 
 					writer.write_float2(track_index, value);
 				}
@@ -494,12 +499,14 @@ namespace acl
 
 					const sample_rounding_policy rounding_policy_ = writer.get_rounding_policy(rounding_policy, track_index);
 					ACL_ASSERT(rounding_policy_ != sample_rounding_policy::per_track, "track_writer::get_rounding_policy() cannot return per_track");
-					const float alpha = interpolation_alpha_per_policy[static_cast<int>(rounding_policy_)];
+					const float alpha = interpolator == sample_interpolator_t::constant
+						? constant_alpha_per_policy[static_cast<int>(rounding_policy_)]
+						: interpolation_alpha_per_policy[static_cast<int>(rounding_policy_)];
 
 					const rtm::vector4f value0 = rtm::vector_load3(&track_[key_frame0].value);
 					const rtm::vector4f value1 = rtm::vector_load3(&track_[key_frame1].value);
 
-					const rtm::vector4f value = rtm::vector_lerp(value0, value1, apply_sample_interpolator(alpha, interpolator));
+					const rtm::vector4f value = rtm::vector_lerp(value0, value1, alpha);
 
 					writer.write_float3(track_index, value);
 				}
@@ -512,12 +519,14 @@ namespace acl
 
 					const sample_rounding_policy rounding_policy_ = writer.get_rounding_policy(rounding_policy, track_index);
 					ACL_ASSERT(rounding_policy_ != sample_rounding_policy::per_track, "track_writer::get_rounding_policy() cannot return per_track");
-					const float alpha = interpolation_alpha_per_policy[static_cast<int>(rounding_policy_)];
+					const float alpha = interpolator == sample_interpolator_t::constant
+						? constant_alpha_per_policy[static_cast<int>(rounding_policy_)]
+						: interpolation_alpha_per_policy[static_cast<int>(rounding_policy_)];
 
 					const rtm::vector4f value0 = rtm::vector_load(&track_[key_frame0].value);
 					const rtm::vector4f value1 = rtm::vector_load(&track_[key_frame1].value);
 
-					const rtm::vector4f value = rtm::vector_lerp(value0, value1, apply_sample_interpolator(alpha, interpolator));
+					const rtm::vector4f value = rtm::vector_lerp(value0, value1, alpha);
 
 					writer.write_float4(track_index, value);
 				}
@@ -530,12 +539,14 @@ namespace acl
 
 					const sample_rounding_policy rounding_policy_ = writer.get_rounding_policy(rounding_policy, track_index);
 					ACL_ASSERT(rounding_policy_ != sample_rounding_policy::per_track, "track_writer::get_rounding_policy() cannot return per_track");
-					const float alpha = interpolation_alpha_per_policy[static_cast<int>(rounding_policy_)];
+					const float alpha = interpolator == sample_interpolator_t::constant
+						? constant_alpha_per_policy[static_cast<int>(rounding_policy_)]
+						: interpolation_alpha_per_policy[static_cast<int>(rounding_policy_)];
 
 					const rtm::vector4f value0 = track_[key_frame0].value;
 					const rtm::vector4f value1 = track_[key_frame1].value;
 
-					const rtm::vector4f value = rtm::vector_lerp(value0, value1, apply_sample_interpolator(alpha, interpolator));
+					const rtm::vector4f value = rtm::vector_lerp(value0, value1, alpha);
 
 					writer.write_vector4(track_index, value);
 				}
@@ -583,7 +594,19 @@ namespace acl
 		if (get_track_interpolator() == track_interpolator_t::linear)
 			acl_impl::sample_tracks_linear(*this, key_frame0, key_frame1, interpolation_alpha_per_policy, rounding_policy, writer);
 		else
-			acl_impl::sample_tracks_extended(*this, key_frame0, key_frame1, interpolation_alpha_per_policy, rounding_policy, writer);
+		{
+			const float constant_none_alpha = acl_impl::find_constant_interpolation_alpha(sample_time, sample_rate, key_frame0, interpolation_alpha, sample_rounding_policy::none);
+			const float constant_alpha_per_policy[k_num_sample_rounding_policies] =
+			{
+				constant_none_alpha,	// none
+				interpolation_alpha_per_policy[static_cast<int>(sample_rounding_policy::floor)],
+				interpolation_alpha_per_policy[static_cast<int>(sample_rounding_policy::ceil)],
+				interpolation_alpha_per_policy[static_cast<int>(sample_rounding_policy::nearest)],
+				constant_none_alpha,	// per_track
+			};
+
+			acl_impl::sample_tracks_extended(*this, key_frame0, key_frame1, interpolation_alpha_per_policy, constant_alpha_per_policy, rounding_policy, writer);
+		}
 	}
 
 	namespace acl_impl
@@ -768,6 +791,7 @@ namespace acl
 			uint32_t key_frame0,
 			uint32_t key_frame1,
 			float interpolation_alpha,
+			float constant_interpolation_alpha,
 			uint32_t track_index,
 			track_writer_type& writer)
 		{
@@ -777,11 +801,12 @@ namespace acl
 			{
 				const track_float1f_ex& track__ = track_cast<track_float1f_ex>(track_);
 				const sample_interpolator_t interpolator = track__[key_frame0].interpolator;
+				const float alpha = interpolator == sample_interpolator_t::constant ? constant_interpolation_alpha : interpolation_alpha;
 
 				const rtm::scalarf value0 = rtm::scalar_load_as_scalar(&track__[key_frame0].value);
 				const rtm::scalarf value1 = rtm::scalar_load_as_scalar(&track__[key_frame1].value);
 
-				const rtm::scalarf value = rtm::scalar_lerp(value0, value1, rtm::scalar_set(apply_sample_interpolator(interpolation_alpha, interpolator)));
+				const rtm::scalarf value = rtm::scalar_lerp(value0, value1, rtm::scalar_set(alpha));
 
 				writer.write_float1(track_index, value);
 				break;
@@ -790,11 +815,12 @@ namespace acl
 			{
 				const track_float2f_ex& track__ = track_cast<track_float2f_ex>(track_);
 				const sample_interpolator_t interpolator = track__[key_frame0].interpolator;
+				const float alpha = interpolator == sample_interpolator_t::constant ? constant_interpolation_alpha : interpolation_alpha;
 
 				const rtm::vector4f value0 = rtm::vector_load2(&track__[key_frame0].value);
 				const rtm::vector4f value1 = rtm::vector_load2(&track__[key_frame1].value);
 
-				const rtm::vector4f value = rtm::vector_lerp(value0, value1, apply_sample_interpolator(interpolation_alpha, interpolator));
+				const rtm::vector4f value = rtm::vector_lerp(value0, value1, alpha);
 
 				writer.write_float2(track_index, value);
 				break;
@@ -803,11 +829,12 @@ namespace acl
 			{
 				const track_float3f_ex& track__ = track_cast<track_float3f_ex>(track_);
 				const sample_interpolator_t interpolator = track__[key_frame0].interpolator;
+				const float alpha = interpolator == sample_interpolator_t::constant ? constant_interpolation_alpha : interpolation_alpha;
 
 				const rtm::vector4f value0 = rtm::vector_load3(&track__[key_frame0].value);
 				const rtm::vector4f value1 = rtm::vector_load3(&track__[key_frame1].value);
 
-				const rtm::vector4f value = rtm::vector_lerp(value0, value1, apply_sample_interpolator(interpolation_alpha, interpolator));
+				const rtm::vector4f value = rtm::vector_lerp(value0, value1, alpha);
 
 				writer.write_float3(track_index, value);
 				break;
@@ -816,11 +843,12 @@ namespace acl
 			{
 				const track_float4f_ex& track__ = track_cast<track_float4f_ex>(track_);
 				const sample_interpolator_t interpolator = track__[key_frame0].interpolator;
+				const float alpha = interpolator == sample_interpolator_t::constant ? constant_interpolation_alpha : interpolation_alpha;
 
 				const rtm::vector4f value0 = rtm::vector_load(&track__[key_frame0].value);
 				const rtm::vector4f value1 = rtm::vector_load(&track__[key_frame1].value);
 
-				const rtm::vector4f value = rtm::vector_lerp(value0, value1, apply_sample_interpolator(interpolation_alpha, interpolator));
+				const rtm::vector4f value = rtm::vector_lerp(value0, value1, alpha);
 
 				writer.write_float4(track_index, value);
 				break;
@@ -829,11 +857,12 @@ namespace acl
 			{
 				const track_vector4f_ex& track__ = track_cast<track_vector4f_ex>(track_);
 				const sample_interpolator_t interpolator = track__[key_frame0].interpolator;
+				const float alpha = interpolator == sample_interpolator_t::constant ? constant_interpolation_alpha : interpolation_alpha;
 
 				const rtm::vector4f value0 = track__[key_frame0].value;
 				const rtm::vector4f value1 = track__[key_frame1].value;
 
-				const rtm::vector4f value = rtm::vector_lerp(value0, value1, apply_sample_interpolator(interpolation_alpha, interpolator));
+				const rtm::vector4f value = rtm::vector_lerp(value0, value1, alpha);
 
 				writer.write_vector4(track_index, value);
 				break;
@@ -871,7 +900,10 @@ namespace acl
 		if (get_track_interpolator() == track_interpolator_t::linear)
 			acl_impl::sample_track_linear(track_, key_frame0, key_frame1, interpolation_alpha, rounding_policy_, track_index, writer);
 		else
-			acl_impl::sample_track_extended(track_, key_frame0, key_frame1, interpolation_alpha, track_index, writer);
+		{
+			const float constant_interpolation_alpha = acl_impl::find_constant_interpolation_alpha(sample_time, sample_rate, key_frame0, interpolation_alpha, rounding_policy_);
+			acl_impl::sample_track_extended(track_, key_frame0, key_frame1, interpolation_alpha, constant_interpolation_alpha, track_index, writer);
+		}
 	}
 
 	inline uint32_t track_array::get_raw_size() const

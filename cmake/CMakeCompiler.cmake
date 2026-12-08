@@ -1,3 +1,59 @@
+include(CheckCXXCompilerFlag)
+
+# Adds the compiler flags of the x86 and x64 instruction set level (ACL_ISA_LEVEL) and of AVX (USE_AVX_INSTRUCTIONS).
+#    - baseline: SSE2
+#    - v2: SSE4.2 and POPCNT (x86-64-v2), and AVX with USE_AVX_INSTRUCTIONS. Windows 11 requires this level.
+#    - v3: AVX, AVX2, FMA, BMI1, BMI2, LZCNT, MOVBE, and F16C (x86-64-v3)
+# The flags name each instruction set explicitly: the -march=x86-64-v2 and -march=x86-64-v3 names
+# need GCC 11 or Clang 12, and make.py supports older compilers.
+# ACL selects popcnt, lzcnt, and BMI from the macros that these flags define, see acl/config.h.
+macro(setup_isa_flags _project_name)
+	if(NOT ACL_ISA_LEVEL STREQUAL "baseline" AND NOT ACL_ISA_LEVEL STREQUAL "v2" AND NOT ACL_ISA_LEVEL STREQUAL "v3")
+		message(FATAL_ERROR "ACL_ISA_LEVEL is '${ACL_ISA_LEVEL}', which is not baseline, v2, or v3")
+	endif()
+
+	if(USE_SIMD_INSTRUCTIONS AND (CPU_INSTRUCTION_SET STREQUAL "x86" OR CPU_INSTRUCTION_SET STREQUAL "x64"))
+		if(USE_AVX_INSTRUCTIONS AND ACL_ISA_LEVEL STREQUAL "baseline")
+			# Each processor with AVX also has SSE4.2 and POPCNT
+			message(FATAL_ERROR "USE_AVX_INSTRUCTIONS needs ACL_ISA_LEVEL v2 or v3, but it is baseline")
+		endif()
+
+		if(MSVC AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+			if(ACL_ISA_LEVEL STREQUAL "v3")
+				target_compile_options(${_project_name} PRIVATE "/arch:AVX2")
+			elseif(ACL_ISA_LEVEL STREQUAL "v2")
+				if(USE_AVX_INSTRUCTIONS)
+					target_compile_options(${_project_name} PRIVATE "/arch:AVX")
+				else()
+					# The x86 compiler and older x64 compilers do not accept /arch:SSE4.2.
+					# Without it, MSVC uses the SSE4 instructions only in the intrinsics of the code.
+					check_cxx_compiler_flag("/arch:SSE4.2" ACL_MSVC_HAS_ARCH_SSE42)
+					if(ACL_MSVC_HAS_ARCH_SSE42)
+						target_compile_options(${_project_name} PRIVATE "/arch:SSE4.2")
+					endif()
+
+					# MSVC defines no macro for /arch:SSE4.2. Define the macros that Clang and GCC define
+					# with -msse4.2: RTM selects its SSE4 code with them, and ACL selects popcnt.
+					target_compile_definitions(${_project_name} PRIVATE __SSE3__ __SSSE3__ __SSE4_1__ __SSE4_2__)
+				endif()
+			endif()
+		else()
+			# GCC, Clang, and clang-cl
+			if(ACL_ISA_LEVEL STREQUAL "v3")
+				target_compile_options(${_project_name} PRIVATE "-mavx2" "-mfma" "-mbmi" "-mbmi2" "-mlzcnt" "-mmovbe" "-mf16c" "-mpopcnt")
+			elseif(ACL_ISA_LEVEL STREQUAL "v2")
+				if(USE_AVX_INSTRUCTIONS)
+					target_compile_options(${_project_name} PRIVATE "-mavx" "-mpopcnt")
+				else()
+					target_compile_options(${_project_name} PRIVATE "-msse4.2" "-mpopcnt")
+				endif()
+			else()
+				target_compile_options(${_project_name} PRIVATE "-msse2")
+			endif()
+		endif()
+	endif()
+endmacro()
+
 macro(setup_default_compiler_flags _project_name)
 	if(MSVC)
 		# Replace some default compiler switches and add new ones
@@ -23,17 +79,9 @@ macro(setup_default_compiler_flags _project_name)
 		endif()
 
 		if(USE_SIMD_INSTRUCTIONS)
-			if(USE_AVX2_INSTRUCTIONS)
-				target_compile_options(${_project_name} PRIVATE "/arch:AVX2")
-			elseif(USE_AVX_INSTRUCTIONS)
-				target_compile_options(${_project_name} PRIVATE "/arch:AVX")
-			endif()
+			setup_isa_flags(${_project_name})
 		else()
 			add_definitions(-DRTM_NO_INTRINSICS)
-		endif()
-
-		if(USE_POPCNT_INSTRUCTIONS)
-			add_definitions(-DACL_USE_POPCOUNT)
 		endif()
 
 		# Disable various warnings that are harmless
@@ -49,12 +97,6 @@ macro(setup_default_compiler_flags _project_name)
 		if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 			target_compile_options(${_project_name} PRIVATE -Wno-c++98-compat)				# No need to support C++98
 			target_compile_options(${_project_name} PRIVATE -Wno-c++98-compat-pedantic)		# No need to support C++98
-
-			if(USE_POPCNT_INSTRUCTIONS)
-				target_compile_options(${_project_name} PRIVATE "-mbmi")
-				target_compile_options(${_project_name} PRIVATE "-mpopcnt")
-				target_compile_options(${_project_name} PRIVATE "-mlzcnt")
-			endif()
 		endif()
 
 		# Add linker flags
@@ -71,25 +113,9 @@ macro(setup_default_compiler_flags _project_name)
 
 		if(CPU_INSTRUCTION_SET MATCHES "x86" OR CPU_INSTRUCTION_SET MATCHES "x64")
 			if(USE_SIMD_INSTRUCTIONS)
-				if(USE_AVX2_INSTRUCTIONS)
-					target_compile_options(${_project_name} PRIVATE "-mavx2")
-					target_compile_options(${_project_name} PRIVATE "-mavx")
-					target_compile_options(${_project_name} PRIVATE "-mbmi")
-					target_compile_options(${_project_name} PRIVATE "-mfma")
-				elseif(USE_AVX_INSTRUCTIONS)
-					target_compile_options(${_project_name} PRIVATE "-mavx")
-					target_compile_options(${_project_name} PRIVATE "-mbmi")
-				else()
-					target_compile_options(${_project_name} PRIVATE "-msse4.1")
-				endif()
+				setup_isa_flags(${_project_name})
 			else()
 				add_definitions(-DRTM_NO_INTRINSICS)
-			endif()
-
-			if(USE_POPCNT_INSTRUCTIONS)
-				target_compile_options(${_project_name} PRIVATE "-mbmi")
-				target_compile_options(${_project_name} PRIVATE "-mpopcnt")
-				target_compile_options(${_project_name} PRIVATE "-mlzcnt")
 			endif()
 		else()
 			if(USE_SIMD_INSTRUCTIONS)
