@@ -11,24 +11,27 @@ Note that the data is not yet conveniently packaged.
 
 Here are the platforms we measure on:
 
-*  Desktop: Ryzen 2950X @ 3.5 GHz
+*  Desktop: Ryzen 2950X @ 3.5 GHz (x64 with AVX2 at the x86-64-v3 level, VS 2026)
+*  Laptop: MacBook Pro M1 Max @ 3.2 GHz (for v2.2 and later)
 *  Phone: Android Pixel 3 @ 2.5 GHz (for v2.0 and earlier)
-*  Phone: Android Pixel 7 @ 2.85 GHz (for v2.1 and later)
+*  Phone: Android Pixel 9 @ 3.1 GHz (for v2.2 and later)
 *  Tablet: iPad Pro 10.5 inch @ 2.39 GHz
 
 We only show a few compilers and architectures to keep the graphs readable.
 
-**Unless otherwise specified, the results are from release [2.1.0](https://github.com/nfrechette/acl/releases/tag/v2.1.0)**
+**Unless otherwise specified, the results are from release [2.2.0](https://github.com/nfrechette/acl/releases/tag/v2.2.0)**
+
+The [gen_decomp_svg.py](https://github.com/nfrechette/acl/tree/develop/tools/graph_generation/gen_decomp_svg.py) script makes the graphs from the results of the `acl_decompressor` tool. Each value in the graphs is the smallest median of 3 runs.
 
 ## Uniformly sampled algorithm
 
-The uniformly sampled algorithm offers consistent performance regardless of the playback direction. Shown here is the median performance of `decompress_pose` with a cold CPU cache for **3** clips with forward, backward, and random playback on the *iPad*.
+The uniformly sampled algorithm offers consistent performance regardless of the playback direction. Shown here is the median performance of `decompress_pose` with a cold CPU cache for **3** clips with forward, backward, and random playback on the *iPad*. Each value is the smallest median of 3 runs.
 
 | Clip Name    | Forward   | Backward  | Random    |
 | ------------ | --------- | --------- | --------- |
-| 104_30       | 0.910 us  | 0.961 us  | 0.960 us  |
-| Trooper_1    | 2.304 us  | 2.137 us  | 2.354 us  |
-| Trooper_Main | 28.837 us | 29.782 us | 29.918 us |
+| 104_30       | 0.670 us  | 0.718 us  | 0.718 us  |
+| Trooper_1    | 2.049 us  | 2.239 us  | 2.207 us  |
+| Trooper_Main | 22.123 us | 22.153 us | 22.161 us |
 
 As can be seen, the performance is consistent regardless of the playback direction. It also remains consistent regardless of the clip sample rate and the clip playback rate.
 
@@ -36,25 +39,22 @@ As can be seen, the performance is consistent regardless of the playback directi
 
 This function decompresses a whole pose in one go. Shown here is forward playback with a cold CPU cache.
 
-![Uniform decompress_pose CMU Performance](images/acl_decomp_uniform_pose_cmu.png)
-![Uniform decompress_pose Matinee Performance](images/acl_decomp_uniform_pose_matinee.png)
+![decompress_pose in the regression clips](images/acl_decomp_pose_regression.svg)
 
-Here is the delta with the previous version:
+![decompress_pose in the Matinee fight scene](images/acl_decomp_pose_matinee.svg)
 
-![Uniform decompress_pose CMU Speed Delta](images/acl_decomp_delta_uniform_pose_cmu_speed.png)
+Here is the change from 2.1 to 2.2. On each platform, the 2.2 `acl_decompressor` tool measured both versions with the same compiler: the change comes only from the library (see [how to compare two releases](graph_generation.md#comparing-two-releases)).
 
-![Uniform decompress_pose Matinee Speed Delta](images/acl_decomp_delta_uniform_pose_matinee_speed.png)
+![decompress_pose speed change from 2.1 to 2.2](images/acl_decomp_delta_pose.svg)
 
 ### decompress_bone
 
 This function decompresses a single bone. To generate the graphs, we measure the cost of decompressing a whole pose one bone at a time. Shown here is forward playback with a cold CPU cache.
 
-![Uniform decompress_bone CMU Performance](images/acl_decomp_uniform_bone_cmu.png)
+![decompress_bone in the regression clips](images/acl_decomp_bone_regression.svg)
 
-![Uniform decompress_bone Matinee Performance](images/acl_decomp_uniform_bone_matinee.png)
+![decompress_bone in the Matinee fight scene](images/acl_decomp_bone_matinee.svg)
 
-Here is the delta with the previous version:
+Here is the change from 2.1 to 2.2, measured in the same way as for `decompress_pose`:
 
-![Uniform decompress_bone CMU Speed Delta](images/acl_decomp_delta_uniform_bone_cmu_speed.png)
-
-![Uniform decompress_bone Matinee Speed Delta](images/acl_decomp_delta_uniform_bone_matinee_speed.png)
+![decompress_bone speed change from 2.1 to 2.2](images/acl_decomp_delta_bone.svg)

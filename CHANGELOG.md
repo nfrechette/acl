@@ -106,6 +106,7 @@ See [migrating](docs/migrating.md) for the changes that can affect your code.
 *  Fix the iOS apps (unit tests, regression tester, `acl_compressor`, and `acl_decompressor`): iOS stopped them after 20 seconds without a debugger (launch watchdog), and the decompression benchmark left a partial `benchmark_results.json`. Each app now completes its launch and runs on a separate thread. The decompression benchmark writes the results to a temporary file that it renames at the end
 *  The iOS and Android regression testers compress the clips in parallel on all the cores. On iOS, the `-num_threads=` launch argument sets the number of threads. On Android, the `num_threads` intent extra sets it
 *  Add the `ACL_IMPL_BENCHMARK_NUM_OTHER_CLIPS` macro to the decompression benchmark. With a cold CPU cache, the benchmark decompresses this number of other clips before each measurement, to give the branch predictor a history as in a game. The default is 0
+*  Add the `gen_decomp_svg.py` script that writes the SVG graphs of the decompression performance page from a directory of zip files with the results of `acl_decompressor`. Remove the `gen_decomp_stats.py` and `gen_decomp_delta_stats.py` scripts and their input files, which wrote the CSV files of the old graphs
 
 ## 2.1.0
 
