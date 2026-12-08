@@ -22,7 +22,7 @@
         
       
       
-      <link rel="icon" href="../assets/images/favicon.png">
+      <link rel="icon" href="../images/acl_logo.jpg">
       <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
     
     
@@ -102,8 +102,7 @@
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href=".." title="Animation Compression Library" class="md-header__button md-logo" aria-label="Animation Compression Library" data-md-component="logo">
       
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+  <img src="../images/acl_logo.jpg" alt="logo">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -238,8 +237,7 @@
   <label class="md-nav__title" for="__drawer">
     <a href=".." title="Animation Compression Library" class="md-nav__button md-logo" aria-label="Animation Compression Library" data-md-component="logo">
       
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+  <img src="../images/acl_logo.jpg" alt="logo">
 
     </a>
     Animation Compression Library
@@ -4242,7 +4240,7 @@
 <p>On a Linux host that is not ARMv7, <code>make.py</code> cross-compiles with GCC or Clang: <code>python make.py -compiler gcc15 -cpu armv7 -build -unit_test</code>. GCC uses the <code>arm-linux-gnueabihf-g++-15</code> cross compiler, and Clang uses the headers and the libraries of that cross compiler. <code>qemu-arm</code> runs the unit tests. On Ubuntu, install the <code>g++-15-arm-linux-gnueabihf</code> and <code>qemu-user</code> packages. The regression tests and the benchmarks do not run when <code>make.py</code> cross-compiles.</p>
 <h3 id="linux-riscv64">Linux riscv64<a class="headerlink" href="#linux-riscv64" title="Permanent link">&para;</a></h3>
 <p>For native <em>Linux on riscv64</em>, the steps are identical to <em>x86 and x64</em> and <code>make.py</code> selects the <code>riscv64</code> architecture automatically. You can generate build files with: <code>python make.py -cpu riscv64</code></p>
-<p>RTM has no SIMD code for RISC-V, so the build uses the scalar code path. The <code>-avx</code>, <code>-avx2</code>, and <code>-pop</code> switches are not supported with <code>riscv64</code>.</p>
+<p>RTM has no SIMD code for RISC-V, so the build uses the scalar code path. The <code>-isa</code> and <code>-avx</code> switches are not supported with <code>riscv64</code>.</p>
 <p><code>make.py</code> does not cross-compile for <code>riscv64</code>. To cross-compile, use CMake directly with a RISC-V compiler and toolchain file.</p>
 <h3 id="android">Android<a class="headerlink" href="#android" title="Permanent link">&para;</a></h3>
 <p>For <em>Android</em>, the steps are identical to <em>Windows, Linux, and OS X</em> but you also need to install <em>Android NDK 21</em> (or higher). The build uses <code>gradle</code> and <code>-unit_test</code> as well as <code>-regression_test</code> will deploy and run on the device when executed (make sure that the <code>adb</code> executable is in your <code>PATH</code> for this to work).</p>

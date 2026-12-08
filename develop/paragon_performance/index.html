@@ -22,7 +22,7 @@
         
       
       
-      <link rel="icon" href="../assets/images/favicon.png">
+      <link rel="icon" href="../images/acl_logo.jpg">
       <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
     
     
@@ -102,8 +102,7 @@
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href=".." title="Animation Compression Library" class="md-header__button md-logo" aria-label="Animation Compression Library" data-md-component="logo">
       
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+  <img src="../images/acl_logo.jpg" alt="logo">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -238,8 +237,7 @@
   <label class="md-nav__title" for="__drawer">
     <a href=".." title="Animation Compression Library" class="md-nav__button md-logo" aria-label="Animation Compression Library" data-md-component="logo">
       
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+  <img src="../images/acl_logo.jpg" alt="logo">
 
     </a>
     Animation Compression Library
@@ -3948,62 +3946,56 @@
 <thead>
 <tr>
 <th></th>
+<th>v2.2.0</th>
 <th>v2.1.0</th>
 <th>v2.0.0</th>
-<th>v1.3.0</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><strong>Compressed size</strong></td>
+<td>166.10 MB</td>
 <td>181.25 MB</td>
 <td>208.93 MB</td>
-<td>208.32 MB</td>
 </tr>
 <tr>
 <td><strong>Compression ratio</strong></td>
+<td>25.74 : 1</td>
 <td>23.59 : 1</td>
 <td>20.47 : 1</td>
-<td>20.53 : 1</td>
 </tr>
 <tr>
 <td><strong>Compression time</strong></td>
+<td>10m 58.20s</td>
 <td>22m 40.51s</td>
 <td>8m 10.69s</td>
-<td>10m 23.05s</td>
 </tr>
 <tr>
 <td><strong>Compression speed</strong></td>
+<td>6652.55 KB/sec</td>
 <td>3218.44 KB/sec</td>
 <td>8923.56 KB/sec</td>
-<td>7027.87 KB/sec</td>
 </tr>
 <tr>
 <td><strong>Max error</strong></td>
+<td>0.2861 cm</td>
 <td>3.9834 cm</td>
 <td>4.1029 cm</td>
-<td>2.8669 cm</td>
 </tr>
 <tr>
 <td><strong>Error 99<sup>th</sup> percentile</strong></td>
+<td>0.0091 cm</td>
 <td>0.0096 cm</td>
-<td>0.0099 cm</td>
 <td>0.0099 cm</td>
 </tr>
 <tr>
 <td><strong>Samples below error threshold</strong></td>
+<td>99.99 %</td>
 <td>99.52 %</td>
-<td>99.04 %</td>
 <td>99.04 %</td>
 </tr>
 </tbody>
 </table>
-<p>Notes:</p>
-<ul>
-<li>The error is unusually high and above <strong>1 cm</strong> for <strong>4</strong> exotic clips</li>
-<li>Starting with v1.3.0 measurements have been made with a Ryzen 2950X CPU while prior versions used an Intel i7 6850K.</li>
-<li>Even though the 'max error' appears to have increased significantly in 2.0.0, the error is not visible to the naked eye due to the exotic nature of the clip it happens in</li>
-</ul>
 <h1 id="data-and-method-used">Data and method used<a class="headerlink" href="#data-and-method-used" title="Permanent link">&para;</a></h1>
 <p>To compile these statistics, a large number of animations from <a href="https://www.epicgames.com/paragon">Paragon</a> are used.</p>
 <p>In <em>October 2017</em> the animations were manually extracted and converted to the <a href="../the_acl_file_format/">ACL file format</a> losslessly. The data is sadly <strong>NOT</strong> available upon request.

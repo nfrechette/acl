@@ -22,7 +22,7 @@
         
       
       
-      <link rel="icon" href="../assets/images/favicon.png">
+      <link rel="icon" href="../images/acl_logo.jpg">
       <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
     
     
@@ -102,8 +102,7 @@
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href=".." title="Animation Compression Library" class="md-header__button md-logo" aria-label="Animation Compression Library" data-md-component="logo">
       
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+  <img src="../images/acl_logo.jpg" alt="logo">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -238,8 +237,7 @@
   <label class="md-nav__title" for="__drawer">
     <a href=".." title="Animation Compression Library" class="md-nav__button md-logo" aria-label="Animation Compression Library" data-md-component="logo">
       
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+  <img src="../images/acl_logo.jpg" alt="logo">
 
     </a>
     Animation Compression Library
@@ -953,6 +951,39 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#dependencies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dependencies
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-qvv-names-are-now-vqv" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The qvv names are now vqv
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scalar-tracks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scalar tracks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#error-metrics" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -990,6 +1021,28 @@
     <span class="md-ellipsis">
       
         Additive clips and the transform space
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#new-transform-track-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        New transform track types
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#compressed-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compressed data
       
     </span>
   </a>
@@ -4117,6 +4170,39 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#dependencies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dependencies
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-qvv-names-are-now-vqv" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The qvv names are now vqv
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scalar-tracks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scalar tracks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#error-metrics" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4154,6 +4240,28 @@
     <span class="md-ellipsis">
       
         Additive clips and the transform space
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#new-transform-track-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        New transform track types
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#compressed-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compressed data
       
     </span>
   </a>
@@ -4256,6 +4364,56 @@
 
 <h1 id="migrating-from-older-releases">Migrating from older releases<a class="headerlink" href="#migrating-from-older-releases" title="Permanent link">&para;</a></h1>
 <h2 id="migrating-to-acl-22-from-21">Migrating to ACL 2.2 from 2.1<a class="headerlink" href="#migrating-to-acl-22-from-21" title="Permanent link">&para;</a></h2>
+<h3 id="dependencies">Dependencies<a class="headerlink" href="#dependencies" title="Permanent link">&para;</a></h3>
+<p>ACL 2.2 needs <a href="https://github.com/nfrechette/rtm">Realtime Math</a> 2.4.0 or later, because it uses the <code>vqv</code> names of RTM. ACL 2.1 used RTM 2.2. ACL 2.2 uses the same version of <a href="https://github.com/nfrechette/sjson-cpp">sjson-cpp</a> as ACL 2.1 (0.9.0).</p>
+<h3 id="the-qvv-names-are-now-vqv">The qvv names are now vqv<a class="headerlink" href="#the-qvv-names-are-now-vqv" title="Permanent link">&para;</a></h3>
+<p>RTM 2.4 renames <code>qvv</code> to <code>vqv</code>, because the new name follows the order of the operations. ACL 2.2 uses the same names. The old names are deprecated, and ACL 2.3 will remove them:</p>
+<table>
+<thead>
+<tr>
+<th>ACL 2.1</th>
+<th>ACL 2.2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>track_qvvf</code></td>
+<td><code>track_vqvf</code></td>
+</tr>
+<tr>
+<td><code>track_array_qvvf</code></td>
+<td><code>track_array_vqvf</code></td>
+</tr>
+<tr>
+<td><code>track_type8::qvvf</code></td>
+<td><code>track_type8::vqvf</code></td>
+</tr>
+<tr>
+<td><code>qvvf_transform_error_metric</code></td>
+<td><code>vqvf_transform_error_metric</code></td>
+</tr>
+<tr>
+<td><code>qvvf_precise_transform_error_metric</code></td>
+<td><code>vqvf_precise_transform_error_metric</code></td>
+</tr>
+<tr>
+<td><code>qvvf_matrix3x4f_transform_error_metric</code></td>
+<td><code>vqvf_matrix3x4f_transform_error_metric</code></td>
+</tr>
+<tr>
+<td><code>additive_qvvf_transform_error_metric</code></td>
+<td><code>additive_vqvf_transform_error_metric</code></td>
+</tr>
+<tr>
+<td><code>acl/math/qvvf.h</code></td>
+<td><code>acl/math/vqvf.h</code></td>
+</tr>
+</tbody>
+</table>
+<p>The compiler gives no deprecation warning for <code>track_type8::qvvf</code>, because C++11 and C++14 do not support the attribute on an enum value. The clip reader reads the <code>qvvf</code> and the <code>vqvf</code> track types, and the clip writer writes <code>vqvf</code>.</p>
+<h3 id="scalar-tracks">Scalar tracks<a class="headerlink" href="#scalar-tracks" title="Permanent link">&para;</a></h3>
+<p>The new <code>compression_settings::scalar_format</code> setting selects the format of the scalar tracks. Its default value is <code>scalar_format8::scalarf_full</code>, the same as the default formats of the transform tracks. In ACL 2.1, scalar tracks always used a variable bit rate.</p>
+<p>Thus, when you construct a <code>compression_settings</code> yourself, ACL 2.2 keeps your scalar tracks with full precision, and the compressed data is larger. To keep the variable bit rate, use <code>get_default_compression_settings()</code>, or set <code>scalar_format</code> to <code>scalar_format8::scalarf_variable</code>.</p>
 <h3 id="error-metrics">Error metrics<a class="headerlink" href="#error-metrics" title="Permanent link">&para;</a></h3>
 <p><code>compression_settings::error_metric</code> and <code>pre_process_settings_t::error_metric</code> are deprecated. ACL 2.3 will remove them. The compiler gives a deprecation warning when your code uses them. To disable all ACL deprecation warnings, define <code>ACL_NO_DEPRECATION</code>. Use these settings instead:</p>
 <ul>
@@ -4285,8 +4443,10 @@
 <li><code>pre_process_settings_t::additive_base</code> and <code>pre_process_settings_t::additive_format</code>. Use <code>pre_process_settings_t::transform_base</code>. Pre-processing returns an error when you set both.</li>
 </ul>
 <p>To combine a clip with its base in your own way, you overrode <code>itransform_error_metric::apply_additive_to_base</code>. Now, implement an <code>itransform_base_adapter_t</code> and use the <code>custom</code> base format (see <a href="../additive_clips/#custom-base-format">here</a>). Your adapter then works with each runtime transform type and each transform metric.</p>
-<p>The <code>calculate_compression_error</code> overload that takes the compression settings, the additive base, and the additive format is new in 2.2. It now takes a <code>transform_base_desc_t</code> in place of the base and the format.</p>
+<p>If you keep your own legacy error metric until you migrate, the order of the calls changed. Compression now applies the additive base before it calls <code>convert_transforms</code>. Thus <code>apply_additive_to_base</code> always receives <code>rtm::vqvf</code> transforms, also when your metric converts the transforms to another type.</p>
+<p>To measure the error of an additive clip as compression does, use the <code>calculate_compression_error</code> overload that takes the compression settings and a <code>transform_base_desc_t</code>.</p>
 <p>The functions that take a legacy error metric (<code>itransform_error_metric</code>) support only transform tracks in local space. They return an invalid error for another transform space.</p>
+<p><code>additive1</code> (<code>transform_add1</code>, <code>convert_to_additive1</code>, and <code>apply_additive_to_base_no_scale</code>) now multiplies the rotations as <code>rtm::quat_mul(base.rotation, additive.rotation)</code> so it matches Unreal Engine. In ACL 2.1, it used <code>rtm::quat_mul(additive.rotation, base.rotation)</code>. <code>transform_add_no_scale</code> is deprecated because <code>additive0</code> and <code>additive1</code> no longer share the same rotation order: use <code>transform_add0_no_scale</code> or <code>transform_add1_no_scale</code>. ACL 2.3 will remove <code>transform_add_no_scale</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="c1">// ACL 2.1</span>
 <span class="n">compress_track_list</span><span class="p">(</span><span class="n">allocator</span><span class="p">,</span><span class="w"> </span><span class="n">tracks</span><span class="p">,</span><span class="w"> </span><span class="n">settings</span><span class="p">,</span><span class="w"> </span><span class="n">base_tracks</span><span class="p">,</span><span class="w"> </span><span class="n">additive_clip_format8</span><span class="o">::</span><span class="n">additive1</span><span class="p">,</span><span class="w"> </span><span class="n">out_compressed_tracks</span><span class="p">,</span><span class="w"> </span><span class="n">stats</span><span class="p">);</span>
 
@@ -4296,6 +4456,15 @@
 <span class="n">transform_base</span><span class="p">.</span><span class="n">tracks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">base_tracks</span><span class="p">;</span>
 <span class="n">compress_track_list</span><span class="p">(</span><span class="n">allocator</span><span class="p">,</span><span class="w"> </span><span class="n">tracks</span><span class="p">,</span><span class="w"> </span><span class="n">settings</span><span class="p">,</span><span class="w"> </span><span class="n">transform_base</span><span class="p">,</span><span class="w"> </span><span class="n">out_compressed_tracks</span><span class="p">,</span><span class="w"> </span><span class="n">stats</span><span class="p">);</span>
 </code></pre></div>
+<h3 id="new-transform-track-types">New transform track types<a class="headerlink" href="#new-transform-track-types" title="Permanent link">&para;</a></h3>
+<p><code>track_type8</code> has two new values: <code>vqf</code> (rotation and translation) and <code>vqsf</code> (rotation, translation, and uniform scale). If your code has a <code>switch</code> on <code>track_type8</code>, add these values or a <code>default</code> case. Otherwise, the compiler can give a warning.</p>
+<h3 id="compressed-data">Compressed data<a class="headerlink" href="#compressed-data" title="Permanent link">&para;</a></h3>
+<p>ACL 2.2 writes the compressed data with the format version <code>v02_02_00</code>. ACL 2.2 decompresses the data of ACL 2.0 and 2.1, but ACL 2.1 cannot decompress the data of ACL 2.2.</p>
+<p>With the same clip and the same settings, the compressed data of ACL 2.2 can be different from ACL 2.1, with a slightly different size and error. For example:</p>
+<ul>
+<li>The <code>recommended</code> pre-process actions now include <code>sanitize_identity_rotations</code>. With the lossy policy, it can change the rotations.</li>
+<li>Compression no longer normalizes a transform after it combines the transform with the additive base. The error that compression measures is now the same as the error that <code>calculate_compression_error</code> measures.</li>
+</ul>
 <h2 id="migrating-to-acl-20-from-13">Migrating to ACL 2.0 from 1.3<a class="headerlink" href="#migrating-to-acl-20-from-13" title="Permanent link">&para;</a></h2>
 <p>ACL 2.0 brought along with it a lot of cleanup of high level APIs, file organization, and migrated all math usage to <a href="https://github.com/nfrechette/rtm">Realtime Math</a>.</p>
 <h3 id="coding-standard">Coding standard<a class="headerlink" href="#coding-standard" title="Permanent link">&para;</a></h3>

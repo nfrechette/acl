@@ -22,7 +22,7 @@
         
       
       
-      <link rel="icon" href="../../assets/images/favicon.png">
+      <link rel="icon" href="../../images/acl_logo.jpg">
       <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
     
     
@@ -102,8 +102,7 @@
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="../.." title="Animation Compression Library" class="md-header__button md-logo" aria-label="Animation Compression Library" data-md-component="logo">
       
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+  <img src="../../images/acl_logo.jpg" alt="logo">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -238,8 +237,7 @@
   <label class="md-nav__title" for="__drawer">
     <a href="../.." title="Animation Compression Library" class="md-nav__button md-logo" aria-label="Animation Compression Library" data-md-component="logo">
       
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+  <img src="../../images/acl_logo.jpg" alt="logo">
 
     </a>
     Animation Compression Library
@@ -1669,6 +1667,28 @@
     <span class="md-ellipsis">
       
         transform_add1
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#transform_add0_no_scale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        transform_add0_no_scale
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#transform_add1_no_scale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        transform_add1_no_scale
       
     </span>
   </a>
@@ -4150,6 +4170,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#transform_add0_no_scale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        transform_add0_no_scale
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#transform_add1_no_scale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        transform_add1_no_scale
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#transform_add_no_scale" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4261,15 +4303,15 @@
 </tr>
 <tr>
 <td><code>relative</code></td>
-<td>Clip is in relative space, transform_mul or equivalent is used to combine them. Default scale value is 1.0 transform = transform_mul(additive_transform, base_transform)</td>
+<td>Clip is in relative space, <code>rtm::vqv_mul</code> or equivalent combines them. Default scale value is 1.0 <code>transform = rtm::vqv_mul(additive_transform, base_transform)</code></td>
 </tr>
 <tr>
 <td><code>additive0</code></td>
-<td>Clip is in additive space where scale is combined with: base_scale * additive_scale Default scale value is 1.0 transform = transform_add0(additive_transform, base_transform)</td>
+<td>Clip is in additive space where scale is combined with: <code>base_scale * additive_scale</code> Rotation is combined with: <code>rtm::quat_mul(additive_rotation, base_rotation)</code> Default scale value is 1.0 <code>transform = transform_add0(base_transform, additive_transform)</code></td>
 </tr>
 <tr>
 <td><code>additive1</code></td>
-<td>Clip is in additive space where scale is combined with: base_scale * (1.0 + additive_scale) Default scale value is 0.0 transform = transform_add1(additive_transform, base_transform)</td>
+<td>Clip is in additive space where scale is combined with: <code>base_scale * (1.0 + additive_scale)</code> Rotation is combined with: <code>rtm::quat_mul(base_rotation, additive_rotation)</code> Default scale value is 0.0 <code>transform = transform_add1(base_transform, additive_transform)</code></td>
 </tr>
 <tr>
 <td><code>custom</code></td>
@@ -4288,15 +4330,27 @@
 <h3 id="transform_add0">transform_add0<a class="headerlink" href="#transform_add0" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">transform_add0</span><span class="p">(</span><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">base</span><span class="p">,</span><span class="w"> </span><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">additive</span><span class="p">)</span>
 </code></pre></div>
-<p>Combines an additive transform with its base transform with the <code>additive0</code> format. The scale is: base_scale * additive_scale.</p>
+<p>Combines an additive transform with its base transform with the <code>additive0</code> format. The rotation is: <code>rtm::quat_mul(additive.rotation, base.rotation)</code>. The scale is: <code>base_scale * additive_scale</code>.</p>
 <h3 id="transform_add1">transform_add1<a class="headerlink" href="#transform_add1" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">transform_add1</span><span class="p">(</span><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">base</span><span class="p">,</span><span class="w"> </span><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">additive</span><span class="p">)</span>
 </code></pre></div>
-<p>Combines an additive transform with its base transform with the <code>additive1</code> format. The scale is: base_scale * (1.0 + additive_scale).</p>
+<p>Combines an additive transform with its base transform with the <code>additive1</code> format. The rotation is: <code>rtm::quat_mul(base.rotation, additive.rotation)</code>. The scale is: <code>base_scale * (1.0 + additive_scale)</code>.</p>
+<h3 id="transform_add0_no_scale">transform_add0_no_scale<a class="headerlink" href="#transform_add0_no_scale" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">transform_add0_no_scale</span><span class="p">(</span><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">base</span><span class="p">,</span><span class="w"> </span><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">additive</span><span class="p">)</span>
+</code></pre></div>
+<p>Combines an additive transform with its base transform with the <code>additive0</code> format. The rotation is: <code>rtm::quat_mul(additive.rotation, base.rotation)</code>. The function ignores the scale and the scale of the result is 1.0.</p>
+<h3 id="transform_add1_no_scale">transform_add1_no_scale<a class="headerlink" href="#transform_add1_no_scale" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">transform_add1_no_scale</span><span class="p">(</span><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">base</span><span class="p">,</span><span class="w"> </span><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">additive</span><span class="p">)</span>
+</code></pre></div>
+<p>Combines an additive transform with its base transform with the <code>additive1</code> format. The rotation is: <code>rtm::quat_mul(base.rotation, additive.rotation)</code>. The function ignores the scale and the scale of the result is 1.0.</p>
 <h3 id="transform_add_no_scale">transform_add_no_scale<a class="headerlink" href="#transform_add_no_scale" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">transform_add_no_scale</span><span class="p">(</span><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">base</span><span class="p">,</span><span class="w"> </span><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">additive</span><span class="p">)</span>
 </code></pre></div>
-<p>Combines an additive transform with its base transform with the <code>additive0</code> or <code>additive1</code> format. The function ignores the scale and the scale of the result is 1.0.</p>
+<p>Combines an additive transform with its base transform with the <code>additive0</code> format. The function ignores the scale and the scale of the result is 1.0.  </p>
+<div class="admonition warning">
+<p class="admonition-title">Deprecated</p>
+<p>Use transform_add0_no_scale or transform_add1_no_scale instead, to be removed in v2.3</p>
+</div>
 <h3 id="apply_additive_to_base">apply_additive_to_base<a class="headerlink" href="#apply_additive_to_base" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">apply_additive_to_base</span><span class="p">(</span>
 <span class="w">    </span><span class="n">additive_clip_format8</span><span class="w"> </span><span class="n">additive_format</span><span class="p">,</span>
@@ -4318,11 +4372,11 @@
 <h3 id="convert_to_additive0">convert_to_additive0<a class="headerlink" href="#convert_to_additive0" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">convert_to_additive0</span><span class="p">(</span><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">base</span><span class="p">,</span><span class="w"> </span><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">transform</span><span class="p">)</span>
 </code></pre></div>
-<p>Converts a transform into an additive transform with the <code>additive0</code> format.</p>
+<p>Converts a transform into an additive transform with the <code>additive0</code> format. The rotation is: <code>rtm::quat_mul(transform.rotation, rtm::quat_conjugate(base.rotation))</code>.</p>
 <h3 id="convert_to_additive1">convert_to_additive1<a class="headerlink" href="#convert_to_additive1" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">convert_to_additive1</span><span class="p">(</span><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">base</span><span class="p">,</span><span class="w"> </span><span class="n">rtm</span><span class="o">::</span><span class="n">vqvf</span><span class="w"> </span><span class="n">transform</span><span class="p">)</span>
 </code></pre></div>
-<p>Converts a transform into an additive transform with the <code>additive1</code> format.</p>
+<p>Converts a transform into an additive transform with the <code>additive1</code> format. The rotation is: <code>rtm::quat_mul(rtm::quat_conjugate(base.rotation), transform.rotation)</code>.</p>
 
 
 
