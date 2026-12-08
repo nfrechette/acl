@@ -89,7 +89,8 @@ namespace acl
 						continue;	// This group contains no default sub-tracks, skip it
 
 					// Unpack our next 4 tracks
-					animated_track_cache.unpack_translation_group<decompression_settings_adapter_type>(decomp_context);
+					if (animated_track_cache.should_unpack_translation_group())
+						animated_track_cache.unpack_translation_group<decompression_settings_adapter_type>(decomp_context);
 
 					if ((packed_group & 0x80000000) != 0)
 					{
@@ -226,7 +227,8 @@ namespace acl
 						curr_entry_track_index += 4;
 
 						// Unpack our next 4 tracks
-						animated_track_cache.unpack_translation_group<decompression_settings_adapter_type>(decomp_context);
+						if (animated_track_cache.should_unpack_translation_group())
+							animated_track_cache.unpack_translation_group<decompression_settings_adapter_type>(decomp_context);
 
 						if ((packed_group & 0x80000000) != 0)
 						{
@@ -332,9 +334,9 @@ namespace acl
 						// We have 2 bits per sub-track
 						const uint32_t curr_track_index = curr_entry_track_index + (set_bit_index / 2);
 
-						// Unpack our next 4 tracks
-						// A bit unfortunate that we have to check for every bit..
-						animated_track_cache.unpack_translation_group<decompression_settings_adapter_type>(decomp_context);
+						// Unpack our next 4 tracks when the cache needs them
+						if (animated_track_cache.should_unpack_translation_group())
+							animated_track_cache.unpack_translation_group<decompression_settings_adapter_type>(decomp_context);
 
 						// We need the true rounding policy to be statically known when per track rounding is not supported
 						// When it isn't supported, we always use 'none' since the interpolation alpha was properly calculated
