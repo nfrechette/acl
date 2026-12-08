@@ -143,7 +143,7 @@ def get_platform_label(platform):
 	return platform
 
 def get_clips(medians):
-	return sorted(set(clip for (clip, func) in medians.keys()))
+	return sorted({ clip for (clip, func) in medians.keys() })
 
 def is_matinee_clip(clip):
 	return clip.startswith(MATINEE_CLIP_PREFIX)
@@ -240,15 +240,15 @@ class svg_document:
 			self.add('<circle cx="{:.1f}" cy="{:.1f}" r="{}" fill="{}"{} stroke="{}" stroke-width="1"/>'.format(x, y, radius, color, opacity_attr, SURFACE))
 
 	def write(self, file_path):
-		lines = []
-		lines.append('<svg xmlns="http://www.w3.org/2000/svg" width="{0}" height="{1}" viewBox="0 0 {0} {1}" role="img" aria-labelledby="chart-title chart-desc">'.format(self.width, self.height))
-		lines.append('<title id="chart-title">{}</title>'.format(escape(self.title)))
-		lines.append('<desc id="chart-desc">{}</desc>'.format(escape(self.description)))
-		lines.append('<rect width="100%" height="100%" fill="{}"/>'.format(SURFACE))
-		lines.append('<g font-family="{}">'.format(escape(FONT_FAMILY)))
+		lines = [
+			'<svg xmlns="http://www.w3.org/2000/svg" width="{0}" height="{1}" viewBox="0 0 {0} {1}" role="img" aria-labelledby="chart-title chart-desc">'.format(self.width, self.height),
+			'<title id="chart-title">{}</title>'.format(escape(self.title)),
+			'<desc id="chart-desc">{}</desc>'.format(escape(self.description)),
+			'<rect width="100%" height="100%" fill="{}"/>'.format(SURFACE),
+			'<g font-family="{}">'.format(escape(FONT_FAMILY)),
+		]
 		lines.extend(self.elements)
-		lines.append('</g>')
-		lines.append('</svg>')
+		lines.extend(['</g>', '</svg>'])
 
 		with open(file_path, 'w', newline = '\n') as file:
 			file.write('\n'.join(lines))
@@ -267,26 +267,23 @@ def swarm_offsets(xs, radius, max_offset):
 	placed = []
 	min_distance = 2.0 * radius + 1.0
 	step = radius
-	for i in order:
-		candidates = [0.0]
-		k = 1
-		while k * step <= max_offset:
-			candidates.extend([k * step, -k * step])
-			k += 1
 
+	candidates = [0.0]
+	k = 1
+	while k * step <= max_offset:
+		candidates.extend([k * step, -k * step])
+		k += 1
+
+	for i in order:
+		x = xs[i]
 		best = candidates[0]
 		for candidate in candidates:
-			collides = False
-			for (px, py) in placed:
-				if abs(px - xs[i]) < min_distance and math.hypot(px - xs[i], py - candidate) < min_distance:
-					collides = True
-					break
-			if not collides:
+			if not any(abs(px - x) < min_distance and math.hypot(px - x, py - candidate) < min_distance for (px, py) in placed):
 				best = candidate
 				break
 
 		offsets[i] = best
-		placed.append((xs[i], best))
+		placed.append((x, best))
 
 	return offsets
 

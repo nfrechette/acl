@@ -35,18 +35,18 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include <sjson/parser.h>
 
 #include <acl_compressor.h>
 
-static int load_file(AAssetManager* asset_manager, const char* filename, void*& out_buffer, size_t& out_buffer_size)
+static int load_file(AAssetManager* asset_manager, const char* filename, std::vector<char>& out_buffer)
 {
 	AAsset* asset = AAssetManager_open(asset_manager, filename, AASSET_MODE_UNKNOWN);
 	if (asset == nullptr)
@@ -55,10 +55,9 @@ static int load_file(AAssetManager* asset_manager, const char* filename, void*& 
 		return -1;
 	}
 
-	off_t size = AAsset_getLength(asset);
-	out_buffer = (char*)malloc(sizeof(char) * size);
-	out_buffer_size = sizeof(char) * size;
-	AAsset_read(asset, out_buffer, size);
+	const off_t size = AAsset_getLength(asset);
+	out_buffer.resize(static_cast<size_t>(size));
+	AAsset_read(asset, out_buffer.data(), static_cast<size_t>(size));
 
 	AAsset_close(asset);
 
@@ -97,17 +96,15 @@ static int parse_metadata(const char* buffer, size_t buffer_size, std::vector<st
 
 static int read_metadata(AAssetManager* asset_manager, std::vector<std::string>& out_configs, std::vector<std::string>& out_clips)
 {
-	void* buffer;
-	size_t buffer_size;
-	int result = load_file(asset_manager, "metadata.sjson", buffer, buffer_size);
+	std::vector<char> buffer;
+	int result = load_file(asset_manager, "metadata.sjson", buffer);
 	if (result != 0)
 		return result;
 
-	result = parse_metadata((const char*)buffer, buffer_size, out_configs, out_clips);
+	result = parse_metadata(buffer.data(), buffer.size(), out_configs, out_clips);
 	if (result != 0)
 		__android_log_print(ANDROID_LOG_ERROR, "acl", "Failed to parse metadata");
 
-	free(buffer);
 	return result;
 }
 
@@ -117,8 +114,7 @@ static constexpr size_t k_worker_stack_size = 8 * 1024 * 1024;
 struct file_buffer_t
 {
 	std::string filename;
-	void* buffer = nullptr;
-	size_t size = 0;
+	std::vector<char> buffer;
 };
 
 // The state that the threads share while they test one configuration
@@ -128,14 +124,12 @@ struct config_job_t
 	const std::vector<file_buffer_t>* clips = nullptr;
 
 	// The index of the next clip to test
-	std::atomic<int> next_clip_index;
+	std::atomic<int> next_clip_index{ 0 };
 
 	// The mutex protects the counters below and keeps the progress lines in order
 	std::mutex progress_mutex;
 	int num_completed = 0;
 	int num_failed = 0;
-
-	config_job_t() : next_clip_index(0) {}
 };
 
 static void* run_config_job(void* user_data)
@@ -152,7 +146,7 @@ static void* run_config_job(void* user_data)
 	char* argv[4] = { argv_0_executable_name, argv_1_regression_test, argv_2_config_buffer, argv_3_clip_buffer };
 	snprintf(argv_0_executable_name, sizeof(argv_0_executable_name), "Android APK");
 	snprintf(argv_1_regression_test, sizeof(argv_1_regression_test), "-test");
-	snprintf(argv_2_config_buffer, sizeof(argv_2_config_buffer), "-config=@%u,%p", (uint32_t)job.config->size, job.config->buffer);
+	snprintf(argv_2_config_buffer, sizeof(argv_2_config_buffer), "-config=@%u,%p", (uint32_t)job.config->buffer.size(), (const void*)job.config->buffer.data());
 
 	while (true)
 	{
@@ -162,7 +156,7 @@ static void* run_config_job(void* user_data)
 
 		const file_buffer_t& clip = clips[clip_index];
 		const int is_input_acl_bin_file = is_acl_bin_file(clip.filename.c_str()) ? 1 : 0;
-		snprintf(argv_3_clip_buffer, sizeof(argv_3_clip_buffer), "-acl=@%u,%p,%d", (uint32_t)clip.size, clip.buffer, is_input_acl_bin_file);
+		snprintf(argv_3_clip_buffer, sizeof(argv_3_clip_buffer), "-acl=@%u,%p,%d", (uint32_t)clip.buffer.size(), (const void*)clip.buffer.data(), is_input_acl_bin_file);
 
 		const int result = main_impl(4, argv);
 
@@ -221,7 +215,7 @@ static int run_config(const file_buffer_t& config, const std::vector<file_buffer
 static int run_regression_tests(const std::vector<file_buffer_t>& configs, std::vector<file_buffer_t>& clips, int num_threads)
 {
 	// Test the large clips first: the threads then have a more even load at the end
-	std::stable_sort(clips.begin(), clips.end(), [](const file_buffer_t& lhs, const file_buffer_t& rhs) { return lhs.size > rhs.size; });
+	std::stable_sort(clips.begin(), clips.end(), [](const file_buffer_t& lhs, const file_buffer_t& rhs) { return lhs.buffer.size() > rhs.buffer.size(); });
 
 	if (num_threads <= 0)
 		num_threads = (int)std::thread::hardware_concurrency();
@@ -267,19 +261,11 @@ static std::vector<file_buffer_t> load_files(AAssetManager* asset_manager, const
 	{
 		file_buffer_t file;
 		file.filename = filename;
-		if (load_file(asset_manager, filename.c_str(), file.buffer, file.size) == 0)
-			files.push_back(file);
+		if (load_file(asset_manager, filename.c_str(), file.buffer) == 0)
+			files.push_back(std::move(file));
 	}
 
 	return files;
-}
-
-static void free_files(std::vector<file_buffer_t>& files)
-{
-	for (file_buffer_t& file : files)
-		free(file.buffer);
-
-	files.clear();
 }
 
 extern "C" jint Java_com_acl_regression_1tests_MainActivity_nativeMain(JNIEnv* env, jobject caller, jobject java_asset_manager, jint num_threads)
@@ -298,10 +284,5 @@ extern "C" jint Java_com_acl_regression_1tests_MainActivity_nativeMain(JNIEnv* e
 	std::vector<file_buffer_t> configs = load_files(asset_manager, config_filenames);
 	std::vector<file_buffer_t> clips = load_files(asset_manager, clip_filenames);
 
-	const int num_failed_regression_tests = run_regression_tests(configs, clips, num_threads);
-
-	free_files(clips);
-	free_files(configs);
-
-	return num_failed_regression_tests;
+	return run_regression_tests(configs, clips, num_threads);
 }

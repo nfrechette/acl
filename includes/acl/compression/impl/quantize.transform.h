@@ -3180,9 +3180,6 @@ namespace acl
 				, m_transform_size(policy.get_transform_size())
 				, m_object_transforms_raw(reinterpret_cast<uint8_t*>(context.object_transforms_raw))
 				, m_lossy_object_pose(reinterpret_cast<uint8_t*>(context.cached_transforms_lossy))
-				, m_object_transforms_raw_clamped(nullptr)
-				, m_lossy_object_pose_clamped(nullptr)
-				, m_segment_needs_scale_clamp(false)
 			{
 				// When the runtime transform type is rtm::vqvf, we convert the poses in place
 				if (policy.needs_conversion())
@@ -3377,9 +3374,9 @@ namespace acl
 			size_t m_transform_size;
 			uint8_t* m_object_transforms_raw;			// 1 runtime transform per transform, per sample, in segment
 			uint8_t* m_lossy_object_pose;				// 1 runtime transform per transform
-			uint8_t* m_object_transforms_raw_clamped;	// 1 runtime transform per transform, per sample, in segment (optional)
-			uint8_t* m_lossy_object_pose_clamped;		// 1 runtime transform per transform (optional)
-			bool m_segment_needs_scale_clamp;
+			uint8_t* m_object_transforms_raw_clamped = nullptr;	// 1 runtime transform per transform, per sample, in segment (optional)
+			uint8_t* m_lossy_object_pose_clamped = nullptr;		// 1 runtime transform per transform (optional)
+			bool m_segment_needs_scale_clamp = false;
 		};
 
 		// Finds the order in which we strip the keyframes of the current segment, and the error that each keyframe contributes

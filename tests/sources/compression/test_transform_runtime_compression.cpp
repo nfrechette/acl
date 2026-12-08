@@ -1182,10 +1182,10 @@ TEST_CASE("small and zero scales do not hide errors between frames or during cro
 					rtm::vector_set(0.0F, d, 0.0F),
 					rtm::vector_set(0.0F, 0.0F, d),
 				};
-				for (uint32_t p = 0; p < 3; ++p)
+				for (const rtm::vector4f& pt : pts)
 				{
-					const rtm::vector4f p0 = rtm::vqv_mul_point3(pts[p], raw_obj[i]);
-					const rtm::vector4f p1 = rtm::vqv_mul_point3(pts[p], lossy_obj[i]);
+					const rtm::vector4f p0 = rtm::vqv_mul_point3(pt, raw_obj[i]);
+					const rtm::vector4f p1 = rtm::vqv_mul_point3(pt, lossy_obj[i]);
 					worst = rtm::scalar_max(worst, rtm::vector_distance3(p0, p1));
 				}
 			}

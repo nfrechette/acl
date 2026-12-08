@@ -131,14 +131,12 @@ struct config_job_t
 	const std::vector<clip_entry_t>* clips = nullptr;
 
 	// The index of the next clip to test
-	std::atomic<int> next_clip_index;
+	std::atomic<int> next_clip_index{ 0 };
 
 	// The mutex protects the counters below and keeps the progress lines in order
 	std::mutex progress_mutex;
 	int num_completed = 0;
 	int num_failed = 0;
-
-	config_job_t() : next_clip_index(0) {}
 };
 
 static void* run_config_job(void* user_data)
