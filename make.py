@@ -61,9 +61,8 @@ def parse_argv():
 	target.add_argument('-cpp_version', choices=['11', '14', '17', '20'], help='Defaults to C++11')
 
 	misc = parser.add_argument_group(title='Miscellaneous')
-	misc.add_argument('-avx', dest='use_avx', action='store_true', help='Compile using AVX instructions on Windows, OS X, and Linux')
-	misc.add_argument('-avx2', dest='use_avx2', action='store_true', help='Compile using AVX2 instructions on Windows and Linux')
-	misc.add_argument('-pop', dest='use_popcnt', action='store_true', help='Compile using the POPCNT instruction')
+	misc.add_argument('-isa', choices=['baseline', 'v2', 'v3'], help='The x86 and x64 instruction set level. baseline is SSE2, v2 adds SSE4.2 and POPCNT, v3 adds AVX2, FMA, BMI1, BMI2, and LZCNT. Defaults to v2, which Windows 11 requires')
+	misc.add_argument('-avx', dest='use_avx', action='store_true', help='Compile using AVX instructions with the v2 instruction set level on Windows, OS X, and Linux')
 	misc.add_argument('-nosimd', dest='use_simd', action='store_false', help='Compile without SIMD instructions')
 	misc.add_argument('-simd', dest='use_simd', action='store_true', help='Compile with default SIMD instructions')
 	misc.add_argument('-nosjson', dest='use_sjson', action='store_false', help='Compile without SJSON support')
@@ -81,7 +80,7 @@ def parse_argv():
 		num_threads = 4
 
 	parser.set_defaults(build=False, clean=False, clean_only=False, unit_test=False, regression_test=False, bench=False, run_bench=False, pull_bench=False, analyze=False,
-		compiler=None, config='Release', cpu=None, cpp_version='11', use_avx=False, use_avx2=False, use_popcnt=False, use_simd=True, use_sjson=True, allwarnings=False,
+		compiler=None, config='Release', cpu=None, cpp_version='11', isa=None, use_avx=False, use_simd=True, use_sjson=True, allwarnings=False,
 		num_threads=num_threads, tests_matching='', fast_math=False)
 
 	args = parser.parse_args()
@@ -91,10 +90,9 @@ def parse_argv():
 	is_riscv64_cpu = is_host_cpu_riscv64()
 
 	# Sanitize and validate our options
-	if (args.use_avx or args.use_avx2) and not args.use_simd:
-		print('SIMD is explicitly disabled, AVX and AVX2 will not be used')
+	if args.use_avx and not args.use_simd:
+		print('SIMD is explicitly disabled, AVX will not be used')
 		args.use_avx = False
-		args.use_avx2 = False
 
 	if args.compiler == 'android':
 		if not args.cpu:
@@ -104,8 +102,8 @@ def parse_argv():
 			print('Android is only supported on Windows')
 			sys.exit(1)
 
-		if args.use_avx or args.use_avx2:
-			print('AVX and AVX2 are not supported on Android')
+		if args.use_avx:
+			print('AVX is not supported on Android')
 			sys.exit(1)
 
 		if args.cpu not in ['armv7', 'arm64']:
@@ -119,8 +117,8 @@ def parse_argv():
 			print('iOS is only supported on OS X')
 			sys.exit(1)
 
-		if args.use_avx or args.use_avx2:
-			print('AVX and AVX2 are not supported on iOS')
+		if args.use_avx:
+			print('AVX is not supported on iOS')
 			sys.exit(1)
 
 		if args.unit_test:
@@ -142,8 +140,8 @@ def parse_argv():
 			print('Emscripten is only supported on OS X and Linux')
 			sys.exit(1)
 
-		if args.use_avx or args.use_avx2:
-			print('AVX and AVX2 are not supported on Emscripten')
+		if args.use_avx:
+			print('AVX is not supported on Emscripten')
 			sys.exit(1)
 
 		if args.cpu not in ['wasm']:
@@ -202,12 +200,35 @@ def parse_argv():
 			print('To cross-compile for riscv64, use CMake with a RISC-V toolchain file')
 			sys.exit(1)
 
-		if args.use_avx or args.use_avx2 or args.use_popcnt:
-			print('AVX, AVX2, and POPCNT are not supported on riscv64')
+		if args.use_avx:
+			print('AVX is not supported on riscv64')
 			sys.exit(1)
 	elif args.cpu == 'wasm' and args.compiler != 'emscripten':
 		print('wasm is only supported with Emscripten')
 		sys.exit(1)
+
+	# The instruction set level applies to x86 and x64 only
+	if args.cpu in ['x86', 'x64']:
+		if not args.use_simd:
+			if args.isa and args.isa != 'baseline':
+				print('SIMD is explicitly disabled, the {} instruction set level will not be used'.format(args.isa))
+			args.isa = 'baseline'
+		elif not args.isa:
+			args.isa = 'v2'
+
+		if args.use_avx and args.isa == 'baseline':
+			print('-avx needs -isa v2 or v3: each processor with AVX also has SSE4.2 and POPCNT')
+			sys.exit(1)
+	else:
+		if args.isa:
+			print('-isa {} is x86 and x64 only, and this build is {}'.format(args.isa, args.cpu))
+			sys.exit(1)
+
+		if args.use_avx:
+			print('-avx is x86 and x64 only, and this build is {}'.format(args.cpu))
+			sys.exit(1)
+
+		args.isa = 'baseline'
 
 	if args.analyze:
 		# The static analyzer reads compile_commands.json, which only the Makefile and Ninja generators write
@@ -372,21 +393,19 @@ def do_generate_solution(build_dir, cmake_script_dir, regression_test_data_dir, 
 	if is_cross_compiling:
 		extra_switches.append('-DIS_CROSS_COMPILING:BOOL=true')
 
+	# These switches are passed either way. A cache variable keeps its value once written, thus a switch
+	# passed only when it is set stays set in every later build until the build directory is cleaned.
+	if args.cpu in ['x86', 'x64']:
+		print('Using instruction set level: {}'.format(args.isa))
+	extra_switches.append('-DACL_ISA_LEVEL:STRING={}'.format(args.isa))
+
 	if args.use_avx:
 		print('Enabling AVX usage')
-		extra_switches.append('-DUSE_AVX_INSTRUCTIONS:BOOL=true')
-
-	if args.use_avx2:
-		print('Enabling AVX2 usage')
-		extra_switches.append('-DUSE_AVX2_INSTRUCTIONS:BOOL=true')
-
-	if args.use_popcnt:
-		print('Enabling POPCOUNT usage')
-		extra_switches.append('-DUSE_POPCNT_INSTRUCTIONS:BOOL=true')
+	extra_switches.append('-DUSE_AVX_INSTRUCTIONS:BOOL={}'.format('true' if args.use_avx else 'false'))
 
 	if not args.use_simd:
 		print('Disabling SIMD instruction usage')
-		extra_switches.append('-DUSE_SIMD_INSTRUCTIONS:BOOL=false')
+	extra_switches.append('-DUSE_SIMD_INSTRUCTIONS:BOOL={}'.format('true' if args.use_simd else 'false'))
 
 	if not args.use_sjson:
 		print('Disabling SJSON support')

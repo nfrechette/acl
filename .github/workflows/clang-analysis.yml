@@ -37,10 +37,10 @@ jobs:
         uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
         with:
           args: 'python3 make.py -ci -clean_only'
-      - name: Analyzing (release-x64 AVX2)
+      - name: Analyzing (release-x64 v3)
         uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
         with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -avx2 -analyze'
+          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -isa v3 -analyze'
       - name: Clean
         uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
         with:

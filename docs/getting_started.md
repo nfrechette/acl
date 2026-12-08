@@ -35,7 +35,7 @@ On a Linux host that is not ARMv7, `make.py` cross-compiles with GCC or Clang: `
 
 For native *Linux on riscv64*, the steps are identical to *x86 and x64* and `make.py` selects the `riscv64` architecture automatically. You can generate build files with: `python make.py -cpu riscv64`
 
-RTM has no SIMD code for RISC-V, so the build uses the scalar code path. The `-avx`, `-avx2`, and `-pop` switches are not supported with `riscv64`.
+RTM has no SIMD code for RISC-V, so the build uses the scalar code path. The `-isa` and `-avx` switches are not supported with `riscv64`.
 
 `make.py` does not cross-compile for `riscv64`. To cross-compile, use CMake directly with a RISC-V compiler and toolchain file.
 

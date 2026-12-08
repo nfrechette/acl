@@ -88,6 +88,8 @@ See [migrating](docs/migrating.md) for the changes that can affect your code.
 *  Update to RTM 2.4.0
 *  ACL uses the `popcnt` instruction when the compiler targets it: with Clang and GCC when they define `__POPCNT__`, and with MSVC with `/arch:AVX` or later or when `__SSE4_2__` is defined (MSVC defines no macro for `/arch:SSE4.2`). ACL uses the `lzcnt` instruction with `__LZCNT__`, or with MSVC with `/arch:AVX2` or later. Before, ACL used them only with `ACL_USE_POPCOUNT`, which selects both instructions and keeps its behavior
 *  With MSVC, ACL defines `ACL_BMI_INTRINSICS` with `/arch:AVX2` and later, not with `/arch:AVX`. Some processors with AVX do not have BMI (for example Sandy Bridge and Ivy Bridge)
+*  Add the `-isa {baseline,v2,v3}` option to `make.py` to select the x86 and x64 instruction set level. `baseline` is SSE2, `v2` adds SSE4.2 and POPCNT (Windows 11 requires them), and `v3` adds AVX2, FMA, BMI1, BMI2, and LZCNT. The default is `v2`. `-avx` adds AVX to `v2`, and `-nosimd` selects `baseline`. With MSVC, `v2` defines `__SSE3__`, `__SSSE3__`, `__SSE4_1__`, and `__SSE4_2__`, because MSVC defines no macro for `/arch:SSE4.2`
+*  Remove the `-avx2` and `-pop` options of `make.py`: use `-isa v3`
 
 ### Tools and documentation
 
