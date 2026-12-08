@@ -461,11 +461,13 @@ namespace acl
 					break;
 				case rotation_format8::quatf_drop_w_full:
 				case rotation_format8::quatf_drop_largest_full:
+				case rotation_format8::quatf_mrp_full:
 					// With quatf_drop_largest_full, the sample holds the index of its dropped component in bit 30 of [x] and [y]
 					pack_vector3_96(rtm::quat_to_vector(rotation), quantized_ptr);
 					break;
 				case rotation_format8::quatf_drop_w_variable:
 				case rotation_format8::quatf_drop_largest_variable:
+				case rotation_format8::quatf_mrp_variable:
 				default:
 					ACL_ASSERT(false, "Invalid or unsupported rotation format: " ACL_ASSERT_STRING_FORMAT_SPECIFIER, get_rotation_format_name(rotation_format));
 					break;

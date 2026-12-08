@@ -554,6 +554,74 @@ namespace acl
 #endif
 		}
 
+		// Single-keyframe variant of remap_clip_range_data4, used when MRP samples are interpolated before range remapping
+		RTM_FORCE_INLINE RTM_DISABLE_SECURITY_COOKIE_CHECK void RTM_SIMD_CALL remap_clip_range_data4_single(const uint8_t* clip_range_data, uint32_t num_to_unpack,
+			range_reduction_masks_t range_reduction_masks0,
+			rtm::vector4f& xxxx0, rtm::vector4f& yyyy0, rtm::vector4f& zzzz0)
+		{
+			const uint32_t load_size = num_to_unpack * sizeof(float);
+
+#if defined(RTM_SSE2_INTRINSICS)
+			const __m128 clip_range_mask0 = _mm_castsi128_ps(_mm_unpackhi_epi16(range_reduction_masks0, range_reduction_masks0));
+#elif defined(RTM_NEON_INTRINSICS)
+			const uint32x4_t clip_range_mask0 = vreinterpretq_u32_s32(vmovl_s16(vget_high_s16(range_reduction_masks0)));
+#elif defined(RTM_WASM128_INTRINSICS)
+			const rtm::mask4f clip_range_mask0 = wasm_i32x4_extend_high_i16x8(range_reduction_masks0);
+#else
+			const uint32_t clip_range_mask_u32_0 = uint32_t(range_reduction_masks0 >> 32);
+			const rtm::mask4f clip_range_mask0 = rtm::mask_set((clip_range_mask_u32_0 & 0x000000FF) != 0, (clip_range_mask_u32_0 & 0x0000FF00) != 0, (clip_range_mask_u32_0 & 0x00FF0000) != 0, (clip_range_mask_u32_0 & 0xFF000000) != 0);
+#endif
+
+			const rtm::vector4f clip_range_min_xxxx = rtm::vector_load(clip_range_data + load_size * 0);
+			const rtm::vector4f clip_range_min_yyyy = rtm::vector_load(clip_range_data + load_size * 1);
+			const rtm::vector4f clip_range_min_zzzz = rtm::vector_load(clip_range_data + load_size * 2);
+
+			const rtm::vector4f clip_range_extent_xxxx = rtm::vector_load(clip_range_data + load_size * 3);
+			const rtm::vector4f clip_range_extent_yyyy = rtm::vector_load(clip_range_data + load_size * 4);
+			const rtm::vector4f clip_range_extent_zzzz = rtm::vector_load(clip_range_data + load_size * 5);
+
+#if !defined(ACL_IMPL_ALTERNATE_MIN_EXTENT_MASKING2)
+#if defined(RTM_SSE2_INTRINSICS)
+			const rtm::vector4f clip_range_min_xxxx0 = _mm_andnot_ps(clip_range_mask0, clip_range_min_xxxx);
+			const rtm::vector4f clip_range_min_yyyy0 = _mm_andnot_ps(clip_range_mask0, clip_range_min_yyyy);
+			const rtm::vector4f clip_range_min_zzzz0 = _mm_andnot_ps(clip_range_mask0, clip_range_min_zzzz);
+#elif defined(RTM_NEON_INTRINSICS)
+			const rtm::vector4f clip_range_min_xxxx0 = vreinterpretq_f32_u32(vbicq_u32(vreinterpretq_u32_f32(clip_range_min_xxxx), clip_range_mask0));
+			const rtm::vector4f clip_range_min_yyyy0 = vreinterpretq_f32_u32(vbicq_u32(vreinterpretq_u32_f32(clip_range_min_yyyy), clip_range_mask0));
+			const rtm::vector4f clip_range_min_zzzz0 = vreinterpretq_f32_u32(vbicq_u32(vreinterpretq_u32_f32(clip_range_min_zzzz), clip_range_mask0));
+#elif defined(RTM_WASM128_INTRINSICS)
+			const rtm::vector4f clip_range_min_xxxx0 = wasm_v128_andnot(clip_range_min_xxxx, clip_range_mask0);
+			const rtm::vector4f clip_range_min_yyyy0 = wasm_v128_andnot(clip_range_min_yyyy, clip_range_mask0);
+			const rtm::vector4f clip_range_min_zzzz0 = wasm_v128_andnot(clip_range_min_zzzz, clip_range_mask0);
+#else
+			const rtm::vector4f zero_v = rtm::vector_zero();
+			const rtm::vector4f clip_range_min_xxxx0 = rtm::vector_select(clip_range_mask0, zero_v, clip_range_min_xxxx);
+			const rtm::vector4f clip_range_min_yyyy0 = rtm::vector_select(clip_range_mask0, zero_v, clip_range_min_yyyy);
+			const rtm::vector4f clip_range_min_zzzz0 = rtm::vector_select(clip_range_mask0, zero_v, clip_range_min_zzzz);
+#endif
+			const rtm::vector4f one_v = rtm::vector_set(1.0F);
+			const rtm::vector4f clip_range_extent_xxxx0 = rtm::vector_select(clip_range_mask0, one_v, clip_range_extent_xxxx);
+			const rtm::vector4f clip_range_extent_yyyy0 = rtm::vector_select(clip_range_mask0, one_v, clip_range_extent_yyyy);
+			const rtm::vector4f clip_range_extent_zzzz0 = rtm::vector_select(clip_range_mask0, one_v, clip_range_extent_zzzz);
+
+			xxxx0 = rtm::vector_mul_add(xxxx0, clip_range_extent_xxxx0, clip_range_min_xxxx0);
+			yyyy0 = rtm::vector_mul_add(yyyy0, clip_range_extent_yyyy0, clip_range_min_yyyy0);
+			zzzz0 = rtm::vector_mul_add(zzzz0, clip_range_extent_zzzz0, clip_range_min_zzzz0);
+#else
+			rtm::vector4f xxxx0_ = xxxx0;
+			rtm::vector4f yyyy0_ = yyyy0;
+			rtm::vector4f zzzz0_ = zzzz0;
+
+			rtm::vector4f tmp_xxxx0 = rtm::vector_mul_add(xxxx0_, clip_range_extent_xxxx, clip_range_min_xxxx);
+			rtm::vector4f tmp_yyyy0 = rtm::vector_mul_add(yyyy0_, clip_range_extent_yyyy, clip_range_min_yyyy);
+			rtm::vector4f tmp_zzzz0 = rtm::vector_mul_add(zzzz0_, clip_range_extent_zzzz, clip_range_min_zzzz);
+
+			xxxx0 = rtm::vector_select(clip_range_mask0, xxxx0_, tmp_xxxx0);
+			yyyy0 = rtm::vector_select(clip_range_mask0, yyyy0_, tmp_yyyy0);
+			zzzz0 = rtm::vector_select(clip_range_mask0, zzzz0_, tmp_zzzz0);
+#endif
+		}
+
 #if defined(ACL_IMPL_USE_AVX_8_WIDE_DECOMP)
 		// Force inline this function, we only use it to keep the code readable
 		RTM_FORCE_INLINE RTM_DISABLE_SECURITY_COOKIE_CHECK void RTM_SIMD_CALL remap_clip_range_data_avx8(const uint8_t* clip_range_data, uint32_t num_to_unpack,
@@ -1305,6 +1373,77 @@ namespace acl
 				rtm::vector4f scratch1_wwww;
 				RTM_MATRIXF_TRANSPOSE_4X4(scratch1[0], scratch1[1], scratch1[2], scratch1[3], scratch1_xxxx, scratch1_yyyy, scratch1_zzzz, scratch1_wwww);
 
+				// Fast path for quatf_mrp_variable without per-track rounding:
+				// When both keyframes lie in the same continuous segment (bit 5 == 0 for all 4 tracks in the group),
+				// linear interpolation in MRP space commutes with affine range remapping and produces a unit quaternion
+				// directly via a single quat_from_mrp_x4(..) call (1 div, 0 sqrt, no dot/sign-flip, no post-lerp normalize).
+				if (!decompression_settings_type::is_per_track_rounding_supported()
+					&& rotation_format == rotation_format8::quatf_mrp_variable
+					&& decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_mrp_variable))
+				{
+					uint32_t packed_metadata0;
+					std::memcpy(&packed_metadata0, format_per_track_data_rotations0, sizeof(uint32_t));
+					if (decomp_context.uses_single_segment && ((packed_metadata0 & 0x20202020U) == 0))
+					{
+						const rtm::vector4f interpolation_alpha_v = rtm::vector_set(interpolation_alpha);
+						if (should_interpolate)
+						{
+							scratch0_xxxx = rtm::vector_mul_add(rtm::vector_sub(scratch1_xxxx, scratch0_xxxx), interpolation_alpha_v, scratch0_xxxx);
+							scratch0_yyyy = rtm::vector_mul_add(rtm::vector_sub(scratch1_yyyy, scratch0_yyyy), interpolation_alpha_v, scratch0_yyyy);
+							scratch0_zzzz = rtm::vector_mul_add(rtm::vector_sub(scratch1_zzzz, scratch0_zzzz), interpolation_alpha_v, scratch0_zzzz);
+						}
+						else
+						{
+							const rtm::mask4f use_sample0 = rtm::vector_less_equal(interpolation_alpha_v, rtm::vector_zero());
+							scratch0_xxxx = rtm::vector_select(use_sample0, scratch0_xxxx, scratch1_xxxx);
+							scratch0_yyyy = rtm::vector_select(use_sample0, scratch0_yyyy, scratch1_yyyy);
+							scratch0_zzzz = rtm::vector_select(use_sample0, scratch0_zzzz, scratch1_zzzz);
+						}
+
+						if (decomp_context.has_segments)
+							remap_segment_range_data4(segment_scratch, 0, range_reduction_masks0, scratch0_xxxx, scratch0_yyyy, scratch0_zzzz);
+
+						const uint8_t* clip_range_data = clip_sampling_context_rotations.clip_range_data;
+						remap_clip_range_data4_single(clip_range_data, num_to_unpack, range_reduction_masks0, scratch0_xxxx, scratch0_yyyy, scratch0_zzzz);
+						clip_range_data += num_to_unpack * sizeof(rtm::float3f) * 2;
+						clip_sampling_context_rotations.clip_range_data = clip_range_data;
+
+						quat_from_mrp_x4(scratch0_xxxx, scratch0_yyyy, scratch0_zzzz, scratch0_wwww);
+
+#if !defined(ACL_IMPL_PREFETCH_EARLY)
+						if (cache_write_index == 0)
+							ACL_IMPL_ANIMATED_PREFETCH(segment_sampling_context_rotations[0].format_per_track_data + 64);
+						else if (cache_write_index == 4)
+							ACL_IMPL_ANIMATED_PREFETCH(segment_sampling_context_rotations[1].format_per_track_data + 64);
+
+						ACL_IMPL_ANIMATED_PREFETCH(clip_range_data + 64);
+						ACL_IMPL_ANIMATED_PREFETCH(clip_range_data + 128);
+
+						const uint8_t* animated_track_data = segment_sampling_context_rotations[0].animated_track_data + 64;
+						const uint32_t animated_bit_offset0 = segment_sampling_context_rotations[0].animated_track_data_bit_offset;
+						const uint32_t animated_bit_offset1 = segment_sampling_context_rotations[1].animated_track_data_bit_offset;
+						ACL_IMPL_ANIMATED_PREFETCH(animated_track_data + (animated_bit_offset0 / 8));
+						ACL_IMPL_ANIMATED_PREFETCH(animated_track_data + (animated_bit_offset1 / 8));
+#else
+						ACL_IMPL_ANIMATED_PREFETCH(clip_range_data + 64);
+						ACL_IMPL_ANIMATED_PREFETCH(clip_range_data + 128);
+#endif
+
+						rtm::vector4f sample0;
+						rtm::vector4f sample1;
+						rtm::vector4f sample2;
+						rtm::vector4f sample3;
+						RTM_MATRIXF_TRANSPOSE_4X4(scratch0_xxxx, scratch0_yyyy, scratch0_zzzz, scratch0_wwww, sample0, sample1, sample2, sample3);
+
+						rtm::quatf* cache_ptr = &rotations.cached_samples[static_cast<int>(sample_rounding_policy::none)][cache_write_index];
+						cache_ptr[0] = rtm::vector_to_quat(sample0);
+						cache_ptr[1] = rtm::vector_to_quat(sample1);
+						cache_ptr[2] = rtm::vector_to_quat(sample2);
+						cache_ptr[3] = rtm::vector_to_quat(sample3);
+						return;
+					}
+				}
+
 				// With a drop largest format, find the lanes that drop [x], [y], or [z], the other lanes drop [w]
 				rtm::mask4f drops_x0;
 				rtm::mask4f drops_y0;
@@ -1382,7 +1521,11 @@ namespace acl
 				if (rotation_format != rotation_format8::quatf_full || !decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_full))
 				{
 #if defined(ACL_IMPL_USE_AVX_8_WIDE_DECOMP)
-					const __m256 scratch_wwww0_wwww1 = quat_from_positive_w_avx8(scratch_xxxx0_xxxx1, scratch_yyyy0_yyyy1, scratch_zzzz0_zzzz1);
+					__m256 scratch_wwww0_wwww1;
+					if (is_rotation_format_mrp_supported<decompression_settings_type>(rotation_format))
+						quat_from_mrp_avx8(scratch_xxxx0_xxxx1, scratch_yyyy0_yyyy1, scratch_zzzz0_zzzz1, scratch_wwww0_wwww1);
+					else
+						scratch_wwww0_wwww1 = quat_from_positive_w_avx8(scratch_xxxx0_xxxx1, scratch_yyyy0_yyyy1, scratch_zzzz0_zzzz1);
 
 					// This is the last AVX step, unpack everything
 					scratch0_xxxx = _mm256_extractf128_ps(scratch_xxxx0_xxxx1, 0);
@@ -1394,7 +1537,10 @@ namespace acl
 					scratch0_wwww = _mm256_extractf128_ps(scratch_wwww0_wwww1, 0);
 					scratch1_wwww = _mm256_extractf128_ps(scratch_wwww0_wwww1, 1);
 #else
-					scratch0_wwww = quat_from_positive_w_x4(scratch0_xxxx, scratch0_yyyy, scratch0_zzzz);
+					if (is_rotation_format_mrp_supported<decompression_settings_type>(rotation_format))
+						quat_from_mrp_x4(scratch0_xxxx, scratch0_yyyy, scratch0_zzzz, scratch0_wwww);
+					else
+						scratch0_wwww = quat_from_positive_w_x4(scratch0_xxxx, scratch0_yyyy, scratch0_zzzz);
 
 #if !defined(ACL_IMPL_PREFETCH_EARLY)
 					if (is_rotation_format_variable_supported<decompression_settings_type>(rotation_format))
@@ -1411,7 +1557,10 @@ namespace acl
 					}
 #endif
 
-					scratch1_wwww = quat_from_positive_w_x4(scratch1_xxxx, scratch1_yyyy, scratch1_zzzz);
+					if (is_rotation_format_mrp_supported<decompression_settings_type>(rotation_format))
+						quat_from_mrp_x4(scratch1_xxxx, scratch1_yyyy, scratch1_zzzz, scratch1_wwww);
+					else
+						scratch1_wwww = quat_from_positive_w_x4(scratch1_xxxx, scratch1_yyyy, scratch1_zzzz);
 
 #if !defined(ACL_IMPL_PREFETCH_EARLY)
 					if (is_rotation_format_variable_supported<decompression_settings_type>(rotation_format))
@@ -1699,7 +1848,23 @@ namespace acl
 				// Reconstruct our quaternion W component
 				if (rotation_format != rotation_format8::quatf_full || !decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_full))
 				{
-					if (is_rotation_format_drop_largest_variable_supported<decompression_settings_type>(rotation_format))
+					if (is_rotation_format_mrp_supported<decompression_settings_type>(rotation_format))
+					{
+						if (!decompression_settings_type::is_per_track_rounding_supported()
+							&& rotation_format == rotation_format8::quatf_mrp_variable
+							&& decomp_context.uses_single_segment
+							&& ((segment_sampling_context_rotations[0].format_per_track_data[unpack_index] & 0x20U) == 0))
+						{
+							const rtm::vector4f mrp = should_interpolate
+								? rtm::vector_lerp(sample_as_vec0, sample_as_vec1, interpolation_alpha)
+								: (interpolation_alpha <= 0.0F ? sample_as_vec0 : sample_as_vec1);
+							return quat_from_mrp_stable(mrp);
+						}
+
+						sample0 = quat_from_mrp_stable(sample_as_vec0);
+						sample1 = quat_from_mrp_stable(sample_as_vec1);
+					}
+					else if (is_rotation_format_drop_largest_variable_supported<decompression_settings_type>(rotation_format))
 					{
 						// Bits [5, 6] of the per sub-track metadata of each segment hold the dropped component
 						const uint32_t dropped_component0 = decode_dropped_component(segment_sampling_context_rotations[0].format_per_track_data[unpack_index] >> 5);

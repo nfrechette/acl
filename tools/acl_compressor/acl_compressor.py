@@ -480,6 +480,10 @@ def shorten_rotation_format(format):
 		return 'R:QuatNoLargest96'
 	elif format == 'quatf_drop_largest_variable':
 		return 'R:QuatNoLargestVar'
+	elif format == 'quatf_mrp_full':
+		return 'R:QuatMRP96'
+	elif format == 'quatf_mrp_variable':
+		return 'R:QuatMRPVar'
 	else:
 		return 'R:???'
 

@@ -98,7 +98,11 @@ namespace acl
 		RTM_DISABLE_SECURITY_COOKIE_CHECK RTM_FORCE_INLINE void RTM_SIMD_CALL rebuild_constant_rotations_x4(rotation_format8 rotation_format,
 			rtm::vector4f& xxxx, rtm::vector4f& yyyy, rtm::vector4f& zzzz, rtm::vector4f& wwww)
 		{
-			if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
+			if (is_rotation_format_mrp_supported<decompression_settings_type>(rotation_format))
+			{
+				quat_from_mrp_x4(xxxx, yyyy, zzzz, wwww);
+			}
+			else if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
 			{
 				rtm::mask4f drops_x;
 				rtm::mask4f drops_y;
@@ -584,69 +588,79 @@ namespace acl
 
 						num_to_unpack -= unpack_count;
 
-						// With a drop largest format, bit 30 of [x] and [y] holds the index of the dropped component, we clear it first
-						__m256 drops_x01 = _mm256_setzero_ps();
-						__m256 drops_y01 = _mm256_setzero_ps();
-						__m256 drops_z01 = _mm256_setzero_ps();
-						__m256 drops_x23 = _mm256_setzero_ps();
-						__m256 drops_y23 = _mm256_setzero_ps();
-						__m256 drops_z23 = _mm256_setzero_ps();
-						if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
+						__m256 wwww0_wwww1;
+						__m256 wwww2_wwww3;
+						if (is_rotation_format_mrp_supported<decompression_settings_type>(rotation_format))
 						{
-							decode_dropped_component_from_floats_avx8(xxxx0_xxxx1, yyyy0_yyyy1, drops_x01, drops_y01, drops_z01);
-							decode_dropped_component_from_floats_avx8(xxxx2_xxxx3, yyyy2_yyyy3, drops_x23, drops_y23, drops_z23);
+							quat_from_mrp_avx8(xxxx0_xxxx1, yyyy0_yyyy1, zzzz0_zzzz1, wwww0_wwww1);
+							quat_from_mrp_avx8(xxxx2_xxxx3, yyyy2_yyyy3, zzzz2_zzzz3, wwww2_wwww3);
 						}
-
-						// quat_from_positive_w_avx8
-						const __m256 xxxx0_xxxx1_squared = _mm256_mul_ps(xxxx0_xxxx1, xxxx0_xxxx1);
-						const __m256 yyyy0_yyyy1_squared = _mm256_mul_ps(yyyy0_yyyy1, yyyy0_yyyy1);
-						const __m256 zzzz0_zzzz1_squared = _mm256_mul_ps(zzzz0_zzzz1, zzzz0_zzzz1);
-
-						const __m256 wwww0_wwww1_squared = _mm256_sub_ps(_mm256_sub_ps(_mm256_sub_ps(one_v, xxxx0_xxxx1_squared), yyyy0_yyyy1_squared), zzzz0_zzzz1_squared);
-						const __m256 wwww0_wwww1_squared_abs = _mm256_and_ps(wwww0_wwww1_squared, abs_mask);
-
-						__m256 wwww0_wwww1 = _mm256_sqrt_ps(wwww0_wwww1_squared_abs);
-
-						const __m256 xxxx2_xxxx3_squared = _mm256_mul_ps(xxxx2_xxxx3, xxxx2_xxxx3);
-						const __m256 yyyy2_yyyy3_squared = _mm256_mul_ps(yyyy2_yyyy3, yyyy2_yyyy3);
-						const __m256 zzzz2_zzzz3_squared = _mm256_mul_ps(zzzz2_zzzz3, zzzz2_zzzz3);
-
-						const __m256 wwww2_wwww3_squared = _mm256_sub_ps(_mm256_sub_ps(_mm256_sub_ps(one_v, xxxx2_xxxx3_squared), yyyy2_yyyy3_squared), zzzz2_zzzz3_squared);
-						const __m256 wwww2_wwww3_squared_abs = _mm256_and_ps(wwww2_wwww3_squared, abs_mask);
-
-						__m256 wwww2_wwww3 = _mm256_sqrt_ps(wwww2_wwww3_squared_abs);
-
-						// quat_from_positive_w might not yield an accurate quaternion because the square-root instruction
-						// isn't very accurate on small inputs, we need to normalize
-						if (decompression_settings_type::get_rotation_normalization_policy() == rotation_normalization_policy_t::always)
+						else
 						{
-							// quat_normalize_avx8
-							const __m256 dot01 = _mm256_add_ps(_mm256_add_ps(xxxx0_xxxx1_squared, yyyy0_yyyy1_squared), _mm256_add_ps(zzzz0_zzzz1_squared, wwww0_wwww1_squared_abs));
+							// With a drop largest format, bit 30 of [x] and [y] holds the index of the dropped component, we clear it first
+							__m256 drops_x01 = _mm256_setzero_ps();
+							__m256 drops_y01 = _mm256_setzero_ps();
+							__m256 drops_z01 = _mm256_setzero_ps();
+							__m256 drops_x23 = _mm256_setzero_ps();
+							__m256 drops_y23 = _mm256_setzero_ps();
+							__m256 drops_z23 = _mm256_setzero_ps();
+							if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
+							{
+								decode_dropped_component_from_floats_avx8(xxxx0_xxxx1, yyyy0_yyyy1, drops_x01, drops_y01, drops_z01);
+								decode_dropped_component_from_floats_avx8(xxxx2_xxxx3, yyyy2_yyyy3, drops_x23, drops_y23, drops_z23);
+							}
 
-							const __m256 length01 = _mm256_sqrt_ps(dot01);
-							const __m256 inv_length01 = _mm256_div_ps(one_v, length01);
+							// quat_from_positive_w_avx8
+							const __m256 xxxx0_xxxx1_squared = _mm256_mul_ps(xxxx0_xxxx1, xxxx0_xxxx1);
+							const __m256 yyyy0_yyyy1_squared = _mm256_mul_ps(yyyy0_yyyy1, yyyy0_yyyy1);
+							const __m256 zzzz0_zzzz1_squared = _mm256_mul_ps(zzzz0_zzzz1, zzzz0_zzzz1);
 
-							xxxx0_xxxx1 = _mm256_mul_ps(xxxx0_xxxx1, inv_length01);
-							yyyy0_yyyy1 = _mm256_mul_ps(yyyy0_yyyy1, inv_length01);
-							zzzz0_zzzz1 = _mm256_mul_ps(zzzz0_zzzz1, inv_length01);
-							wwww0_wwww1 = _mm256_mul_ps(wwww0_wwww1, inv_length01);
+							const __m256 wwww0_wwww1_squared = _mm256_sub_ps(_mm256_sub_ps(_mm256_sub_ps(one_v, xxxx0_xxxx1_squared), yyyy0_yyyy1_squared), zzzz0_zzzz1_squared);
+							const __m256 wwww0_wwww1_squared_abs = _mm256_and_ps(wwww0_wwww1_squared, abs_mask);
 
-							const __m256 dot23 = _mm256_add_ps(_mm256_add_ps(xxxx2_xxxx3_squared, yyyy2_yyyy3_squared), _mm256_add_ps(zzzz2_zzzz3_squared, wwww2_wwww3_squared_abs));
+							wwww0_wwww1 = _mm256_sqrt_ps(wwww0_wwww1_squared_abs);
 
-							const __m256 length23 = _mm256_sqrt_ps(dot23);
-							const __m256 inv_length23 = _mm256_div_ps(one_v, length23);
+							const __m256 xxxx2_xxxx3_squared = _mm256_mul_ps(xxxx2_xxxx3, xxxx2_xxxx3);
+							const __m256 yyyy2_yyyy3_squared = _mm256_mul_ps(yyyy2_yyyy3, yyyy2_yyyy3);
+							const __m256 zzzz2_zzzz3_squared = _mm256_mul_ps(zzzz2_zzzz3, zzzz2_zzzz3);
 
-							xxxx2_xxxx3 = _mm256_mul_ps(xxxx2_xxxx3, inv_length23);
-							yyyy2_yyyy3 = _mm256_mul_ps(yyyy2_yyyy3, inv_length23);
-							zzzz2_zzzz3 = _mm256_mul_ps(zzzz2_zzzz3, inv_length23);
-							wwww2_wwww3 = _mm256_mul_ps(wwww2_wwww3, inv_length23);
-						}
+							const __m256 wwww2_wwww3_squared = _mm256_sub_ps(_mm256_sub_ps(_mm256_sub_ps(one_v, xxxx2_xxxx3_squared), yyyy2_yyyy3_squared), zzzz2_zzzz3_squared);
+							const __m256 wwww2_wwww3_squared_abs = _mm256_and_ps(wwww2_wwww3_squared, abs_mask);
 
-						// With a drop largest format, the rebuilt component is in [w], we move each component to its place
-						if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
-						{
-							quat_restore_dropped_component_avx8(xxxx0_xxxx1, yyyy0_yyyy1, zzzz0_zzzz1, wwww0_wwww1, drops_x01, drops_y01, drops_z01);
-							quat_restore_dropped_component_avx8(xxxx2_xxxx3, yyyy2_yyyy3, zzzz2_zzzz3, wwww2_wwww3, drops_x23, drops_y23, drops_z23);
+							wwww2_wwww3 = _mm256_sqrt_ps(wwww2_wwww3_squared_abs);
+
+							// quat_from_positive_w might not yield an accurate quaternion because the square-root instruction
+							// isn't very accurate on small inputs, we need to normalize
+							if (decompression_settings_type::get_rotation_normalization_policy() == rotation_normalization_policy_t::always)
+							{
+								// quat_normalize_avx8
+								const __m256 dot01 = _mm256_add_ps(_mm256_add_ps(xxxx0_xxxx1_squared, yyyy0_yyyy1_squared), _mm256_add_ps(zzzz0_zzzz1_squared, wwww0_wwww1_squared_abs));
+
+								const __m256 length01 = _mm256_sqrt_ps(dot01);
+								const __m256 inv_length01 = _mm256_div_ps(one_v, length01);
+
+								xxxx0_xxxx1 = _mm256_mul_ps(xxxx0_xxxx1, inv_length01);
+								yyyy0_yyyy1 = _mm256_mul_ps(yyyy0_yyyy1, inv_length01);
+								zzzz0_zzzz1 = _mm256_mul_ps(zzzz0_zzzz1, inv_length01);
+								wwww0_wwww1 = _mm256_mul_ps(wwww0_wwww1, inv_length01);
+
+								const __m256 dot23 = _mm256_add_ps(_mm256_add_ps(xxxx2_xxxx3_squared, yyyy2_yyyy3_squared), _mm256_add_ps(zzzz2_zzzz3_squared, wwww2_wwww3_squared_abs));
+
+								const __m256 length23 = _mm256_sqrt_ps(dot23);
+								const __m256 inv_length23 = _mm256_div_ps(one_v, length23);
+
+								xxxx2_xxxx3 = _mm256_mul_ps(xxxx2_xxxx3, inv_length23);
+								yyyy2_yyyy3 = _mm256_mul_ps(yyyy2_yyyy3, inv_length23);
+								zzzz2_zzzz3 = _mm256_mul_ps(zzzz2_zzzz3, inv_length23);
+								wwww2_wwww3 = _mm256_mul_ps(wwww2_wwww3, inv_length23);
+							}
+
+							// With a drop largest format, the rebuilt component is in [w], we move each component to its place
+							if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
+							{
+								quat_restore_dropped_component_avx8(xxxx0_xxxx1, yyyy0_yyyy1, zzzz0_zzzz1, wwww0_wwww1, drops_x01, drops_y01, drops_z01);
+								quat_restore_dropped_component_avx8(xxxx2_xxxx3, yyyy2_yyyy3, zzzz2_zzzz3, wwww2_wwww3, drops_x23, drops_y23, drops_z23);
+							}
 						}
 
 						const __m256 x0x1y0y1_x4x5y4y5 = _mm256_shuffle_ps(xxxx0_xxxx1, yyyy0_yyyy1, _MM_SHUFFLE(1, 0, 1, 0));
@@ -710,42 +724,50 @@ namespace acl
 						__m256 yyyy0_yyyy1 = _mm256_permute2f128_ps(xxxx0_yyyy0, _mm256_castps128_ps256(yyyy1), 0x21);
 						__m256 zzzz0_zzzz1 = _mm256_insertf128_ps(zzzz0_xxxx1, zzzz1, 1);
 
-						// With a drop largest format, bit 30 of [x] and [y] holds the index of the dropped component, we clear it first
-						__m256 drops_x01 = _mm256_setzero_ps();
-						__m256 drops_y01 = _mm256_setzero_ps();
-						__m256 drops_z01 = _mm256_setzero_ps();
-						if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
-							decode_dropped_component_from_floats_avx8(xxxx0_xxxx1, yyyy0_yyyy1, drops_x01, drops_y01, drops_z01);
-
-						// quat_from_positive_w_avx8
-						const __m256 xxxx0_xxxx1_squared = _mm256_mul_ps(xxxx0_xxxx1, xxxx0_xxxx1);
-						const __m256 yyyy0_yyyy1_squared = _mm256_mul_ps(yyyy0_yyyy1, yyyy0_yyyy1);
-						const __m256 zzzz0_zzzz1_squared = _mm256_mul_ps(zzzz0_zzzz1, zzzz0_zzzz1);
-
-						const __m256 wwww0_wwww1_squared = _mm256_sub_ps(_mm256_sub_ps(_mm256_sub_ps(one_v, xxxx0_xxxx1_squared), yyyy0_yyyy1_squared), zzzz0_zzzz1_squared);
-						const __m256 wwww0_wwww1_squared_abs = _mm256_and_ps(wwww0_wwww1_squared, abs_mask);
-
-						__m256 wwww0_wwww1 = _mm256_sqrt_ps(wwww0_wwww1_squared_abs);
-
-						// quat_from_positive_w might not yield an accurate quaternion because the square-root instruction
-						// isn't very accurate on small inputs, we need to normalize
-						if (decompression_settings_type::get_rotation_normalization_policy() == rotation_normalization_policy_t::always)
+						__m256 wwww0_wwww1;
+						if (is_rotation_format_mrp_supported<decompression_settings_type>(rotation_format))
 						{
-							// quat_normalize_avx8
-							const __m256 dot01 = _mm256_add_ps(_mm256_add_ps(xxxx0_xxxx1_squared, yyyy0_yyyy1_squared), _mm256_add_ps(zzzz0_zzzz1_squared, wwww0_wwww1_squared_abs));
-
-							const __m256 length01 = _mm256_sqrt_ps(dot01);
-							const __m256 inv_length01 = _mm256_div_ps(one_v, length01);
-
-							xxxx0_xxxx1 = _mm256_mul_ps(xxxx0_xxxx1, inv_length01);
-							yyyy0_yyyy1 = _mm256_mul_ps(yyyy0_yyyy1, inv_length01);
-							zzzz0_zzzz1 = _mm256_mul_ps(zzzz0_zzzz1, inv_length01);
-							wwww0_wwww1 = _mm256_mul_ps(wwww0_wwww1, inv_length01);
+							quat_from_mrp_avx8(xxxx0_xxxx1, yyyy0_yyyy1, zzzz0_zzzz1, wwww0_wwww1);
 						}
+						else
+						{
+							// With a drop largest format, bit 30 of [x] and [y] holds the index of the dropped component, we clear it first
+							__m256 drops_x01 = _mm256_setzero_ps();
+							__m256 drops_y01 = _mm256_setzero_ps();
+							__m256 drops_z01 = _mm256_setzero_ps();
+							if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
+								decode_dropped_component_from_floats_avx8(xxxx0_xxxx1, yyyy0_yyyy1, drops_x01, drops_y01, drops_z01);
 
-						// With a drop largest format, the rebuilt component is in [w], we move each component to its place
-						if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
-							quat_restore_dropped_component_avx8(xxxx0_xxxx1, yyyy0_yyyy1, zzzz0_zzzz1, wwww0_wwww1, drops_x01, drops_y01, drops_z01);
+							// quat_from_positive_w_avx8
+							const __m256 xxxx0_xxxx1_squared = _mm256_mul_ps(xxxx0_xxxx1, xxxx0_xxxx1);
+							const __m256 yyyy0_yyyy1_squared = _mm256_mul_ps(yyyy0_yyyy1, yyyy0_yyyy1);
+							const __m256 zzzz0_zzzz1_squared = _mm256_mul_ps(zzzz0_zzzz1, zzzz0_zzzz1);
+
+							const __m256 wwww0_wwww1_squared = _mm256_sub_ps(_mm256_sub_ps(_mm256_sub_ps(one_v, xxxx0_xxxx1_squared), yyyy0_yyyy1_squared), zzzz0_zzzz1_squared);
+							const __m256 wwww0_wwww1_squared_abs = _mm256_and_ps(wwww0_wwww1_squared, abs_mask);
+
+							wwww0_wwww1 = _mm256_sqrt_ps(wwww0_wwww1_squared_abs);
+
+							// quat_from_positive_w might not yield an accurate quaternion because the square-root instruction
+							// isn't very accurate on small inputs, we need to normalize
+							if (decompression_settings_type::get_rotation_normalization_policy() == rotation_normalization_policy_t::always)
+							{
+								// quat_normalize_avx8
+								const __m256 dot01 = _mm256_add_ps(_mm256_add_ps(xxxx0_xxxx1_squared, yyyy0_yyyy1_squared), _mm256_add_ps(zzzz0_zzzz1_squared, wwww0_wwww1_squared_abs));
+
+								const __m256 length01 = _mm256_sqrt_ps(dot01);
+								const __m256 inv_length01 = _mm256_div_ps(one_v, length01);
+
+								xxxx0_xxxx1 = _mm256_mul_ps(xxxx0_xxxx1, inv_length01);
+								yyyy0_yyyy1 = _mm256_mul_ps(yyyy0_yyyy1, inv_length01);
+								zzzz0_zzzz1 = _mm256_mul_ps(zzzz0_zzzz1, inv_length01);
+								wwww0_wwww1 = _mm256_mul_ps(wwww0_wwww1, inv_length01);
+							}
+
+							// With a drop largest format, the rebuilt component is in [w], we move each component to its place
+							if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
+								quat_restore_dropped_component_avx8(xxxx0_xxxx1, yyyy0_yyyy1, zzzz0_zzzz1, wwww0_wwww1, drops_x01, drops_y01, drops_z01);
+						}
 
 						const __m256 x0x1y0y1_x4x5y4y5 = _mm256_shuffle_ps(xxxx0_xxxx1, yyyy0_yyyy1, _MM_SHUFFLE(1, 0, 1, 0));
 						const __m256 x2x3y2y3_x6x7y6y7 = _mm256_shuffle_ps(xxxx0_xxxx1, yyyy0_yyyy1, _MM_SHUFFLE(3, 2, 3, 2));
@@ -780,43 +802,51 @@ namespace acl
 						// Update our read ptr
 						constant_track_data += load_size * 3;
 
-						// With a drop largest format, bit 30 of [x] and [y] holds the index of the dropped component, we clear it first
-						rtm::mask4f drops_x = rtm::mask_set(false, false, false, false);
-						rtm::mask4f drops_y = drops_x;
-						rtm::mask4f drops_z = drops_x;
-						if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
-							decode_dropped_component_from_floats_x4(xxxx, yyyy, drops_x, drops_y, drops_z);
-
-						// quat_from_positive_w_x4
-						// We inline it here manually to be able to re-use the same constants
-						__m128 xxxx_squared = _mm_mul_ps(xxxx, xxxx);
-						__m128 yyyy_squared = _mm_mul_ps(yyyy, yyyy);
-						__m128 zzzz_squared = _mm_mul_ps(zzzz, zzzz);
-
-						__m128 wwww_squared = _mm_sub_ps(_mm_sub_ps(_mm_sub_ps(_mm256_castps256_ps128(one_v), xxxx_squared), yyyy_squared), zzzz_squared);
-						__m128 wwww_squared_abs = _mm_and_ps(wwww_squared, _mm256_castps256_ps128(abs_mask));
-						rtm::vector4f wwww = _mm_sqrt_ps(wwww_squared_abs);
-
-						// quat_from_positive_w might not yield an accurate quaternion because the square-root instruction
-						// isn't very accurate on small inputs, we need to normalize
-						if (decompression_settings_type::get_rotation_normalization_policy() == rotation_normalization_policy_t::always)
+						rtm::vector4f wwww;
+						if (is_rotation_format_mrp_supported<decompression_settings_type>(rotation_format))
 						{
-							// quat_normalize_x4(xxxx, yyyy, zzzz, wwww);
-							// We inline it here manually to be able to re-use the same variables and constant
-							const __m128 dot = _mm_add_ps(_mm_add_ps(xxxx_squared, yyyy_squared), _mm_add_ps(zzzz_squared, wwww_squared_abs));
-
-							const __m128 length = _mm_sqrt_ps(dot);
-							const __m128 inv_length = _mm_div_ps(_mm256_castps256_ps128(one_v), length);
-
-							xxxx = _mm_mul_ps(xxxx, inv_length);
-							yyyy = _mm_mul_ps(yyyy, inv_length);
-							zzzz = _mm_mul_ps(zzzz, inv_length);
-							wwww = _mm_mul_ps(wwww, inv_length);
+							quat_from_mrp_x4(xxxx, yyyy, zzzz, wwww);
 						}
+						else
+						{
+							// With a drop largest format, bit 30 of [x] and [y] holds the index of the dropped component, we clear it first
+							rtm::mask4f drops_x = rtm::mask_set(false, false, false, false);
+							rtm::mask4f drops_y = drops_x;
+							rtm::mask4f drops_z = drops_x;
+							if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
+								decode_dropped_component_from_floats_x4(xxxx, yyyy, drops_x, drops_y, drops_z);
 
-						// With a drop largest format, the rebuilt component is in [w], we move each component to its place
-						if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
-							quat_restore_dropped_component_x4(xxxx, yyyy, zzzz, wwww, drops_x, drops_y, drops_z);
+							// quat_from_positive_w_x4
+							// We inline it here manually to be able to re-use the same constants
+							__m128 xxxx_squared = _mm_mul_ps(xxxx, xxxx);
+							__m128 yyyy_squared = _mm_mul_ps(yyyy, yyyy);
+							__m128 zzzz_squared = _mm_mul_ps(zzzz, zzzz);
+
+							__m128 wwww_squared = _mm_sub_ps(_mm_sub_ps(_mm_sub_ps(_mm256_castps256_ps128(one_v), xxxx_squared), yyyy_squared), zzzz_squared);
+							__m128 wwww_squared_abs = _mm_and_ps(wwww_squared, _mm256_castps256_ps128(abs_mask));
+							wwww = _mm_sqrt_ps(wwww_squared_abs);
+
+							// quat_from_positive_w might not yield an accurate quaternion because the square-root instruction
+							// isn't very accurate on small inputs, we need to normalize
+							if (decompression_settings_type::get_rotation_normalization_policy() == rotation_normalization_policy_t::always)
+							{
+								// quat_normalize_x4(xxxx, yyyy, zzzz, wwww);
+								// We inline it here manually to be able to re-use the same variables and constant
+								const __m128 dot = _mm_add_ps(_mm_add_ps(xxxx_squared, yyyy_squared), _mm_add_ps(zzzz_squared, wwww_squared_abs));
+
+								const __m128 length = _mm_sqrt_ps(dot);
+								const __m128 inv_length = _mm_div_ps(_mm256_castps256_ps128(one_v), length);
+
+								xxxx = _mm_mul_ps(xxxx, inv_length);
+								yyyy = _mm_mul_ps(yyyy, inv_length);
+								zzzz = _mm_mul_ps(zzzz, inv_length);
+								wwww = _mm_mul_ps(wwww, inv_length);
+							}
+
+							// With a drop largest format, the rebuilt component is in [w], we move each component to its place
+							if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
+								quat_restore_dropped_component_x4(xxxx, yyyy, zzzz, wwww, drops_x, drops_y, drops_z);
+						}
 
 						rtm::vector4f sample0;
 						rtm::vector4f sample1;
@@ -887,7 +917,11 @@ namespace acl
 					const float z = constant_track_data[group_size * 2];
 					const rtm::vector4f sample_v = rtm::vector_set(x, y, z, 0.0F);
 
-					if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
+					if (is_rotation_format_mrp_supported<decompression_settings_type>(rotation_format))
+					{
+						sample = quat_from_mrp_stable(sample_v);
+					}
+					else if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
 					{
 						// Bit 30 of [x] and [y] holds the index of the dropped component
 						uint32_t dropped_component;

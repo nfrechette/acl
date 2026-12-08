@@ -260,6 +260,9 @@ namespace acl
 					// quat_from_positive_w might not yield an accurate quaternion because the square-root instruction
 					// isn't very accurate on small inputs, we need to normalize
 					return quat_normalize_stable(quat_from_positive_w_stable(rotation));
+				case rotation_format8::quatf_mrp_full:
+				case rotation_format8::quatf_mrp_variable:
+					return quat_from_mrp_stable(rotation);
 				default:
 					ACL_ASSERT(false, "Invalid or unsupported rotation format: " ACL_ASSERT_STRING_FORMAT_SPECIFIER, get_rotation_format_name(m_format.rotation));
 					return rtm::vector_to_quat(rotation);
