@@ -989,7 +989,6 @@ namespace acl
 			// See write_format_per_track_data(..) for details
 			const uint32_t num_raw_bit_rate_bits = version >= compressed_tracks_version16::v02_01_99_1 ? 31U : 32U;
 
-			// TODO: Do the same with NEON
 #if defined(RTM_SSE3_INTRINSICS)
 			const __m128i zero = _mm_setzero_si128();
 			const __m128i num_raw_bit_rate_bits_v = _mm_set1_epi32(static_cast<int32_t>(num_raw_bit_rate_bits));
@@ -1078,6 +1077,73 @@ namespace acl
 
 			out_group_bit_size_per_component0 = static_cast<uint32_t>(wasm_i32x4_extract_lane(group_bit_size_per_component0_v, 0));
 			out_group_bit_size_per_component1 = static_cast<uint32_t>(wasm_i32x4_extract_lane(group_bit_size_per_component1_v, 0));
+#elif defined(RTM_NEON_INTRINSICS)
+			const uint8x16_t num_bits_mask_q = vdupq_n_u8(0x1F);	// Bits [5, 6] can hold the dropped rotation component
+			const uint8x16_t raw_bits_q = vdupq_n_u8(static_cast<uint8_t>(num_raw_bit_rate_bits));
+			uint32x4_t sum0_q = vdupq_n_u32(0);
+			uint32x4_t sum1_q = vdupq_n_u32(0);
+
+			uint32_t group_index = 0;
+
+			// Sum 4 groups (16 bytes) at a time
+			for (; group_index + 4 <= num_groups_to_skip; group_index += 4)
+			{
+				const uint32_t group_offset = group_index * 4;
+				uint8x16_t bits0 = vld1q_u8(format_per_track_data0 + group_offset);
+				uint8x16_t bits1 = vld1q_u8(format_per_track_data1 + group_offset);
+
+				if (version >= compressed_tracks_version16::v02_01_99_1)
+				{
+					bits0 = vandq_u8(bits0, num_bits_mask_q);
+					bits1 = vandq_u8(bits1, num_bits_mask_q);
+
+					// When the value is 31 (raw), vceqq_u8 returns 0xFF (-1); subtract -1 to add 1 (total 32)
+					bits0 = vsubq_u8(bits0, vceqq_u8(bits0, raw_bits_q));
+					bits1 = vsubq_u8(bits1, vceqq_u8(bits1, raw_bits_q));
+				}
+				else
+				{
+					(void)num_bits_mask_q;
+					(void)raw_bits_q;
+				}
+
+				sum0_q = vpadalq_u16(sum0_q, vpaddlq_u8(bits0));
+				sum1_q = vpadalq_u16(sum1_q, vpaddlq_u8(bits1));
+			}
+
+			// Sum the remaining 1 to 3 groups (4 bytes each)
+			uint32x2_t sum0_d = vadd_u32(vget_low_u32(sum0_q), vget_high_u32(sum0_q));
+			uint32x2_t sum1_d = vadd_u32(vget_low_u32(sum1_q), vget_high_u32(sum1_q));
+			const uint8x8_t num_bits_mask_d = vget_low_u8(num_bits_mask_q);
+			const uint8x8_t raw_bits_d = vget_low_u8(raw_bits_q);
+			const uint32x2_t zero_d = vdup_n_u32(0);
+
+			for (; group_index < num_groups_to_skip; ++group_index)
+			{
+				const uint32_t group_offset = group_index * 4;
+				uint8x8_t bits0 = vreinterpret_u8_u32(vld1_lane_u32(bit_cast<const uint32_t*>(format_per_track_data0 + group_offset), zero_d, 0));
+				uint8x8_t bits1 = vreinterpret_u8_u32(vld1_lane_u32(bit_cast<const uint32_t*>(format_per_track_data1 + group_offset), zero_d, 0));
+
+				if (version >= compressed_tracks_version16::v02_01_99_1)
+				{
+					bits0 = vand_u8(bits0, num_bits_mask_d);
+					bits1 = vand_u8(bits1, num_bits_mask_d);
+
+					bits0 = vsub_u8(bits0, vceq_u8(bits0, raw_bits_d));
+					bits1 = vsub_u8(bits1, vceq_u8(bits1, raw_bits_d));
+				}
+				else
+				{
+					(void)num_bits_mask_d;
+					(void)raw_bits_d;
+				}
+
+				sum0_d = vpadal_u16(sum0_d, vpaddl_u8(bits0));
+				sum1_d = vpadal_u16(sum1_d, vpaddl_u8(bits1));
+			}
+
+			out_group_bit_size_per_component0 = vget_lane_u32(vpadd_u32(sum0_d, sum0_d), 0);
+			out_group_bit_size_per_component1 = vget_lane_u32(vpadd_u32(sum1_d, sum1_d), 0);
 #else
 			uint32_t group_bit_size_per_component0 = 0;
 			uint32_t group_bit_size_per_component1 = 0;

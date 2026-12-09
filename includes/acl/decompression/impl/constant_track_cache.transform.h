@@ -100,6 +100,24 @@ namespace acl
 		{
 			if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
 			{
+#if defined(RTM_NEON64_INTRINSICS)
+				// When no lane has bit 30 set in [x] or [y], all 4 rotations drop W and need no bit clear or move
+				const uint32x4_t bit = vdupq_n_u32(k_dropped_component_float_bit);
+				const uint32x4_t any_dropped = vandq_u32(vorrq_u32(vreinterpretq_u32_f32(xxxx), vreinterpretq_u32_f32(yyyy)), bit);
+				if (vmaxvq_u32(any_dropped) != 0)
+				{
+					rtm::mask4f drops_x;
+					rtm::mask4f drops_y;
+					rtm::mask4f drops_z;
+					decode_dropped_component_from_floats_x4(xxxx, yyyy, drops_x, drops_y, drops_z);
+
+					wwww = quat_from_positive_w_x4(xxxx, yyyy, zzzz);
+
+					quat_restore_dropped_component_x4(xxxx, yyyy, zzzz, wwww, drops_x, drops_y, drops_z);
+				}
+				else
+					wwww = quat_from_positive_w_x4(xxxx, yyyy, zzzz);
+#else
 				rtm::mask4f drops_x;
 				rtm::mask4f drops_y;
 				rtm::mask4f drops_z;
@@ -110,6 +128,7 @@ namespace acl
 				// When each rotation drops W, we have nothing to move
 				if (rtm::mask_any_true(rtm::mask_or(rtm::mask_or(drops_x, drops_y), drops_z)))
 					quat_restore_dropped_component_x4(xxxx, yyyy, zzzz, wwww, drops_x, drops_y, drops_z);
+#endif
 			}
 			else
 				wwww = quat_from_positive_w_x4(xxxx, yyyy, zzzz);
@@ -881,21 +900,33 @@ namespace acl
 				{
 					// Data is in SOA form
 					const uint32_t group_size = std::min<uint32_t>(rotations.num_left_to_unpack, 4);
-					const float* constant_track_data = bit_cast<const float*>(constant_data_rotations) + unpack_index;
-					const float x = constant_track_data[group_size * 0];
-					const float y = constant_track_data[group_size * 1];
-					const float z = constant_track_data[group_size * 2];
-					const rtm::vector4f sample_v = rtm::vector_set(x, y, z, 0.0F);
 
 					if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
 					{
 						// Bit 30 of [x] and [y] holds the index of the dropped component
-						uint32_t dropped_component;
-						const rtm::vector4f packed_sample = decode_dropped_component_from_floats(sample_v, dropped_component);
+						const uint32_t* constant_track_data_u32 = bit_cast<const uint32_t*>(constant_data_rotations) + unpack_index;
+						uint32_t x_bits = constant_track_data_u32[group_size * 0];
+						uint32_t y_bits = constant_track_data_u32[group_size * 1];
+						const float z = bit_cast<const float*>(constant_data_rotations)[unpack_index + group_size * 2];
+
+						const uint32_t encoded_component = ((x_bits >> 30) & 1U) | ((y_bits >> 29) & 2U);
+						const uint32_t dropped_component = decode_dropped_component(encoded_component);
+
+						x_bits &= ~k_dropped_component_float_bit;
+						y_bits &= ~k_dropped_component_float_bit;
+
+						const rtm::vector4f packed_sample = rtm::vector_set(bits_to_float(x_bits), bits_to_float(y_bits), z, 0.0F);
 						sample = quat_restore_dropped_component(quat_from_positive_w_stable(packed_sample), dropped_component);
 					}
 					else
+					{
+						const float* constant_track_data = bit_cast<const float*>(constant_data_rotations) + unpack_index;
+						const float x = constant_track_data[group_size * 0];
+						const float y = constant_track_data[group_size * 1];
+						const float z = constant_track_data[group_size * 2];
+						const rtm::vector4f sample_v = rtm::vector_set(x, y, z, 0.0F);
 						sample = quat_from_positive_w_stable(sample_v);
+					}
 
 					// quat_from_positive_w might not yield an accurate quaternion because the square-root instruction
 					// isn't very accurate on small inputs, we need to normalize
