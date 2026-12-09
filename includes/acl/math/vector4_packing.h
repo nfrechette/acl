@@ -1860,6 +1860,59 @@ namespace acl
 			const v128_t is_raw_mask = wasm_i32x4_splat(-static_cast<int32_t>(num_bits >> 5));
 			return wasm_v128_bitselect(raw_value, lossy_value, is_raw_mask);
 		}
+#elif defined(RTM_NEON64_INTRINSICS)
+		// Merges from unpack_vector3_uXX_unsafe with unpack_vector3_96_unsafe to handle both variants together
+		// Assumes the 'vector_data' is in big-endian order and padded in order to load up to 16 bytes from it
+		ACL_IMPL_DEBUG_FORCE_INLINE
+		rtm::vector4f RTM_SIMD_CALL unpack_vector3_mixed_unsafe(
+			uint32_t num_bits,
+			const uint8_t* vector_data,
+			uint32_t bit_offset)
+		{
+			ACL_ASSERT((num_bits != 0 && num_bits <= 23) || num_bits == 32, "This function does not support reading more than 23 (or 32) bits per component");
+
+			// Index 0 is used when num_bits == 32 (raw); the value is unused after select
+			alignas(64) static constexpr float k_inv_max_value[24] =
+			{
+				1.0F,
+				1.0F / float((1U << 1) - 1),  1.0F / float((1U << 2) - 1),  1.0F / float((1U << 3) - 1),
+				1.0F / float((1U << 4) - 1),  1.0F / float((1U << 5) - 1),  1.0F / float((1U << 6) - 1),
+				1.0F / float((1U << 7) - 1),  1.0F / float((1U << 8) - 1),  1.0F / float((1U << 9) - 1),
+				1.0F / float((1U << 10) - 1), 1.0F / float((1U << 11) - 1), 1.0F / float((1U << 12) - 1),
+				1.0F / float((1U << 13) - 1), 1.0F / float((1U << 14) - 1), 1.0F / float((1U << 15) - 1),
+				1.0F / float((1U << 16) - 1), 1.0F / float((1U << 17) - 1), 1.0F / float((1U << 18) - 1),
+				1.0F / float((1U << 19) - 1), 1.0F / float((1U << 20) - 1), 1.0F / float((1U << 21) - 1),
+				1.0F / float((1U << 22) - 1), 1.0F / float((1U << 23) - 1),
+			};
+
+			// Extract each component in 64-bit GPRs; the same shifts work for 1..23 bits and for 32-bit raw values
+			const uint32_t shift_right = 64 - num_bits;
+
+			const uint32_t x_byte_offset = bit_offset / 8;
+			const uint32_t x_bit_offset = bit_offset % 8;
+			const uint64_t x64 = byte_swap(unaligned_load<uint64_t>(vector_data + x_byte_offset));
+			const uint32_t x32 = static_cast<uint32_t>((x64 << x_bit_offset) >> shift_right);
+
+			const uint32_t y_bit_offset_total = bit_offset + num_bits;
+			const uint32_t y_byte_offset = y_bit_offset_total / 8;
+			const uint32_t y_bit_offset = y_bit_offset_total % 8;
+			const uint64_t y64 = byte_swap(unaligned_load<uint64_t>(vector_data + y_byte_offset));
+			const uint32_t y32 = static_cast<uint32_t>((y64 << y_bit_offset) >> shift_right);
+
+			const uint32_t z_bit_offset_total = y_bit_offset_total + num_bits;
+			const uint32_t z_byte_offset = z_bit_offset_total / 8;
+			const uint32_t z_bit_offset = z_bit_offset_total % 8;
+			const uint64_t z64 = byte_swap(unaligned_load<uint64_t>(vector_data + z_byte_offset));
+			const uint32_t z32 = static_cast<uint32_t>((z64 << z_bit_offset) >> shift_right);
+
+			const uint64_t xy64 = static_cast<uint64_t>(x32) | (static_cast<uint64_t>(y32) << 32);
+			const uint32x4_t xyzw_u32 = vreinterpretq_u32_u64(vcombine_u64(vcreate_u64(xy64), vcreate_u64(static_cast<uint64_t>(z32))));
+
+			const uint32_t constant_index = num_bits == 32 ? 0 : num_bits;
+			const float32x4_t lossy_xyzw_f32 = vmulq_n_f32(vcvtq_f32_u32(xyzw_u32), k_inv_max_value[constant_index]);
+			const uint32x4_t is_raw_mask = vdupq_n_u32(num_bits == 32 ? 0xFFFFFFFFU : 0U);
+			return RTM_VECTOR4F_SELECT(is_raw_mask, vreinterpretq_f32_u32(xyzw_u32), lossy_xyzw_f32);
+		}
 #elif defined(RTM_NEON_INTRINSICS)
 		// Merges from unpack_vector3_uXX_unsafe with unpack_vector3_96_unsafe to handle both variants together
 		// Assumes the 'vector_data' is in big-endian order and padded in order to load up to 16 bytes from it

@@ -508,6 +508,18 @@ namespace acl
 		{
 			ACL_ASSERT(component < 4, "Invalid component index");
 
+#if defined(RTM_NEON64_INTRINSICS)
+			// Table lookup moves the dropped component without a branch
+			alignas(64) static constexpr uint8_t k_restore_shuffle[4][16] =
+			{
+				{ 12, 13, 14, 15,  0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11 }, // drop x -> [w, x, y, z]
+				{  0,  1,  2,  3, 12, 13, 14, 15,  4,  5,  6,  7,  8,  9, 10, 11 }, // drop y -> [x, w, y, z]
+				{  0,  1,  2,  3,  4,  5,  6,  7, 12, 13, 14, 15,  8,  9, 10, 11 }, // drop z -> [x, y, w, z]
+				{  0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15 }, // drop w -> [x, y, z, w]
+			};
+			const uint8x16_t mask = vld1q_u8(k_restore_shuffle[component]);
+			return vreinterpretq_f32_u8(vqtbl1q_u8(vreinterpretq_u8_f32(rotation), mask));
+#else
 			// A shuffle moves each component, see quat_drop_component
 			// Note: GCC 14 has an internal compiler error when it inlines a version that reads each lane and sets it again
 			const rtm::vector4f value = rtm::quat_to_vector(rotation);
@@ -519,6 +531,7 @@ namespace acl
 			case 2:		return rtm::vector_to_quat(rtm::vector_mix<rtm::mix4::x, rtm::mix4::y, rtm::mix4::w, rtm::mix4::z>(value, value));
 			default:	return rotation;
 			}
+#endif
 		}
 
 		// Moves the components of 4 rotations (kept0, kept1, kept2, dropped) back into [x, y, z, w]
@@ -630,6 +643,22 @@ namespace acl
 			rtm::vector4f& xxxx, rtm::vector4f& yyyy,
 			rtm::mask4f& out_drops_x, rtm::mask4f& out_drops_y, rtm::mask4f& out_drops_z)
 		{
+#if defined(RTM_NEON_INTRINSICS)
+			const uint32x4_t bit = vdupq_n_u32(k_dropped_component_float_bit);
+			const uint32x4_t xxxx_u32 = vreinterpretq_u32_f32(xxxx);
+			const uint32x4_t yyyy_u32 = vreinterpretq_u32_f32(yyyy);
+
+			const uint32x4_t low_bit = vtstq_u32(xxxx_u32, bit);
+			const uint32x4_t high_bit = vtstq_u32(yyyy_u32, bit);
+
+			// [w, x, y, z] = [0, 1, 2, 3]
+			out_drops_x = vbicq_u32(low_bit, high_bit);
+			out_drops_y = vbicq_u32(high_bit, low_bit);
+			out_drops_z = vandq_u32(low_bit, high_bit);
+
+			xxxx = vreinterpretq_f32_u32(vbicq_u32(xxxx_u32, bit));
+			yyyy = vreinterpretq_f32_u32(vbicq_u32(yyyy_u32, bit));
+#else
 			const rtm::vector4f bit = rtm::vector_set(bits_to_float(k_dropped_component_float_bit));
 			const rtm::vector4f clear_bit = rtm::vector_set(bits_to_float(~k_dropped_component_float_bit));
 			const rtm::vector4f zero = rtm::vector_zero();
@@ -645,6 +674,7 @@ namespace acl
 
 			xxxx = rtm::vector_and(xxxx, clear_bit);
 			yyyy = rtm::vector_and(yyyy, clear_bit);
+#endif
 		}
 
 #if defined(RTM_AVX_INTRINSICS)
