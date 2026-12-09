@@ -46,4 +46,6 @@ The generated CSV files in the previous steps can be very large and contain lots
 
 These scripts can be found [here](https://github.com/nfrechette/acl/tree/develop/tools/graph_generation) along with some instructions on how to run them.
 
+The [gen_comp_svg.py](https://github.com/nfrechette/acl/tree/develop/tools/graph_generation/gen_comp_svg.py) script reads the summary and exhaustive error data of one or more releases and writes the SVG graphs of the compression performance pages: `python gen_comp_svg.py --series "<label>" <path> ... -out docs/images -prefix <prefix>`.
+
 The [gen_decomp_svg.py](https://github.com/nfrechette/acl/tree/develop/tools/graph_generation/gen_decomp_svg.py) script reads the directory with the zip files of the decompression results and writes the SVG graphs of the [decompression performance](decompression_performance.md) page: `python gen_decomp_svg.py <path/to/zip/directory> -out docs/images`.

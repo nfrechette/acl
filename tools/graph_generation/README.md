@@ -2,7 +2,7 @@
 
 The scripts found in this folder are used to generate various curated CSV files from the raw input CSV data.
 
-Except for `gen_decomp_svg.py`, usage takes the form: `python <script.py> <path/to/input_file.sjson>`
+Except for `gen_comp_svg.py` and `gen_decomp_svg.py`, usage takes the form: `python <script.py> <path/to/input_file.sjson>`
 
 The SJSON input file uses a simple and custom format that describes where the raw data lives and other associated information. You can look at the CMU files in this directory for inspiration.
 
@@ -11,6 +11,30 @@ The `extract_stats.py` script found [here](./release_scripts/extract_stats.py) i
 ## gen_bit_rate_stats.py
 
 This script aggregates the raw data and formats the bit rate usage frequency.
+
+## gen_comp_svg.py
+
+This script reads the compression summary and exhaustive error data of one or more releases and writes the SVG graphs of the compression performance pages. It uses only the Python standard library.
+
+Usage: `python gen_comp_svg.py --series <label> <path> [<path> ...] [-out <output dir>] [-prefix <file name prefix>] [-title <dataset name>]`
+
+Each `--series` argument takes a label and one or more input paths. An input path can be a CSV file (`stats_summary.csv`, `stats_error.csv`, `full_errors.csv`, or `full_errors_top10.csv`), a directory that holds those files, a `.zip` archive, or a `.7z` archive (streamed with `bsdtar` or `7z`).
+
+For datasets with more than 20 clips, the script writes:
+
+*  `<prefix>_compression_ratio_vs_max_error.svg`: scatter plot of compression ratio against max error per clip
+*  `<prefix>_compression_ratio_distribution.svg`: sorted compression ratio across clip percentiles
+*  `<prefix>_max_error_distribution.svg`: sorted max error across clip percentiles
+*  `<prefix>_exhaustive_error.svg`: exhaustive error percentiles from 0% to 100%
+*  `<prefix>_exhaustive_error_top_10.svg`: exhaustive error percentiles from 90% to 100%
+*  `<prefix>_clip_durations.svg`: sorted clip durations across clip percentiles
+
+For datasets with 20 clips or fewer, the script writes:
+
+*  `<prefix>_compression_ratio.svg`: per-clip compression ratio comparison
+*  `<prefix>_max_error.svg`: per-clip max error comparison
+*  `<prefix>_exhaustive_error.svg`: exhaustive error percentiles from 0% to 100%
+*  `<prefix>_exhaustive_error_top_10.svg`: exhaustive error percentiles from 90% to 100%
 
 ## gen_decomp_svg.py
 

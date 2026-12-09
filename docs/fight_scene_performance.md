@@ -25,3 +25,13 @@ ACL supports various compression methods but only the overall best variant will 
 The error is measured **3cm** away from each bone to simulate the visual mesh skinning process as described [here](error_metrics.md) with the default error threshold of **0.01cm**. The **99th** percentile and the number of samples below the error threshold are calculated by measuring the error on every bone at every sample.
 
 The performance of ACL in Unreal Engine is tracked by the plugin [here](https://github.com/nfrechette/acl-ue4-plugin/blob/develop/Docs/fight_scene_performance.md).
+
+# Results in images
+
+![Compression ratio per clip](images/acl_matinee_compression_ratio.svg)
+
+![Max error per clip](images/acl_matinee_max_error.svg)
+
+![Distribution of the error for every bone at every keyframe](images/acl_matinee_exhaustive_error.svg)
+
+![Distribution of the error for every bone at every keyframe (top 10%)](images/acl_matinee_exhaustive_error_top_10.svg)

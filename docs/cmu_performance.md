@@ -29,14 +29,14 @@ The performance of ACL in Unreal Engine is tracked by the plugin [here](https://
 
 # Results in images
 
-![Compression ratio VS max error per clip](images/acl_cmu_compression_ratio_vs_max_error.png)
+![Compression ratio vs max error per clip](images/acl_cmu_compression_ratio_vs_max_error.svg)
 
-![Compression ratio distribution](images/acl_cmu_compression_ratio_distribution.png)
+![Compression ratio distribution](images/acl_cmu_compression_ratio_distribution.svg)
 
-![Max error distribution](images/acl_cmu_max_error_distribution.png)
+![Max error distribution](images/acl_cmu_max_error_distribution.svg)
 
-![Distribution of the error for every bone at every key frame](images/acl_cmu_exhaustive_error.png)
+![Distribution of the error for every bone at every keyframe](images/acl_cmu_exhaustive_error.svg)
 
-![Distribution of the error for every bone at every key frame (top 10%)](images/acl_cmu_exhaustive_error_top_10.png)
+![Distribution of the error for every bone at every keyframe (top 10%)](images/acl_cmu_exhaustive_error_top_10.svg)
 
-![Distribution of clip durations](images/acl_cmu_clip_durations.png)
+![Distribution of clip durations](images/acl_cmu_clip_durations.svg)
