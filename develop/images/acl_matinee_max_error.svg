@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="416" viewBox="0 0 880 416" role="img" aria-labelledby="chart-title chart-desc">
+<title id="chart-title">Max error per clip (Matinee fight scene)</title>
+<desc id="chart-desc">Max error per clip (Matinee fight scene): max error for each clip.</desc>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<text x="16.0" y="28.0" font-size="17" fill="#191919" font-weight="600">Max error per clip (Matinee fight scene)</text>
+<text x="16.0" y="50.0" font-size="13" fill="#666666">Each dot is one clip (5 clips). Error threshold: 0.01 cm. Lower is better.</text>
+<line x1="268.8" y1="74.0" x2="268.8" y2="354.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="268.8" y="372.0" font-size="12" fill="#666666" text-anchor="middle">0</text>
+<line x1="357.3" y1="74.0" x2="357.3" y2="354.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="357.3" y="372.0" font-size="12" fill="#666666" text-anchor="middle">0.005</text>
+<line x1="445.9" y1="74.0" x2="445.9" y2="354.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="445.9" y="372.0" font-size="12" fill="#666666" text-anchor="middle">0.01</text>
+<line x1="534.4" y1="74.0" x2="534.4" y2="354.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="534.4" y="372.0" font-size="12" fill="#666666" text-anchor="middle">0.015</text>
+<line x1="622.9" y1="74.0" x2="622.9" y2="354.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="622.9" y="372.0" font-size="12" fill="#666666" text-anchor="middle">0.02</text>
+<line x1="711.5" y1="74.0" x2="711.5" y2="354.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="711.5" y="372.0" font-size="12" fill="#666666" text-anchor="middle">0.025</text>
+<line x1="800.0" y1="74.0" x2="800.0" y2="354.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="800.0" y="372.0" font-size="12" fill="#666666" text-anchor="middle">0.03</text>
+<line x1="445.9" y1="74.0" x2="445.9" y2="354.0" stroke="#888888" stroke-width="1.0" stroke-dasharray="4,3"/>
+<line x1="268.8" y1="354.0" x2="800.0" y2="354.0" stroke="#b3b3b3" stroke-width="1.0"/>
+<text x="534.4" y="394.0" font-size="12" fill="#666666" text-anchor="middle">Max error (cm), lower is better</text>
+<text x="16.0" y="104.5" font-size="13" fill="#191919" font-weight="600">Trooper_1</text>
+<text x="256.8" y="93.0" font-size="12" fill="#666666" text-anchor="end">ACL v2.2 @ 0.01cm</text>
+<line x1="268.8" y1="89.0" x2="446.1" y2="89.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="446.1" cy="89.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_1 (ACL v2.2 @ 0.01cm): 0.0100 cm</title></circle>
+<text x="456.1" y="93.0" font-size="12" fill="#191919">0.0100 cm</text>
+<text x="256.8" y="115.0" font-size="12" fill="#666666" text-anchor="end">ACL v2.1 @ 0.01cm</text>
+<line x1="268.8" y1="111.0" x2="559.7" y2="111.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="559.7" cy="111.0" r="5" fill="#e08225" stroke="#ffffff" stroke-width="1"><title>Trooper_1 (ACL v2.1 @ 0.01cm): 0.0164 cm</title></circle>
+<text x="569.7" y="115.0" font-size="12" fill="#191919">0.0164 cm</text>
+<line x1="16.0" y1="128.0" x2="864.0" y2="128.0" stroke="#f0f0f0" stroke-width="1.0"/>
+<text x="16.0" y="160.5" font-size="13" fill="#191919" font-weight="600">Trooper_2</text>
+<text x="256.8" y="149.0" font-size="12" fill="#666666" text-anchor="end">ACL v2.2 @ 0.01cm</text>
+<line x1="268.8" y1="145.0" x2="446.3" y2="145.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="446.3" cy="145.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_2 (ACL v2.2 @ 0.01cm): 0.0100 cm</title></circle>
+<text x="456.3" y="149.0" font-size="12" fill="#191919">0.0100 cm</text>
+<text x="256.8" y="171.0" font-size="12" fill="#666666" text-anchor="end">ACL v2.1 @ 0.01cm</text>
+<line x1="268.8" y1="167.0" x2="513.1" y2="167.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="513.1" cy="167.0" r="5" fill="#e08225" stroke="#ffffff" stroke-width="1"><title>Trooper_2 (ACL v2.1 @ 0.01cm): 0.0138 cm</title></circle>
+<text x="523.1" y="171.0" font-size="12" fill="#191919">0.0138 cm</text>
+<line x1="16.0" y1="184.0" x2="864.0" y2="184.0" stroke="#f0f0f0" stroke-width="1.0"/>
+<text x="16.0" y="216.5" font-size="13" fill="#191919" font-weight="600">Trooper_3</text>
+<text x="256.8" y="205.0" font-size="12" fill="#666666" text-anchor="end">ACL v2.2 @ 0.01cm</text>
+<line x1="268.8" y1="201.0" x2="446.4" y2="201.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="446.4" cy="201.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_3 (ACL v2.2 @ 0.01cm): 0.0100 cm</title></circle>
+<text x="456.4" y="205.0" font-size="12" fill="#191919">0.0100 cm</text>
+<text x="256.8" y="227.0" font-size="12" fill="#666666" text-anchor="end">ACL v2.1 @ 0.01cm</text>
+<line x1="268.8" y1="223.0" x2="580.2" y2="223.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="580.2" cy="223.0" r="5" fill="#e08225" stroke="#ffffff" stroke-width="1"><title>Trooper_3 (ACL v2.1 @ 0.01cm): 0.0176 cm</title></circle>
+<text x="590.2" y="227.0" font-size="12" fill="#191919">0.0176 cm</text>
+<line x1="16.0" y1="240.0" x2="864.0" y2="240.0" stroke="#f0f0f0" stroke-width="1.0"/>
+<text x="16.0" y="272.5" font-size="13" fill="#191919" font-weight="600">Trooper_4</text>
+<text x="256.8" y="261.0" font-size="12" fill="#666666" text-anchor="end">ACL v2.2 @ 0.01cm</text>
+<line x1="268.8" y1="257.0" x2="446.2" y2="257.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="446.2" cy="257.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_4 (ACL v2.2 @ 0.01cm): 0.0100 cm</title></circle>
+<text x="456.2" y="261.0" font-size="12" fill="#191919">0.0100 cm</text>
+<text x="256.8" y="283.0" font-size="12" fill="#666666" text-anchor="end">ACL v2.1 @ 0.01cm</text>
+<line x1="268.8" y1="279.0" x2="527.8" y2="279.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="527.8" cy="279.0" r="5" fill="#e08225" stroke="#ffffff" stroke-width="1"><title>Trooper_4 (ACL v2.1 @ 0.01cm): 0.0146 cm</title></circle>
+<text x="537.8" y="283.0" font-size="12" fill="#191919">0.0146 cm</text>
+<line x1="16.0" y1="296.0" x2="864.0" y2="296.0" stroke="#f0f0f0" stroke-width="1.0"/>
+<text x="16.0" y="328.5" font-size="13" fill="#191919" font-weight="600">Trooper_Main</text>
+<text x="256.8" y="317.0" font-size="12" fill="#666666" text-anchor="end">ACL v2.2 @ 0.01cm</text>
+<line x1="268.8" y1="313.0" x2="446.4" y2="313.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="446.4" cy="313.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_Main (ACL v2.2 @ 0.01cm): 0.0100 cm</title></circle>
+<text x="456.4" y="317.0" font-size="12" fill="#191919">0.0100 cm</text>
+<text x="256.8" y="339.0" font-size="12" fill="#666666" text-anchor="end">ACL v2.1 @ 0.01cm</text>
+<line x1="268.8" y1="335.0" x2="684.5" y2="335.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="684.5" cy="335.0" r="5" fill="#e08225" stroke="#ffffff" stroke-width="1"><title>Trooper_Main (ACL v2.1 @ 0.01cm): 0.0235 cm</title></circle>
+<text x="694.5" y="339.0" font-size="12" fill="#191919">0.0235 cm</text>
+</g>
+</svg>
