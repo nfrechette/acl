@@ -1,6 +1,6 @@
 # Significant changes per release
 
-## Unreleased
+## 2.2.0
 
 See [migrating](docs/migrating.md) for the changes that can affect your code.
 
