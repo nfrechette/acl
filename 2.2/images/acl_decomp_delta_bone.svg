@@ -1,0 +1,231 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="362" viewBox="0 0 880 362" role="img" aria-labelledby="chart-title chart-desc">
+<title id="chart-title">decompress_bone speed change, ACL 2.1 -&gt; 2.2</title>
+<desc id="chart-desc">decompress_bone speed change, ACL 2.1 -&gt; 2.2: the change of the median time of each clip on each platform, in percent. A negative value is faster.</desc>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<text x="16.0" y="28.0" font-size="17" fill="#191919" font-weight="600">decompress_bone speed change, ACL 2.1 -&gt; 2.2</text>
+<text x="16.0" y="50.0" font-size="13" fill="#666666">Change of the median time of one call, ACL 2.1 -&gt; 2.2. Each dot is one of the 47 clips. The bar shows the median.</text>
+<text x="864.0" y="82.0" font-size="12" fill="#666666" text-anchor="end">median</text>
+<line x1="299.4" y1="92.0" x2="299.4" y2="300.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="299.4" y="318.0" font-size="12" fill="#666666" text-anchor="middle">-30</text>
+<line x1="384.6" y1="92.0" x2="384.6" y2="300.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="384.6" y="318.0" font-size="12" fill="#666666" text-anchor="middle">-20</text>
+<line x1="469.7" y1="92.0" x2="469.7" y2="300.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="469.7" y="318.0" font-size="12" fill="#666666" text-anchor="middle">-10</text>
+<line x1="554.8" y1="92.0" x2="554.8" y2="300.0" stroke="#191919" stroke-width="1.0"/>
+<text x="554.8" y="318.0" font-size="12" fill="#666666" text-anchor="middle">0</text>
+<line x1="640.0" y1="92.0" x2="640.0" y2="300.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="640.0" y="318.0" font-size="12" fill="#666666" text-anchor="middle">10</text>
+<line x1="725.1" y1="92.0" x2="725.1" y2="300.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="725.1" y="318.0" font-size="12" fill="#666666" text-anchor="middle">20</text>
+<line x1="810.2" y1="92.0" x2="810.2" y2="300.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="810.2" y="318.0" font-size="12" fill="#666666" text-anchor="middle">30</text>
+<line x1="299.4" y1="300.0" x2="810.2" y2="300.0" stroke="#b3b3b3" stroke-width="1.0"/>
+<text x="554.8" y="340.0" font-size="12" fill="#666666" text-anchor="middle">Time change (%)</text>
+<text x="299.4" y="340.0" font-size="12" fill="#666666">&lt;- faster</text>
+<text x="810.2" y="340.0" font-size="12" fill="#666666" text-anchor="end">slower -&gt;</text>
+<text x="285.4" y="122.5" font-size="13" fill="#191919" text-anchor="end">Ryzen 2950X x64 (VS 2026, x86-64-v3)</text>
+<circle cx="569.1" cy="118.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>09_02: +1.7%</title></circle>
+<circle cx="558.1" cy="118.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>102_09: +0.4%</title></circle>
+<circle cx="572.4" cy="131.5" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>103_01: +2.1%</title></circle>
+<circle cx="559.4" cy="118.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>104_30: +0.5%</title></circle>
+<circle cx="641.6" cy="131.5" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>121_10: +10.2%</title></circle>
+<circle cx="566.0" cy="100.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>127_14: +1.3%</title></circle>
+<circle cx="543.8" cy="131.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>12_04: -1.3%</title></circle>
+<circle cx="575.4" cy="104.5" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>137_32: +2.4%</title></circle>
+<circle cx="557.6" cy="118.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>137_41: +0.3%</title></circle>
+<circle cx="579.4" cy="118.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>13_07: +2.9%</title></circle>
+<circle cx="566.2" cy="118.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>140_05: +1.3%</title></circle>
+<circle cx="578.0" cy="118.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>142_17: +2.7%</title></circle>
+<circle cx="586.1" cy="127.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>144_34: +3.7%</title></circle>
+<circle cx="559.1" cy="118.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_02: +0.5%</title></circle>
+<circle cx="553.8" cy="131.5" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_04: -0.1%</title></circle>
+<circle cx="552.3" cy="118.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_05: -0.3%</title></circle>
+<circle cx="549.1" cy="118.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>26_06: -0.7%</title></circle>
+<circle cx="594.9" cy="104.5" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_02: +4.7%</title></circle>
+<circle cx="541.4" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_06: -1.6%</title></circle>
+<circle cx="568.7" cy="118.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_08: +1.6%</title></circle>
+<circle cx="548.1" cy="118.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>28_01: -0.8%</title></circle>
+<circle cx="544.3" cy="104.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>28_04: -1.2%</title></circle>
+<circle cx="558.0" cy="118.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>29_12: +0.4%</title></circle>
+<circle cx="557.2" cy="118.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>29_13: +0.3%</title></circle>
+<circle cx="566.8" cy="118.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_01: +1.4%</title></circle>
+<circle cx="568.5" cy="118.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_07: +1.6%</title></circle>
+<circle cx="569.3" cy="118.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_11: +1.7%</title></circle>
+<circle cx="571.5" cy="118.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_12: +2.0%</title></circle>
+<circle cx="592.4" cy="118.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>31_14: +4.4%</title></circle>
+<circle cx="567.1" cy="118.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>31_20: +1.4%</title></circle>
+<circle cx="568.3" cy="118.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>32_11: +1.6%</title></circle>
+<circle cx="560.4" cy="118.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>32_12: +0.7%</title></circle>
+<circle cx="546.7" cy="118.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>40_08: -1.0%</title></circle>
+<circle cx="550.9" cy="118.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>49_09: -0.5%</title></circle>
+<circle cx="556.4" cy="118.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>49_15: +0.2%</title></circle>
+<circle cx="563.1" cy="136.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>76_07: +1.0%</title></circle>
+<circle cx="559.7" cy="118.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>81_16: +0.6%</title></circle>
+<circle cx="561.7" cy="118.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>81_18: +0.8%</title></circle>
+<circle cx="556.2" cy="118.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>82_01: +0.2%</title></circle>
+<circle cx="561.3" cy="118.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>82_18: +0.8%</title></circle>
+<circle cx="638.8" cy="118.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>90_10: +9.9%</title></circle>
+<circle cx="563.2" cy="118.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>93_01: +1.0%</title></circle>
+<circle cx="534.2" cy="104.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_1: -2.4%</title></circle>
+<circle cx="533.2" cy="131.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_2: -2.5%</title></circle>
+<circle cx="556.1" cy="104.5" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_3: +0.2%</title></circle>
+<circle cx="533.0" cy="118.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_4: -2.6%</title></circle>
+<circle cx="574.4" cy="118.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_Main: +2.3%</title></circle>
+<line x1="561.3" y1="101.0" x2="561.3" y2="135.0" stroke="#191919" stroke-width="2.0"/>
+<text x="864.0" y="122.5" font-size="13" fill="#191919" text-anchor="end">+0.8%</text>
+<line x1="16.0" y1="144.0" x2="864.0" y2="144.0" stroke="#f0f0f0" stroke-width="1.0"/>
+<text x="285.4" y="174.5" font-size="13" fill="#191919" text-anchor="end">M1 Max arm64 (macOS)</text>
+<circle cx="511.6" cy="156.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>09_02: -5.1%</title></circle>
+<circle cx="514.0" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>102_09: -4.8%</title></circle>
+<circle cx="511.0" cy="183.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>103_01: -5.2%</title></circle>
+<circle cx="528.9" cy="156.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>104_30: -3.0%</title></circle>
+<circle cx="578.0" cy="165.5" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>121_10: +2.7%</title></circle>
+<circle cx="511.8" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>127_14: -5.1%</title></circle>
+<circle cx="558.5" cy="170.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>12_04: +0.4%</title></circle>
+<circle cx="548.3" cy="170.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>137_32: -0.8%</title></circle>
+<circle cx="533.3" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>137_41: -2.5%</title></circle>
+<circle cx="530.5" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>13_07: -2.9%</title></circle>
+<circle cx="510.2" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>140_05: -5.2%</title></circle>
+<circle cx="545.8" cy="188.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>142_17: -1.1%</title></circle>
+<circle cx="580.4" cy="183.5" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>144_34: +3.0%</title></circle>
+<circle cx="552.3" cy="170.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_02: -0.3%</title></circle>
+<circle cx="556.9" cy="170.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_04: +0.2%</title></circle>
+<circle cx="563.1" cy="170.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_05: +1.0%</title></circle>
+<circle cx="544.1" cy="165.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>26_06: -1.3%</title></circle>
+<circle cx="535.0" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_02: -2.3%</title></circle>
+<circle cx="531.6" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_06: -2.7%</title></circle>
+<circle cx="541.1" cy="179.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_08: -1.6%</title></circle>
+<circle cx="531.2" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>28_01: -2.8%</title></circle>
+<circle cx="554.6" cy="156.5" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>28_04: -0.0%</title></circle>
+<circle cx="560.8" cy="170.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>29_12: +0.7%</title></circle>
+<circle cx="559.1" cy="170.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>29_13: +0.5%</title></circle>
+<circle cx="530.5" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_01: -2.9%</title></circle>
+<circle cx="521.5" cy="179.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_07: -3.9%</title></circle>
+<circle cx="547.8" cy="170.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_11: -0.8%</title></circle>
+<circle cx="553.0" cy="170.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_12: -0.2%</title></circle>
+<circle cx="547.0" cy="170.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>31_14: -0.9%</title></circle>
+<circle cx="544.5" cy="152.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>31_20: -1.2%</title></circle>
+<circle cx="549.1" cy="170.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>32_11: -0.7%</title></circle>
+<circle cx="572.4" cy="174.5" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>32_12: +2.1%</title></circle>
+<circle cx="555.6" cy="183.5" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>40_08: +0.1%</title></circle>
+<circle cx="534.9" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>49_09: -2.3%</title></circle>
+<circle cx="534.2" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>49_15: -2.4%</title></circle>
+<circle cx="513.7" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>76_07: -4.8%</title></circle>
+<circle cx="513.9" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>81_16: -4.8%</title></circle>
+<circle cx="527.8" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>81_18: -3.2%</title></circle>
+<circle cx="514.0" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>82_01: -4.8%</title></circle>
+<circle cx="513.6" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>82_18: -4.8%</title></circle>
+<circle cx="583.2" cy="156.5" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>90_10: +3.3%</title></circle>
+<circle cx="514.6" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>93_01: -4.7%</title></circle>
+<circle cx="457.2" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_1: -11.5%</title></circle>
+<circle cx="440.8" cy="170.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_2: -13.4%</title></circle>
+<circle cx="440.9" cy="183.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_3: -13.4%</title></circle>
+<circle cx="465.7" cy="179.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_4: -10.5%</title></circle>
+<circle cx="530.2" cy="188.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_Main: -2.9%</title></circle>
+<line x1="534.2" y1="153.0" x2="534.2" y2="187.0" stroke="#191919" stroke-width="2.0"/>
+<text x="864.0" y="174.5" font-size="13" fill="#191919" text-anchor="end">-2.4%</text>
+<line x1="16.0" y1="196.0" x2="864.0" y2="196.0" stroke="#f0f0f0" stroke-width="1.0"/>
+<text x="285.4" y="226.5" font-size="13" fill="#191919" text-anchor="end">iPad Pro 10.5 arm64</text>
+<circle cx="650.9" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>09_02: +11.3%</title></circle>
+<circle cx="643.9" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>102_09: +10.5%</title></circle>
+<circle cx="650.6" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>103_01: +11.2%</title></circle>
+<circle cx="634.0" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>104_30: +9.3%</title></circle>
+<circle cx="589.0" cy="235.5" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>121_10: +4.0%</title></circle>
+<circle cx="654.2" cy="204.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>127_14: +11.7%</title></circle>
+<circle cx="631.0" cy="213.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>12_04: +8.9%</title></circle>
+<circle cx="643.8" cy="235.5" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>137_32: +10.5%</title></circle>
+<circle cx="618.9" cy="231.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>137_41: +7.5%</title></circle>
+<circle cx="634.1" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>13_07: +9.3%</title></circle>
+<circle cx="645.4" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>140_05: +10.6%</title></circle>
+<circle cx="637.2" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>142_17: +9.7%</title></circle>
+<circle cx="636.9" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>144_34: +9.6%</title></circle>
+<circle cx="638.0" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_02: +9.8%</title></circle>
+<circle cx="638.2" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_04: +9.8%</title></circle>
+<circle cx="644.9" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_05: +10.6%</title></circle>
+<circle cx="644.7" cy="208.5" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>26_06: +10.6%</title></circle>
+<circle cx="632.4" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_02: +9.1%</title></circle>
+<circle cx="613.3" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_06: +6.9%</title></circle>
+<circle cx="634.1" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_08: +9.3%</title></circle>
+<circle cx="636.8" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>28_01: +9.6%</title></circle>
+<circle cx="637.8" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>28_04: +9.7%</title></circle>
+<circle cx="636.2" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>29_12: +9.6%</title></circle>
+<circle cx="641.8" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>29_13: +10.2%</title></circle>
+<circle cx="622.7" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_01: +8.0%</title></circle>
+<circle cx="650.4" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_07: +11.2%</title></circle>
+<circle cx="632.6" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_11: +9.1%</title></circle>
+<circle cx="640.7" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_12: +10.1%</title></circle>
+<circle cx="624.6" cy="240.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>31_14: +8.2%</title></circle>
+<circle cx="619.1" cy="213.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>31_20: +7.5%</title></circle>
+<circle cx="653.2" cy="240.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>32_11: +11.6%</title></circle>
+<circle cx="653.4" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>32_12: +11.6%</title></circle>
+<circle cx="635.7" cy="204.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>40_08: +9.5%</title></circle>
+<circle cx="620.4" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>49_09: +7.7%</title></circle>
+<circle cx="625.2" cy="204.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>49_15: +8.3%</title></circle>
+<circle cx="633.6" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>76_07: +9.3%</title></circle>
+<circle cx="649.7" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>81_16: +11.1%</title></circle>
+<circle cx="634.7" cy="240.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>81_18: +9.4%</title></circle>
+<circle cx="646.1" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>82_01: +10.7%</title></circle>
+<circle cx="645.6" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>82_18: +10.7%</title></circle>
+<circle cx="589.3" cy="208.5" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>90_10: +4.0%</title></circle>
+<circle cx="645.1" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>93_01: +10.6%</title></circle>
+<circle cx="629.3" cy="231.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_1: +8.7%</title></circle>
+<circle cx="669.5" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_2: +13.5%</title></circle>
+<circle cx="680.0" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_3: +14.7%</title></circle>
+<circle cx="587.3" cy="222.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_4: +3.8%</title></circle>
+<circle cx="410.1" cy="222.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_Main: -17.0%</title></circle>
+<line x1="636.9" y1="205.0" x2="636.9" y2="239.0" stroke="#191919" stroke-width="2.0"/>
+<text x="864.0" y="226.5" font-size="13" fill="#191919" text-anchor="end">+9.6%</text>
+<line x1="16.0" y1="248.0" x2="864.0" y2="248.0" stroke="#f0f0f0" stroke-width="1.0"/>
+<text x="285.4" y="278.5" font-size="13" fill="#191919" text-anchor="end">Pixel 9 arm64</text>
+<circle cx="548.6" cy="283.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>09_02: -0.7%</title></circle>
+<circle cx="543.4" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>102_09: -1.3%</title></circle>
+<circle cx="543.1" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>103_01: -1.4%</title></circle>
+<circle cx="553.9" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>104_30: -0.1%</title></circle>
+<circle cx="587.5" cy="274.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>121_10: +3.8%</title></circle>
+<circle cx="538.3" cy="260.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>127_14: -1.9%</title></circle>
+<circle cx="551.5" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>12_04: -0.4%</title></circle>
+<circle cx="554.2" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>137_32: -0.1%</title></circle>
+<circle cx="554.2" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>137_41: -0.1%</title></circle>
+<circle cx="553.5" cy="292.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>13_07: -0.2%</title></circle>
+<circle cx="541.2" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>140_05: -1.6%</title></circle>
+<circle cx="550.5" cy="265.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>142_17: -0.5%</title></circle>
+<circle cx="554.5" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>144_34: -0.0%</title></circle>
+<circle cx="551.8" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_02: -0.4%</title></circle>
+<circle cx="555.1" cy="256.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_04: +0.0%</title></circle>
+<circle cx="557.0" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>15_05: +0.3%</title></circle>
+<circle cx="557.8" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>26_06: +0.4%</title></circle>
+<circle cx="556.8" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_02: +0.2%</title></circle>
+<circle cx="568.1" cy="274.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_06: +1.6%</title></circle>
+<circle cx="560.1" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>27_08: +0.6%</title></circle>
+<circle cx="568.7" cy="274.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>28_01: +1.6%</title></circle>
+<circle cx="557.8" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>28_04: +0.4%</title></circle>
+<circle cx="552.0" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>29_12: -0.3%</title></circle>
+<circle cx="561.5" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>29_13: +0.8%</title></circle>
+<circle cx="568.2" cy="274.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_01: +1.6%</title></circle>
+<circle cx="552.9" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_07: -0.2%</title></circle>
+<circle cx="561.3" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_11: +0.8%</title></circle>
+<circle cx="572.5" cy="292.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>30_12: +2.1%</title></circle>
+<circle cx="559.0" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>31_14: +0.5%</title></circle>
+<circle cx="569.5" cy="274.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>31_20: +1.7%</title></circle>
+<circle cx="563.5" cy="287.5" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>32_11: +1.0%</title></circle>
+<circle cx="561.1" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>32_12: +0.7%</title></circle>
+<circle cx="571.3" cy="274.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>40_08: +1.9%</title></circle>
+<circle cx="569.2" cy="274.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>49_09: +1.7%</title></circle>
+<circle cx="564.1" cy="260.5" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>49_15: +1.1%</title></circle>
+<circle cx="560.2" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>76_07: +0.6%</title></circle>
+<circle cx="552.0" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>81_16: -0.3%</title></circle>
+<circle cx="571.5" cy="274.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>81_18: +2.0%</title></circle>
+<circle cx="551.5" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>82_01: -0.4%</title></circle>
+<circle cx="558.7" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>82_18: +0.5%</title></circle>
+<circle cx="595.8" cy="283.0" r="4.5" fill="#ec4647" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>90_10: +4.8%</title></circle>
+<circle cx="558.9" cy="274.0" r="4.5" fill="#9c9c9c" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>93_01: +0.5%</title></circle>
+<circle cx="534.0" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_1: -2.4%</title></circle>
+<circle cx="537.6" cy="287.5" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_2: -2.0%</title></circle>
+<circle cx="539.2" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_3: -1.8%</title></circle>
+<circle cx="523.9" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_4: -3.6%</title></circle>
+<circle cx="385.9" cy="274.0" r="4.5" fill="#257de0" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>Trooper_Main: -19.8%</title></circle>
+<line x1="556.8" y1="257.0" x2="556.8" y2="291.0" stroke="#191919" stroke-width="2.0"/>
+<text x="864.0" y="278.5" font-size="13" fill="#191919" text-anchor="end">+0.2%</text>
+</g>
+</svg>

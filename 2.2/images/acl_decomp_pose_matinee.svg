@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="636" viewBox="0 0 880 636" role="img" aria-labelledby="chart-title chart-desc">
+<title id="chart-title">decompress_pose in the Matinee fight scene (ACL 2.2)</title>
+<desc id="chart-desc">decompress_pose in the Matinee fight scene (ACL 2.2): the median time of each of the 5 clips on each platform.</desc>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<text x="16.0" y="28.0" font-size="17" fill="#191919" font-weight="600">decompress_pose in the Matinee fight scene (ACL 2.2)</text>
+<text x="16.0" y="50.0" font-size="13" fill="#666666">Median time of one call, forward playback, cold CPU cache. The axis uses a log scale.</text>
+<line x1="401.0" y1="74.0" x2="401.0" y2="574.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="401.0" y="592.0" font-size="12" fill="#666666" text-anchor="middle">0.5</text>
+<line x1="471.1" y1="74.0" x2="471.1" y2="574.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="471.1" y="592.0" font-size="12" fill="#666666" text-anchor="middle">1</text>
+<line x1="541.1" y1="74.0" x2="541.1" y2="574.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="541.1" y="592.0" font-size="12" fill="#666666" text-anchor="middle">2</text>
+<line x1="633.7" y1="74.0" x2="633.7" y2="574.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="633.7" y="592.0" font-size="12" fill="#666666" text-anchor="middle">5</text>
+<line x1="703.7" y1="74.0" x2="703.7" y2="574.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="703.7" y="592.0" font-size="12" fill="#666666" text-anchor="middle">10</text>
+<line x1="773.7" y1="74.0" x2="773.7" y2="574.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="773.7" y="592.0" font-size="12" fill="#666666" text-anchor="middle">20</text>
+<line x1="401.0" y1="574.0" x2="808.0" y2="574.0" stroke="#b3b3b3" stroke-width="1.0"/>
+<text x="604.5" y="614.0" font-size="12" fill="#666666" text-anchor="middle">Time (us, log scale), lower is better</text>
+<text x="16.0" y="126.5" font-size="13" fill="#191919" font-weight="600">Trooper_1</text>
+<text x="389.0" y="93.0" font-size="12" fill="#666666" text-anchor="end">Ryzen 2950X x64 (VS 2026, x86-64-v3)</text>
+<line x1="401.0" y1="89.0" x2="545.8" y2="89.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="545.8" cy="89.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_1 on Ryzen 2950X x64 (VS 2026, x86-64-v3): 2.09 us</title></circle>
+<text x="555.8" y="93.0" font-size="12" fill="#191919">2.09</text>
+<text x="389.0" y="115.0" font-size="12" fill="#666666" text-anchor="end">M1 Max arm64 (macOS)</text>
+<line x1="401.0" y1="111.0" x2="438.9" y2="111.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="438.9" cy="111.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_1 on M1 Max arm64 (macOS): 0.727 us</title></circle>
+<text x="448.9" y="115.0" font-size="12" fill="#191919">0.727</text>
+<text x="389.0" y="137.0" font-size="12" fill="#666666" text-anchor="end">iPad Pro 10.5 arm64</text>
+<line x1="401.0" y1="133.0" x2="542.9" y2="133.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="542.9" cy="133.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_1 on iPad Pro 10.5 arm64: 2.04 us</title></circle>
+<text x="552.9" y="137.0" font-size="12" fill="#191919">2.04</text>
+<text x="389.0" y="159.0" font-size="12" fill="#666666" text-anchor="end">Pixel 9 arm64</text>
+<line x1="401.0" y1="155.0" x2="471.5" y2="155.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="471.5" cy="155.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_1 on Pixel 9 arm64: 1.00 us</title></circle>
+<text x="481.5" y="159.0" font-size="12" fill="#191919">1.00</text>
+<line x1="16.0" y1="172.0" x2="864.0" y2="172.0" stroke="#f0f0f0" stroke-width="1.0"/>
+<text x="16.0" y="226.5" font-size="13" fill="#191919" font-weight="600">Trooper_2</text>
+<text x="389.0" y="193.0" font-size="12" fill="#666666" text-anchor="end">Ryzen 2950X x64 (VS 2026, x86-64-v3)</text>
+<line x1="401.0" y1="189.0" x2="538.0" y2="189.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="538.0" cy="189.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_2 on Ryzen 2950X x64 (VS 2026, x86-64-v3): 1.94 us</title></circle>
+<text x="548.0" y="193.0" font-size="12" fill="#191919">1.94</text>
+<text x="389.0" y="215.0" font-size="12" fill="#666666" text-anchor="end">M1 Max arm64 (macOS)</text>
+<line x1="401.0" y1="211.0" x2="424.1" y2="211.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="424.1" cy="211.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_2 on M1 Max arm64 (macOS): 0.628 us</title></circle>
+<text x="434.1" y="215.0" font-size="12" fill="#191919">0.628</text>
+<text x="389.0" y="237.0" font-size="12" fill="#666666" text-anchor="end">iPad Pro 10.5 arm64</text>
+<line x1="401.0" y1="233.0" x2="540.3" y2="233.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="540.3" cy="233.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_2 on iPad Pro 10.5 arm64: 1.99 us</title></circle>
+<text x="550.3" y="237.0" font-size="12" fill="#191919">1.99</text>
+<text x="389.0" y="259.0" font-size="12" fill="#666666" text-anchor="end">Pixel 9 arm64</text>
+<line x1="401.0" y1="255.0" x2="460.7" y2="255.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="460.7" cy="255.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_2 on Pixel 9 arm64: 0.903 us</title></circle>
+<text x="470.7" y="259.0" font-size="12" fill="#191919">0.903</text>
+<line x1="16.0" y1="272.0" x2="864.0" y2="272.0" stroke="#f0f0f0" stroke-width="1.0"/>
+<text x="16.0" y="326.5" font-size="13" fill="#191919" font-weight="600">Trooper_3</text>
+<text x="389.0" y="293.0" font-size="12" fill="#666666" text-anchor="end">Ryzen 2950X x64 (VS 2026, x86-64-v3)</text>
+<line x1="401.0" y1="289.0" x2="539.6" y2="289.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="539.6" cy="289.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_3 on Ryzen 2950X x64 (VS 2026, x86-64-v3): 1.97 us</title></circle>
+<text x="549.6" y="293.0" font-size="12" fill="#191919">1.97</text>
+<text x="389.0" y="315.0" font-size="12" fill="#666666" text-anchor="end">M1 Max arm64 (macOS)</text>
+<line x1="401.0" y1="311.0" x2="424.6" y2="311.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="424.6" cy="311.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_3 on M1 Max arm64 (macOS): 0.632 us</title></circle>
+<text x="434.6" y="315.0" font-size="12" fill="#191919">0.632</text>
+<text x="389.0" y="337.0" font-size="12" fill="#666666" text-anchor="end">iPad Pro 10.5 arm64</text>
+<line x1="401.0" y1="333.0" x2="547.8" y2="333.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="547.8" cy="333.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_3 on iPad Pro 10.5 arm64: 2.14 us</title></circle>
+<text x="557.8" y="337.0" font-size="12" fill="#191919">2.14</text>
+<text x="389.0" y="359.0" font-size="12" fill="#666666" text-anchor="end">Pixel 9 arm64</text>
+<line x1="401.0" y1="355.0" x2="463.7" y2="355.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="463.7" cy="355.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_3 on Pixel 9 arm64: 0.929 us</title></circle>
+<text x="473.7" y="359.0" font-size="12" fill="#191919">0.929</text>
+<line x1="16.0" y1="372.0" x2="864.0" y2="372.0" stroke="#f0f0f0" stroke-width="1.0"/>
+<text x="16.0" y="426.5" font-size="13" fill="#191919" font-weight="600">Trooper_4</text>
+<text x="389.0" y="393.0" font-size="12" fill="#666666" text-anchor="end">Ryzen 2950X x64 (VS 2026, x86-64-v3)</text>
+<line x1="401.0" y1="389.0" x2="550.5" y2="389.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="550.5" cy="389.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_4 on Ryzen 2950X x64 (VS 2026, x86-64-v3): 2.19 us</title></circle>
+<text x="560.5" y="393.0" font-size="12" fill="#191919">2.19</text>
+<text x="389.0" y="415.0" font-size="12" fill="#666666" text-anchor="end">M1 Max arm64 (macOS)</text>
+<line x1="401.0" y1="411.0" x2="445.6" y2="411.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="445.6" cy="411.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_4 on M1 Max arm64 (macOS): 0.777 us</title></circle>
+<text x="455.6" y="415.0" font-size="12" fill="#191919">0.777</text>
+<text x="389.0" y="437.0" font-size="12" fill="#666666" text-anchor="end">iPad Pro 10.5 arm64</text>
+<line x1="401.0" y1="433.0" x2="535.5" y2="433.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="535.5" cy="433.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_4 on iPad Pro 10.5 arm64: 1.89 us</title></circle>
+<text x="545.5" y="437.0" font-size="12" fill="#191919">1.89</text>
+<text x="389.0" y="459.0" font-size="12" fill="#666666" text-anchor="end">Pixel 9 arm64</text>
+<line x1="401.0" y1="455.0" x2="477.0" y2="455.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="477.0" cy="455.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_4 on Pixel 9 arm64: 1.06 us</title></circle>
+<text x="487.0" y="459.0" font-size="12" fill="#191919">1.06</text>
+<line x1="16.0" y1="472.0" x2="864.0" y2="472.0" stroke="#f0f0f0" stroke-width="1.0"/>
+<text x="16.0" y="526.5" font-size="13" fill="#191919" font-weight="600">Trooper_Main</text>
+<text x="389.0" y="493.0" font-size="12" fill="#666666" text-anchor="end">Ryzen 2950X x64 (VS 2026, x86-64-v3)</text>
+<line x1="401.0" y1="489.0" x2="769.0" y2="489.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="769.0" cy="489.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_Main on Ryzen 2950X x64 (VS 2026, x86-64-v3): 19.1 us</title></circle>
+<text x="779.0" y="493.0" font-size="12" fill="#191919">19.1</text>
+<text x="389.0" y="515.0" font-size="12" fill="#666666" text-anchor="end">M1 Max arm64 (macOS)</text>
+<line x1="401.0" y1="511.0" x2="691.8" y2="511.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="691.8" cy="511.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_Main on M1 Max arm64 (macOS): 8.89 us</title></circle>
+<text x="701.8" y="515.0" font-size="12" fill="#191919">8.89</text>
+<text x="389.0" y="537.0" font-size="12" fill="#666666" text-anchor="end">iPad Pro 10.5 arm64</text>
+<line x1="401.0" y1="533.0" x2="774.0" y2="533.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="774.0" cy="533.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_Main on iPad Pro 10.5 arm64: 20.1 us</title></circle>
+<text x="784.0" y="537.0" font-size="12" fill="#191919">20.1</text>
+<text x="389.0" y="559.0" font-size="12" fill="#666666" text-anchor="end">Pixel 9 arm64</text>
+<line x1="401.0" y1="555.0" x2="730.7" y2="555.0" stroke="#e6e6e6" stroke-width="1.0"/>
+<circle cx="730.7" cy="555.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"><title>Trooper_Main on Pixel 9 arm64: 13.1 us</title></circle>
+<text x="740.7" y="559.0" font-size="12" fill="#191919">13.1</text>
+</g>
+</svg>
