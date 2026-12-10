@@ -37,9 +37,17 @@ HIST_NUM_BINS = int(round(HIST_MAX_VALUE / HIST_BIN_SIZE))
 
 SUMMARY_FILE_NAME = 'stats_summary.csv'
 ERROR_FILE_NAME = 'stats_error.csv'
+COL_COMPRESSION_RATIO = 'Compression Ratio'
+COL_MAX_ERROR = 'Max Error'
 
 ########################################################################################################################
 # Archive and CSV readers
+
+def format_member_desc(archive_path, member_name):
+	return '{}!{}'.format(archive_path, member_name)
+
+def format_dash_attr(dash):
+	return ' stroke-dasharray="{}"'.format(dash) if dash else ''
 
 def find_7z_tool():
 	for name in ['bsdtar', '7z', '7zz']:
@@ -54,14 +62,15 @@ def list_7z_members(archive_path):
 		print('Error: bsdtar or 7z is required to read {}'.format(archive_path))
 		sys.exit(1)
 
+	abs_archive = os.path.abspath(archive_path)
 	if tool_name == 'bsdtar':
-		result = subprocess.run([tool_path, '-tf', archive_path], stdout = subprocess.PIPE, stderr = subprocess.PIPE, text = True)
+		result = subprocess.run([tool_path, '-tf', abs_archive], stdout = subprocess.PIPE, stderr = subprocess.PIPE, text = True)
 		if result.returncode != 0:
 			print('Error: failed to list {} ({})'.format(archive_path, result.stderr.strip()))
 			sys.exit(1)
 		return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
-	result = subprocess.run([tool_path, 'l', '-ba', '-slt', archive_path], stdout = subprocess.PIPE, stderr = subprocess.PIPE, text = True)
+	result = subprocess.run([tool_path, 'l', '-ba', '-slt', abs_archive], stdout = subprocess.PIPE, stderr = subprocess.PIPE, text = True)
 	if result.returncode != 0:
 		print('Error: failed to list {} ({})'.format(archive_path, result.stderr.strip()))
 		sys.exit(1)
@@ -72,11 +81,15 @@ def list_7z_members(archive_path):
 	return members
 
 def open_7z_member_stream(archive_path, member_name):
+	if member_name.startswith('-'):
+		print('Error: invalid archive member name: {}'.format(member_name))
+		sys.exit(1)
+	abs_archive = os.path.abspath(archive_path)
 	tool_name, tool_path = find_7z_tool()
 	if tool_name == 'bsdtar':
-		cmd = [tool_path, '-xOf', archive_path, member_name]
+		cmd = [tool_path, '-xOf', abs_archive, member_name]
 	else:
-		cmd = [tool_path, 'e', '-so', archive_path, member_name]
+		cmd = [tool_path, 'e', '-so', abs_archive, member_name]
 	return subprocess.Popen(cmd, stdout = subprocess.PIPE, stderr = subprocess.PIPE)
 
 def close_7z_stream(proc, archive_path, member_name):
@@ -94,7 +107,7 @@ def parse_summary_stream(text_stream, source_desc):
 		print('Error: {} is empty'.format(source_desc))
 		sys.exit(1)
 
-	required = ['Clip Name', 'Compression Ratio', 'Clip Duration', 'Max Error']
+	required = ['Clip Name', COL_COMPRESSION_RATIO, 'Clip Duration', COL_MAX_ERROR]
 	for col in required:
 		if col not in reader.fieldnames:
 			print('Error: {} is missing column "{}"'.format(source_desc, col))
@@ -107,15 +120,14 @@ def parse_summary_stream(text_stream, source_desc):
 			name = name[:-6]
 		clips.append({
 			'name': name,
-			'ratio': float(row['Compression Ratio']),
+			'ratio': float(row[COL_COMPRESSION_RATIO]),
 			'duration': float(row['Clip Duration']),
-			'max_error': float(row['Max Error']),
+			'max_error': float(row[COL_MAX_ERROR]),
 		})
 	print('Read {} ({} clips)'.format(source_desc, len(clips)))
 	return clips
 
-def stream_error_percentiles(byte_stream, source_desc):
-	"""Streams column 3 (Error) into a 1e-7 cm histogram up to 0.02 cm plus an exact sorted tail."""
+def _read_error_histogram(byte_stream, source_desc):
 	bins = [0] * HIST_NUM_BINS
 	tail = []
 	total = 0
@@ -143,11 +155,7 @@ def stream_error_percentiles(byte_stream, source_desc):
 		val = float(val_bytes)
 		total += 1
 		if val < HIST_MAX_VALUE:
-			bin_idx = int(val * scale)
-			if bin_idx < 0:
-				bin_idx = 0
-			elif bin_idx >= HIST_NUM_BINS:
-				bin_idx = HIST_NUM_BINS - 1
+			bin_idx = min(max(int(val * scale), 0), HIST_NUM_BINS - 1)
 			bins[bin_idx] += 1
 		else:
 			tail.append(val)
@@ -157,14 +165,11 @@ def stream_error_percentiles(byte_stream, source_desc):
 		sys.exit(1)
 
 	tail.sort()
-	hist_count = total - len(tail)
+	return total, bins, tail
 
-	all_targets = [i * 0.1 for i in range(1001)]
-	top10_targets = [90.0 + i * 0.01 for i in range(1001)]
-
-	# Collect every unique index needed across both percentile tables, then resolve in one linear pass
+def _resolve_percentile_indices(total, bins, tail, targets):
 	needed_indices = set()
-	for p in all_targets + top10_targets:
+	for p in targets:
 		pos = (p / 100.0) * (total - 1)
 		needed_indices.add(int(math.floor(pos)))
 		needed_indices.add(int(math.ceil(pos)))
@@ -173,17 +178,17 @@ def stream_error_percentiles(byte_stream, source_desc):
 	index_values = {}
 	next_ptr = 0
 	num_needed = len(sorted_indices)
+	hist_count = total - len(tail)
 
 	cum = 0
 	for bin_idx, count in enumerate(bins):
 		if count == 0:
 			continue
-		bin_end = cum + count
+		cum += count
 		val = (bin_idx + 0.5) * HIST_BIN_SIZE
-		while next_ptr < num_needed and sorted_indices[next_ptr] < bin_end:
+		while next_ptr < num_needed and sorted_indices[next_ptr] < cum:
 			index_values[sorted_indices[next_ptr]] = val
 			next_ptr += 1
-		cum = bin_end
 		if next_ptr >= num_needed:
 			break
 
@@ -192,20 +197,28 @@ def stream_error_percentiles(byte_stream, source_desc):
 		index_values[idx] = tail[idx - hist_count]
 		next_ptr += 1
 
-	def eval_table(targets):
-		result = []
-		for p in targets:
-			pos = (p / 100.0) * (total - 1)
-			lo = int(math.floor(pos))
-			hi = int(math.ceil(pos))
-			frac = pos - lo
-			v_lo = index_values[lo]
-			v_hi = index_values[hi]
-			result.append((p, v_lo + frac * (v_hi - v_lo)))
-		return result
+	return index_values
 
+def _evaluate_percentiles(total, index_values, targets):
+	result = []
+	for p in targets:
+		pos = (p / 100.0) * (total - 1)
+		lo = int(math.floor(pos))
+		hi = int(math.ceil(pos))
+		frac = pos - lo
+		v_lo = index_values[lo]
+		v_hi = index_values[hi]
+		result.append((p, v_lo + frac * (v_hi - v_lo)))
+	return result
+
+def stream_error_percentiles(byte_stream, source_desc):
+	"""Streams column 3 (Error) into a 1e-7 cm histogram up to 0.02 cm plus an exact sorted tail."""
+	total, bins, tail = _read_error_histogram(byte_stream, source_desc)
+	all_targets = [i * 0.1 for i in range(1001)]
+	top10_targets = [90.0 + i * 0.01 for i in range(1001)]
+	index_values = _resolve_percentile_indices(total, bins, tail, all_targets + top10_targets)
 	print('Streamed {} ({} samples, {} tail >= {} cm)'.format(source_desc, total, len(tail), HIST_MAX_VALUE))
-	return eval_table(all_targets), eval_table(top10_targets)
+	return _evaluate_percentiles(total, index_values, all_targets), _evaluate_percentiles(total, index_values, top10_targets)
 
 def read_precomputed_percentiles(csv_path, label):
 	with open(csv_path, 'r', newline = '', encoding = 'utf-8') as file:
@@ -242,7 +255,7 @@ def classify_csv(csv_path):
 		first_row = file.readline()
 
 	cols = [col.strip() for col in header_line.split(',')]
-	if 'Compression Ratio' in cols and 'Max Error' in cols:
+	if COL_COMPRESSION_RATIO in cols and COL_MAX_ERROR in cols:
 		return 'summary'
 	if len(cols) >= 4 and cols[3] == 'Error':
 		return 'error'
@@ -255,15 +268,8 @@ def classify_csv(csv_path):
 	print('Error: unrecognized CSV format in {}'.format(csv_path))
 	sys.exit(1)
 
-def load_series_data(label, paths):
-	data = {
-		'label': label,
-		'clips': None,
-		'full_errors': None,
-		'full_errors_top10': None,
-	}
-
-	expanded_paths = []
+def _expand_input_paths(paths):
+	expanded = []
 	for path in paths:
 		if not os.path.exists(path):
 			print('Error: input path not found: {}'.format(path))
@@ -272,50 +278,67 @@ def load_series_data(label, paths):
 			for name in sorted(os.listdir(path)):
 				child = os.path.join(path, name)
 				if os.path.isfile(child) and name.lower().endswith('.csv'):
-					expanded_paths.append(child)
+					expanded.append(child)
 		else:
-			expanded_paths.append(path)
+			expanded.append(path)
+	return expanded
 
-	for path in expanded_paths:
+def _load_zip_series(path, data):
+	with zipfile.ZipFile(path) as zf:
+		for member in sorted(zf.namelist()):
+			norm = member.replace('\\', '/')
+			if norm.startswith('__MACOSX/'):
+				continue
+			base = os.path.basename(norm)
+			if base == SUMMARY_FILE_NAME:
+				with zf.open(member) as raw:
+					data['clips'] = parse_summary_stream(io.TextIOWrapper(raw, encoding = 'utf-8'), format_member_desc(path, norm))
+			elif base == ERROR_FILE_NAME:
+				with zf.open(member) as raw:
+					data['full_errors'], data['full_errors_top10'] = stream_error_percentiles(raw, format_member_desc(path, norm))
+
+def _load_7z_series(path, data):
+	for member in sorted(list_7z_members(path)):
+		norm = member.replace('\\', '/')
+		base = os.path.basename(norm)
+		if base == SUMMARY_FILE_NAME:
+			proc = open_7z_member_stream(path, member)
+			data['clips'] = parse_summary_stream(io.TextIOWrapper(proc.stdout, encoding = 'utf-8'), format_member_desc(path, norm))
+			close_7z_stream(proc, path, member)
+		elif base == ERROR_FILE_NAME:
+			proc = open_7z_member_stream(path, member)
+			data['full_errors'], data['full_errors_top10'] = stream_error_percentiles(proc.stdout, format_member_desc(path, norm))
+			close_7z_stream(proc, path, member)
+
+def _load_csv_series(path, label, data):
+	kind = classify_csv(path)
+	if kind == 'summary':
+		with open(path, 'r', newline = '', encoding = 'utf-8') as file:
+			data['clips'] = parse_summary_stream(file, path)
+	elif kind == 'error':
+		with open(path, 'rb') as raw:
+			data['full_errors'], data['full_errors_top10'] = stream_error_percentiles(raw, path)
+	elif kind == 'full_errors':
+		_, data['full_errors'] = read_precomputed_percentiles(path, label)
+	elif kind == 'full_errors_top10':
+		_, data['full_errors_top10'] = read_precomputed_percentiles(path, label)
+
+def load_series_data(label, paths):
+	data = {
+		'label': label,
+		'clips': None,
+		'full_errors': None,
+		'full_errors_top10': None,
+	}
+
+	for path in _expand_input_paths(paths):
 		lower = path.lower()
 		if lower.endswith('.zip'):
-			with zipfile.ZipFile(path) as zf:
-				for member in sorted(zf.namelist()):
-					norm = member.replace('\\', '/')
-					if norm.startswith('__MACOSX/'):
-						continue
-					base = os.path.basename(norm)
-					if base == SUMMARY_FILE_NAME:
-						with zf.open(member) as raw:
-							data['clips'] = parse_summary_stream(io.TextIOWrapper(raw, encoding = 'utf-8'), '{}!{}'.format(path, norm))
-					elif base == ERROR_FILE_NAME:
-						with zf.open(member) as raw:
-							data['full_errors'], data['full_errors_top10'] = stream_error_percentiles(raw, '{}!{}'.format(path, norm))
+			_load_zip_series(path, data)
 		elif lower.endswith('.7z'):
-			members = list_7z_members(path)
-			for member in sorted(members):
-				norm = member.replace('\\', '/')
-				base = os.path.basename(norm)
-				if base == SUMMARY_FILE_NAME:
-					proc = open_7z_member_stream(path, member)
-					data['clips'] = parse_summary_stream(io.TextIOWrapper(proc.stdout, encoding = 'utf-8'), '{}!{}'.format(path, norm))
-					close_7z_stream(proc, path, member)
-				elif base == ERROR_FILE_NAME:
-					proc = open_7z_member_stream(path, member)
-					data['full_errors'], data['full_errors_top10'] = stream_error_percentiles(proc.stdout, '{}!{}'.format(path, norm))
-					close_7z_stream(proc, path, member)
+			_load_7z_series(path, data)
 		elif lower.endswith('.csv'):
-			kind = classify_csv(path)
-			if kind == 'summary':
-				with open(path, 'r', newline = '', encoding = 'utf-8') as file:
-					data['clips'] = parse_summary_stream(file, path)
-			elif kind == 'error':
-				with open(path, 'rb') as raw:
-					data['full_errors'], data['full_errors_top10'] = stream_error_percentiles(raw, path)
-			elif kind == 'full_errors':
-				_, data['full_errors'] = read_precomputed_percentiles(path, label)
-			elif kind == 'full_errors_top10':
-				_, data['full_errors_top10'] = read_precomputed_percentiles(path, label)
+			_load_csv_series(path, label, data)
 		else:
 			print('Error: unsupported input file type: {}'.format(path))
 			sys.exit(1)
@@ -407,8 +430,7 @@ class svg_document:
 		self.add('<text x="{:.1f}" y="{:.1f}" font-size="{}" fill="{}" text-anchor="middle" transform="rotate(-90 {:.1f} {:.1f})">{}</text>'.format(x, y, size, color, x, y, escape(text)))
 
 	def line(self, x1, y1, x2, y2, color, width = 1.0, dash = None):
-		dash_attr = ' stroke-dasharray="{}"'.format(dash) if dash else ''
-		self.add('<line x1="{:.1f}" y1="{:.1f}" x2="{:.1f}" y2="{:.1f}" stroke="{}" stroke-width="{}"{}/>'.format(x1, y1, x2, y2, color, width, dash_attr))
+		self.add('<line x1="{:.1f}" y1="{:.1f}" x2="{:.1f}" y2="{:.1f}" stroke="{}" stroke-width="{}"{}/>'.format(x1, y1, x2, y2, color, width, format_dash_attr(dash)))
 
 	def circle(self, x, y, radius, color, tooltip = None, opacity = None):
 		opacity_attr = ' fill-opacity="{}"'.format(opacity) if opacity is not None else ''
@@ -456,8 +478,7 @@ def add_legend(doc, items, x_right, y):
 			doc.add('<circle cx="{:.1f}" cy="{:.1f}" r="3.5" fill="{}"/>'.format(cursor - 4, y, color))
 			cursor -= 16
 		else:
-			dash_attr = ' stroke-dasharray="{}"'.format(dash) if dash else ''
-			doc.add('<line x1="{:.1f}" y1="{:.1f}" x2="{:.1f}" y2="{:.1f}" stroke="{}" stroke-width="2.5"{}/>'.format(cursor - 18, y, cursor, y, color, dash_attr))
+			doc.add('<line x1="{:.1f}" y1="{:.1f}" x2="{:.1f}" y2="{:.1f}" stroke="{}" stroke-width="2.5"{}/>'.format(cursor - 18, y, cursor, y, color, format_dash_attr(dash)))
 			cursor -= 28
 
 def format_title(base_title, dataset_title):
@@ -467,6 +488,21 @@ def format_title(base_title, dataset_title):
 
 ########################################################################################################################
 # Large dataset charts
+
+def _collect_dedup_scatter_segments(points, to_x, to_y, plot_left, plot_right, plot_top, plot_bottom):
+	seen = set()
+	segments = []
+	for xv, yv in points:
+		px = to_x(xv)
+		py = to_y(yv)
+		if px < plot_left or px > plot_right or py < plot_top or py > plot_bottom:
+			continue
+		gx = round(px * 2.0) * 0.5
+		gy = round(py * 2.0) * 0.5
+		if (gx, gy) not in seen:
+			seen.add((gx, gy))
+			segments.append('M{:.1f} {:.1f}h0.01'.format(gx, gy))
+	return segments
 
 def write_scatter_chart(file_path, title, subtitle, x_label, y_label, series_points, x_ticks, y_ticks, description, threshold = None):
 	plot_left = 72
@@ -515,20 +551,7 @@ def write_scatter_chart(file_path, title, subtitle, x_label, y_label, series_poi
 	for idx in range(len(series_points) - 1, -1, -1):
 		_, points = series_points[idx]
 		color = SERIES_COLORS[idx % len(SERIES_COLORS)]
-		seen = set()
-		segments = []
-		for xv, yv in points:
-			px = to_x(xv)
-			py = to_y(yv)
-			if px < plot_left or px > plot_right or py < plot_top or py > plot_bottom:
-				continue
-			gx = round(px * 2.0) * 0.5
-			gy = round(py * 2.0) * 0.5
-			if (gx, gy) in seen:
-				continue
-			seen.add((gx, gy))
-			segments.append('M{:.1f} {:.1f}h0.01'.format(gx, gy))
-
+		segments = _collect_dedup_scatter_segments(points, to_x, to_y, plot_left, plot_right, plot_top, plot_bottom)
 		if segments:
 			doc.add('<path d="{}" stroke="{}" stroke-width="2.5" stroke-linecap="round" fill="none" opacity="0.75" clip-path="url(#plot-clip)"/>'.format(''.join(segments), color))
 
@@ -582,9 +605,8 @@ def write_line_chart(file_path, title, subtitle, x_label, y_label, series_lines,
 		_, points = series_lines[idx]
 		color = SERIES_COLORS[idx % len(SERIES_COLORS)]
 		dash = SERIES_DASHES[idx % len(SERIES_DASHES)]
-		dash_attr = ' stroke-dasharray="{}"'.format(dash) if dash else ''
 		coords = ['{:.1f},{:.1f}'.format(to_x(xv), to_y(yv)) for xv, yv in points]
-		doc.add('<polyline points="{}" fill="none" stroke="{}" stroke-width="2.0"{} stroke-linejoin="round" clip-path="url(#plot-clip)"/>'.format(' '.join(coords), color, dash_attr))
+		doc.add('<polyline points="{}" fill="none" stroke="{}" stroke-width="2.0"{} stroke-linejoin="round" clip-path="url(#plot-clip)"/>'.format(' '.join(coords), color, format_dash_attr(dash)))
 
 	doc.write(file_path)
 
