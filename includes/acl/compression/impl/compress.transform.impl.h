@@ -46,6 +46,7 @@
 #include "acl/compression/impl/track_stream.h"
 #include "acl/compression/impl/convert_rotation.transform.h"
 #include "acl/compression/impl/drop_component.transform.h"
+#include "acl/compression/impl/mrp.transform.h"
 #include "acl/compression/impl/compact.transform.h"
 #include "acl/compression/impl/keyframe_stripping.h"
 #include "acl/compression/impl/normalize.transform.h"
@@ -329,6 +330,9 @@ namespace acl
 
 			// With a drop largest rotation format, select the rotation component that each segment drops
 			select_dropped_rotation_components(allocator, lossy_clip_context, segmenting_settings, settings.rotation_format);
+
+			// With the MRP variable rotation format, align segments for continuity across w = 0
+			align_mrp_segments(allocator, lossy_clip_context, raw_clip_context, segmenting_settings, settings.rotation_format);
 
 			// We now know whether the clip has scale
 			if (use_runtime_error_metric)

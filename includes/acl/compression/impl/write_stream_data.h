@@ -543,8 +543,11 @@ namespace acl
 					bit_rate = bone_stream.rotations.get_bit_rate();
 
 					// With the quatf_drop_largest_variable format, bits [5, 6] hold the index of the rotation component that the segment drops
+					// With the quatf_mrp_variable format, bit 5 holds 1 if the segment has a w = 0 discontinuity (0 otherwise)
 					if (bone_stream.rotations.get_rotation_format() == rotation_format8::quatf_drop_largest_variable)
 						encoded_dropped_component = encode_dropped_component(bone_stream.rotation_dropped_component);
+					else if (bone_stream.rotations.get_rotation_format() == rotation_format8::quatf_mrp_variable)
+						encoded_dropped_component = bone_stream.rotation_dropped_component;
 				}
 				else if (group_type == animation_track_type8::translation)
 					bit_rate = bone_stream.translations.get_bit_rate();

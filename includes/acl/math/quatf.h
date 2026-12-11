@@ -720,6 +720,145 @@ namespace acl
 			wwww = _mm256_blendv_ps(dropped, kept2, drops_x_or_y_or_z);
 		}
 #endif
+
+		// ///////////////////////////////////////////////////////////////////////
+		// Modified Rodrigues Parameters (MRP): stereographic projection of a unit quaternion.
+		// Encode: p = v / (1 + w)
+		// Decode: s = 2 / (1 + |p|^2), v = p * s, w = s - 1
+		// Smooth across 180 deg (w = 0 corresponds to |p| = 1) and preserves the sign of w
+		// (|p| < 1 => w > 0, |p| > 1 => w < 0). Singularity is at 360 deg (w = -1).
+		// ///////////////////////////////////////////////////////////////////////
+
+		// Converts a unit quaternion to MRP [px, py, pz, 0] preserving its sign (caller ensures 1 + w > 0)
+		inline rtm::vector4f RTM_SIMD_CALL quat_to_mrp(rtm::quatf_arg0 rotation) RTM_NO_EXCEPT
+		{
+			const rtm::vector4f q = rtm::quat_to_vector(rotation);
+			const rtm::scalarf one_plus_w = rtm::scalar_add(rtm::scalar_set(1.0F), rtm::vector_get_w_as_scalar(q));
+			const rtm::scalarf inv_denom = rtm::scalar_div(rtm::scalar_set(1.0F), one_plus_w);
+			return rtm::vector_set_w(rtm::vector_mul(q, inv_denom), 0.0F);
+		}
+
+		// Converts a unit quaternion to canonical MRP [px, py, pz, 0] with w >= 0 (|p| <= 1)
+		inline rtm::vector4f RTM_SIMD_CALL quat_to_mrp_positive_w(rtm::quatf_arg0 rotation) RTM_NO_EXCEPT
+		{
+			const rtm::vector4f q = rtm::quat_to_vector(rotation);
+			const rtm::vector4f w_sign = rtm::vector_and(rtm::vector_dup_w(q), rtm::vector_set(-0.0F));
+			return quat_to_mrp(rtm::vector_to_quat(rtm::vector_xor(q, w_sign)));
+		}
+
+		// Reconstructs a unit quaternion from MRP [px, py, pz] (scalar/stable, matches quat_from_mrp_x4)
+		RTM_DISABLE_SECURITY_COOKIE_CHECK RTM_FORCE_INLINE rtm::quatf RTM_SIMD_CALL quat_from_mrp_stable(rtm::vector4f_arg0 mrp) RTM_NO_EXCEPT
+		{
+			const rtm::scalarf px = rtm::vector_get_x_as_scalar(mrp);
+			const rtm::scalarf py = rtm::vector_get_y_as_scalar(mrp);
+			const rtm::scalarf pz = rtm::vector_get_z_as_scalar(mrp);
+
+			const rtm::scalarf one = rtm::scalar_set(1.0F);
+			const rtm::scalarf two = rtm::scalar_set(2.0F);
+
+			const rtm::scalarf denom = rtm::scalar_mul_add(pz, pz, rtm::scalar_mul_add(py, py, rtm::scalar_mul_add(px, px, one)));
+			const rtm::scalarf s = rtm::scalar_div(two, denom);
+
+			const rtm::vector4f xyz = rtm::vector_mul(mrp, s);
+			const rtm::scalarf w = rtm::scalar_sub(s, one);
+			return rtm::quat_set_w(rtm::vector_to_quat(xyz), w);
+		}
+
+		// Reconstructs 4 unit quaternions in SOA form from MRP [px, py, pz]
+		RTM_DISABLE_SECURITY_COOKIE_CHECK RTM_FORCE_INLINE void RTM_SIMD_CALL quat_from_mrp_x4(
+			rtm::vector4f& xxxx, rtm::vector4f& yyyy, rtm::vector4f& zzzz, rtm::vector4f& wwww) RTM_NO_EXCEPT
+		{
+			const rtm::vector4f one = rtm::vector_set(1.0F);
+			const rtm::vector4f two = rtm::vector_set(2.0F);
+
+			const rtm::vector4f denom = rtm::vector_mul_add(zzzz, zzzz, rtm::vector_mul_add(yyyy, yyyy, rtm::vector_mul_add(xxxx, xxxx, one)));
+			const rtm::vector4f s = rtm::vector_div(two, denom);
+
+			xxxx = rtm::vector_mul(xxxx, s);
+			yyyy = rtm::vector_mul(yyyy, s);
+			zzzz = rtm::vector_mul(zzzz, s);
+			wwww = rtm::vector_sub(s, one);
+		}
+
+		// Computes an unnormalized quaternion collinear with exact shortest-path quaternion NLERP(q0, q1, alpha)
+		// directly from two MRP vectors [px, py, pz] without per-keyframe divisions or square roots.
+		// Since q = (2p, 1 - |p|^2) / (1 + |p|^2), cross-multiplying by d0*d1 = (1 + |p0|^2)(1 + |p1|^2) > 0
+		// preserves exact quaternion NLERP direction; the caller normalizes the result.
+		RTM_DISABLE_SECURITY_COOKIE_CHECK RTM_FORCE_INLINE void RTM_SIMD_CALL quat_lerp_from_mrp_no_normalization_x4(
+			rtm::vector4f_arg0 p0_xxxx, rtm::vector4f_arg1 p0_yyyy, rtm::vector4f_arg2 p0_zzzz,
+			rtm::vector4f_arg3 p1_xxxx, rtm::vector4f_arg4 p1_yyyy, rtm::vector4f_arg5 p1_zzzz,
+			rtm::vector4f_arg6 alpha,
+			rtm::vector4f& out_xxxx, rtm::vector4f& out_yyyy, rtm::vector4f& out_zzzz, rtm::vector4f& out_wwww) RTM_NO_EXCEPT
+		{
+			const rtm::vector4f one = rtm::vector_set(1.0F);
+			const rtm::vector4f p0_sq = rtm::vector_mul_add(p0_zzzz, p0_zzzz, rtm::vector_mul_add(p0_yyyy, p0_yyyy, rtm::vector_mul(p0_xxxx, p0_xxxx)));
+			const rtm::vector4f p1_sq = rtm::vector_mul_add(p1_zzzz, p1_zzzz, rtm::vector_mul_add(p1_yyyy, p1_yyyy, rtm::vector_mul(p1_xxxx, p1_xxxx)));
+
+			const rtm::vector4f d0 = rtm::vector_add(one, p0_sq);
+			const rtm::vector4f d1 = rtm::vector_add(one, p1_sq);
+			const rtm::vector4f w0 = rtm::vector_sub(one, p0_sq);
+			const rtm::vector4f w1 = rtm::vector_sub(one, p1_sq);
+
+			// sign(dot(q0, q1)) == sign(4 * dot(p0, p1) + w0 * w1) since d0 * d1 > 0
+			const rtm::vector4f p_dot = rtm::vector_mul_add(p0_zzzz, p1_zzzz, rtm::vector_mul_add(p0_yyyy, p1_yyyy, rtm::vector_mul(p0_xxxx, p1_xxxx)));
+			const rtm::vector4f q_dot = rtm::vector_mul_add(rtm::vector_set(4.0F), p_dot, rtm::vector_mul(w0, w1));
+
+			const rtm::vector4f dot_sign = rtm::vector_and(q_dot, rtm::vector_set(-0.0F));
+
+			const rtm::vector4f a0 = rtm::vector_mul(rtm::vector_sub(one, alpha), d1);
+			const rtm::vector4f a1 = rtm::vector_xor(rtm::vector_mul(alpha, d0), dot_sign);
+
+			const rtm::vector4f a0_2 = rtm::vector_add(a0, a0);
+			const rtm::vector4f a1_2 = rtm::vector_add(a1, a1);
+
+			out_xxxx = rtm::vector_mul_add(a1_2, p1_xxxx, rtm::vector_mul(a0_2, p0_xxxx));
+			out_yyyy = rtm::vector_mul_add(a1_2, p1_yyyy, rtm::vector_mul(a0_2, p0_yyyy));
+			out_zzzz = rtm::vector_mul_add(a1_2, p1_zzzz, rtm::vector_mul(a0_2, p0_zzzz));
+			out_wwww = rtm::vector_mul_add(a1, w1, rtm::vector_mul(a0, w0));
+		}
+
+		// Scalar/single-track exact shortest-path quaternion NLERP directly from two MRP vectors (0 per-keyframe divs)
+		RTM_DISABLE_SECURITY_COOKIE_CHECK RTM_FORCE_INLINE rtm::quatf RTM_SIMD_CALL quat_lerp_from_mrp_stable(
+			rtm::vector4f_arg0 p0, rtm::vector4f_arg1 p1, float alpha) RTM_NO_EXCEPT
+		{
+			const rtm::scalarf p0_sq = rtm::vector_length_squared3_as_scalar(p0);
+			const rtm::scalarf p1_sq = rtm::vector_length_squared3_as_scalar(p1);
+			const rtm::scalarf one = rtm::scalar_set(1.0F);
+
+			const rtm::scalarf d0 = rtm::scalar_add(one, p0_sq);
+			const rtm::scalarf d1 = rtm::scalar_add(one, p1_sq);
+			const rtm::scalarf w0 = rtm::scalar_sub(one, p0_sq);
+			const rtm::scalarf w1 = rtm::scalar_sub(one, p1_sq);
+
+			const rtm::scalarf p_dot = rtm::vector_dot3_as_scalar(p0, p1);
+			const rtm::scalarf q_dot = rtm::scalar_mul_add(rtm::scalar_set(4.0F), p_dot, rtm::scalar_mul(w0, w1));
+
+			const float a0 = (1.0F - alpha) * float(d1);
+			const float a1_raw = alpha * float(d0);
+			const float a1 = float(q_dot) < 0.0F ? -a1_raw : a1_raw;
+
+			const rtm::vector4f xyz = rtm::vector_mul_add(p1, 2.0F * a1, rtm::vector_mul(p0, 2.0F * a0));
+			const float w = a0 * float(w0) + a1 * float(w1);
+			return quat_normalize_stable(rtm::quat_set_w(rtm::vector_to_quat(xyz), w));
+		}
+
+#if defined(RTM_AVX_INTRINSICS)
+		// Reconstructs 8 unit quaternions in SOA form from MRP [px, py, pz]
+		RTM_DISABLE_SECURITY_COOKIE_CHECK RTM_FORCE_INLINE void RTM_SIMD_CALL quat_from_mrp_avx8(
+			__m256& xxxx0_xxxx1, __m256& yyyy0_yyyy1, __m256& zzzz0_zzzz1, __m256& wwww0_wwww1) RTM_NO_EXCEPT
+		{
+			const __m256 one_v = _mm256_set1_ps(1.0F);
+			const __m256 two_v = _mm256_set1_ps(2.0F);
+
+			const __m256 p2 = _mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(xxxx0_xxxx1, xxxx0_xxxx1), _mm256_mul_ps(yyyy0_yyyy1, yyyy0_yyyy1)), _mm256_mul_ps(zzzz0_zzzz1, zzzz0_zzzz1));
+			const __m256 s = _mm256_div_ps(two_v, _mm256_add_ps(one_v, p2));
+
+			xxxx0_xxxx1 = _mm256_mul_ps(xxxx0_xxxx1, s);
+			yyyy0_yyyy1 = _mm256_mul_ps(yyyy0_yyyy1, s);
+			zzzz0_zzzz1 = _mm256_mul_ps(zzzz0_zzzz1, s);
+			wwww0_wwww1 = _mm256_sub_ps(s, one_v);
+		}
+#endif
 	}
 
 	ACL_IMPL_VERSION_NAMESPACE_END

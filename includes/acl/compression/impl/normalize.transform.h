@@ -281,6 +281,8 @@ namespace acl
 					case rotation_format8::quatf_drop_w_variable:
 					case rotation_format8::quatf_drop_largest_full:
 					case rotation_format8::quatf_drop_largest_variable:
+					case rotation_format8::quatf_mrp_full:
+					case rotation_format8::quatf_mrp_variable:
 						ACL_ASSERT(rtm::vector_all_greater_equal3(normalized_rotation, zero) && rtm::vector_all_less_equal3(normalized_rotation, one), "Invalid normalized rotation. 0.0 <= [%f, %f, %f] <= 1.0", (float)rtm::vector_get_x(normalized_rotation), (float)rtm::vector_get_y(normalized_rotation), (float)rtm::vector_get_z(normalized_rotation));
 						break;
 					}
