@@ -33,7 +33,7 @@
 /// The minor version of ACL.
 #define ACL_VERSION_MINOR 2
 /// The patch version of ACL.
-#define ACL_VERSION_PATCH 0
+#define ACL_VERSION_PATCH 99
 
 /// \file
 /// The version of ACL, and the versioned namespace.
