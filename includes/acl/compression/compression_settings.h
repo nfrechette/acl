@@ -41,6 +41,7 @@
 
 #include <rtm/scalarf.h>
 
+#include <atomic>
 #include <cstdint>
 
 ACL_IMPL_FILE_PRAGMA_PUSH
@@ -311,6 +312,13 @@ namespace acl
 
 		/// These are optional metadata that can be added to compressed clips.
 		compression_metadata_settings metadata;
+
+		/// A flag that compression polls to check whether it should abort prematurely.
+		/// Set it from another thread to cancel an ongoing compression.
+		/// The caller owns the flag and must keep it alive for the duration of compression.
+		///
+		/// Defaults to `null`.
+		std::atomic<bool>* cancellation_flag = nullptr;
 		/// \}
 
 		/// \name Hash and validation
