@@ -29,6 +29,7 @@
 #include "acl/version.h"
 #include "acl/core/error_result.h"
 #include "acl/core/hash.h"
+#include "acl/core/impl/atomic.impl.h"
 #include "acl/core/track_formats.h"
 #include "acl/compression/impl/transform_runtime.h"
 
@@ -116,6 +117,16 @@ namespace acl
 			return error_result("threshold must be positive definite");
 
 		return error_result();
+	}
+
+	namespace acl_impl
+	{
+		/// Returns true if compression should be cancelled.
+		/// An external caller sets the flag from another thread to abort an ongoing compression.
+		ACL_NO_DISCARD inline bool is_cancelled(const compression_settings& settings)
+		{
+			return settings.cancellation_flag != nullptr && settings.cancellation_flag->load(k_memory_order_relaxed);
+		}
 	}
 
 	inline uint32_t compression_settings::get_hash() const

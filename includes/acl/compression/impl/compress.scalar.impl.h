@@ -66,6 +66,9 @@ namespace acl
 		{
 			(void)out_stats;
 
+			if (is_cancelled(settings))
+				return error_result("Compression was cancelled");
+
 #if defined(ACL_USE_SJSON)
 			scope_profiler compression_time;
 #endif
@@ -85,6 +88,9 @@ namespace acl
 
 			// Normalize our samples into the track wide ranges per track
 			normalize_tracks(context);
+
+			if (is_cancelled(settings))
+				return error_result("Compression was cancelled");
 
 			// Find how many bits we need per track and quantize everything
 			quantize_tracks(context, settings.scalar_format);

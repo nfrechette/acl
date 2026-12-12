@@ -168,6 +168,9 @@ namespace acl
 			if (result.any())
 				return result;
 
+			if (acl_impl::is_cancelled(settings))
+				return error_result("Compression was cancelled");
+
 			// The legacy error metric puts the transforms in object space itself, it supports only the local space
 			if (settings.error_metric != nullptr && space != transform_space_t::local)
 				return error_result("The legacy error metric supports only the local transform space");
@@ -353,6 +356,9 @@ namespace acl
 				// Normalize our samples into the segment wide ranges per bone
 				normalize_segment_streams(lossy_clip_context, range_reduction, compression_stats);
 			}
+
+			if (acl_impl::is_cancelled(settings))
+				return error_result("Compression was cancelled");
 
 			// Find how many bits we need per sub-track and quantize everything
 			// The bit rate algorithm v2 uses the transform adapters and the transform metrics of the runtime error metric directly
