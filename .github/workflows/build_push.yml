@@ -28,50 +28,18 @@ jobs:
         uses: actions/checkout@v7
         with:
           submodules: 'recursive'
-      - name: Building (release-x64)
+      - name: Building and running unit and regression tests (release-x64)
         uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
         with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -build'
-      - name: Running unit tests (release-x64)
+          args: 'python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu x64 -build -unit_test -regression_test'
+      - name: Building and running unit and regression tests (release-x64 nosimd)
         uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
         with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -unit_test'
-      - name: Running regression tests (release-x64)
+          args: 'python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu x64 -nosimd -build -unit_test -regression_test'
+      - name: Building and running unit and regression tests (release-x64 AVX)
         uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
         with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -regression_test'
-      - name: Clean
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -clean_only'
-      - name: Building (release-x64 nosimd)
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -nosimd -build'
-      - name: Running unit tests (release-x64 nosimd)
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -nosimd -unit_test'
-      - name: Running regression tests (release-x64 nosimd)
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -nosimd -regression_test'
-      - name: Clean
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -clean_only'
-      - name: Building (release-x64 AVX)
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -avx -build'
-      - name: Running unit tests (release-x64 AVX)
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -avx -unit_test'
-      - name: Running regression tests (release-x64 AVX)
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -avx -regression_test'
+          args: 'python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu x64 -avx -build -unit_test -regression_test'
 
   linux-arm64:
     runs-on: ubuntu-24.04-arm
@@ -83,34 +51,14 @@ jobs:
         uses: actions/checkout@v7
         with:
           submodules: 'recursive'
-      - name: Building (release-arm64)
+      - name: Building and running unit and regression tests (release-arm64)
         uses: docker://ghcr.io/nfrechette/toolchain-arm64-resolute:v1
         with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu arm64 -build'
-      - name: Running unit tests (release-arm64)
+          args: 'python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu arm64 -build -unit_test -regression_test'
+      - name: Building and running unit and regression tests (release-arm64 nosimd)
         uses: docker://ghcr.io/nfrechette/toolchain-arm64-resolute:v1
         with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu arm64 -unit_test'
-      - name: Running regression tests (release-arm64)
-        uses: docker://ghcr.io/nfrechette/toolchain-arm64-resolute:v1
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu arm64 -regression_test'
-      - name: Clean
-        uses: docker://ghcr.io/nfrechette/toolchain-arm64-resolute:v1
-        with:
-          args: 'python3 make.py -ci -clean_only'
-      - name: Building (release-arm64 nosimd)
-        uses: docker://ghcr.io/nfrechette/toolchain-arm64-resolute:v1
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu arm64 -nosimd -build'
-      - name: Running unit tests (release-arm64 nosimd)
-        uses: docker://ghcr.io/nfrechette/toolchain-arm64-resolute:v1
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu arm64 -nosimd -unit_test'
-      - name: Running regression tests (release-arm64 nosimd)
-        uses: docker://ghcr.io/nfrechette/toolchain-arm64-resolute:v1
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu arm64 -nosimd -regression_test'
+          args: 'python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu arm64 -nosimd -build -unit_test -regression_test'
 
   osx-15:
     runs-on: macos-15
@@ -124,28 +72,14 @@ jobs:
           submodules: 'recursive'
       - name: Setup ${{ matrix.compiler }} compiler
         run: ./tools/setup_osx_compiler.sh ${{ matrix.compiler }}
-      - name: Building (release-arm64)
-        run: python3 make.py -ci -compiler osx -config Release -build
-      - name: Running unit tests (release-arm64)
-        run: python3 make.py -ci -compiler osx -config Release -unit_test
-      - name: Running regression tests (release-arm64)
-        run: python3 make.py -ci -compiler osx -config Release -regression_test
-      - name: Clean
-        run: python3 make.py -ci -clean_only
-      - name: Building (release-arm64 nosimd)
-        run: python3 make.py -ci -compiler osx -config Release -nosimd -build
-      - name: Running unit tests (release-arm64 nosimd)
-        run: python3 make.py -ci -compiler osx -config Release -nosimd -unit_test
-      - name: Running regression tests (release-arm64 nosimd)
-        run: python3 make.py -ci -compiler osx -config Release -nosimd -regression_test
-      - name: Clean
-        run: python3 make.py -ci -clean_only
+      - name: Building and running unit and regression tests (release-arm64)
+        run: python3 make.py -ci -clean -compiler osx -config Release -build -unit_test -regression_test
+      - name: Building and running unit and regression tests (release-arm64 nosimd)
+        run: python3 make.py -ci -clean -compiler osx -config Release -nosimd -build -unit_test -regression_test
       - name: Building for iOS (release-arm64)
-        run: python3 make.py -ci -compiler ios -config Release -build
-      - name: Clean
-        run: python3 make.py -ci -clean_only
+        run: python3 make.py -ci -clean -compiler ios -config Release -build
       - name: Building for iOS (release-arm64 nosimd)
-        run: python3 make.py -ci -compiler ios -config Release -build -nosimd
+        run: python3 make.py -ci -clean -compiler ios -config Release -nosimd -build
 
   emscripten:
     runs-on: ubuntu-latest
@@ -154,34 +88,14 @@ jobs:
         uses: actions/checkout@v7
         with:
           submodules: 'recursive'
-      - name: Build (release)
+      - name: Building and running unit and regression tests (release)
         uses: docker://emscripten/emsdk:6.0.11
         with:
-          args: 'python3 make.py -ci -compiler emscripten -config release -build'
-      - name: Unit tests (release)
+          args: 'python3 make.py -ci -clean -compiler emscripten -config Release -build -unit_test -regression_test'
+      - name: Building and running unit and regression tests (release nosimd)
         uses: docker://emscripten/emsdk:6.0.11
         with:
-          args: 'python3 make.py -ci -compiler emscripten -config release -unit_test'
-      - name: Regression tests (release)
-        uses: docker://emscripten/emsdk:6.0.11
-        with:
-          args: 'python3 make.py -ci -compiler emscripten -config release -regression_test'
-      - name: Clean
-        uses: docker://emscripten/emsdk:6.0.11
-        with:
-          args: 'python3 make.py -ci -clean_only'
-      - name: Build (release nosimd)
-        uses: docker://emscripten/emsdk:6.0.11
-        with:
-          args: 'python3 make.py -ci -compiler emscripten -config release -build -nosimd'
-      - name: Unit tests (release nosimd)
-        uses: docker://emscripten/emsdk:6.0.11
-        with:
-          args: 'python3 make.py -ci -compiler emscripten -config release -unit_test -nosimd'
-      - name: Regression tests (release nosimd)
-        uses: docker://emscripten/emsdk:6.0.11
-        with:
-          args: 'python3 make.py -ci -compiler emscripten -config release -regression_test -nosimd'
+          args: 'python3 make.py -ci -clean -compiler emscripten -config Release -nosimd -build -unit_test -regression_test'
 
   vs2026:
     runs-on: windows-2025

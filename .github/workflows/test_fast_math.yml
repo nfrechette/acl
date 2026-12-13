@@ -30,31 +30,19 @@ jobs:
       - name: Building (release-x86)
         uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
         with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x86 -fast_math -build'
-      - name: Clean
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -clean_only'
+          args: 'python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu x86 -fast_math -build'
       - name: Building (release-x64)
         uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
         with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -fast_math -build'
-      - name: Clean
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -clean_only'
+          args: 'python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu x64 -fast_math -build'
       - name: Building (release-x64 nosimd)
         uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
         with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -nosimd -fast_math -build'
-      - name: Clean
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -clean_only'
+          args: 'python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu x64 -fast_math -nosimd -build'
       - name: Building (release-x64 AVX)
         uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
         with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -avx -fast_math -build'
+          args: 'python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu x64 -fast_math -avx -build'
 
   osx-15:
     runs-on: macos-15
@@ -69,8 +57,6 @@ jobs:
       - name: Setup ${{ matrix.compiler }} compiler
         run: ./tools/setup_osx_compiler.sh ${{ matrix.compiler }}
       - name: Building (release-arm64)
-        run: python3 make.py -ci -compiler osx -config Release -fast_math -build
-      - name: Clean
-        run: python3 make.py -ci -clean_only
+        run: python3 make.py -ci -clean -compiler osx -config Release -fast_math -build
       - name: Building (release-arm64 nosimd)
-        run: python3 make.py -ci -compiler osx -config Release -nosimd -fast_math -build
+        run: python3 make.py -ci -clean -compiler osx -config Release -fast_math -nosimd -build
