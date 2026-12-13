@@ -97,6 +97,10 @@ macro(setup_default_compiler_flags _project_name)
 		if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 			target_compile_options(${_project_name} PRIVATE -Wno-c++98-compat)				# No need to support C++98
 			target_compile_options(${_project_name} PRIVATE -Wno-c++98-compat-pedantic)		# No need to support C++98
+
+			if(SHOW_COMPILED_FILE_NAMES)
+				target_compile_options(${_project_name} PRIVATE /showFilenames)		# Print the name of each compiled file, as MSVC does
+			endif()
 		endif()
 
 		# Add linker flags

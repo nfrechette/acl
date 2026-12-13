@@ -425,6 +425,10 @@ def do_generate_solution(build_dir, cmake_script_dir, regression_test_data_dir, 
 	if args.analyze:
 		extra_switches.append('-DCMAKE_EXPORT_COMPILE_COMMANDS:BOOL=true')
 
+	if args.ci:
+		# clang-cl does not print the name of each compiled file as MSVC does, ask it to in the CI logs
+		extra_switches.append('-DSHOW_COMPILED_FILE_NAMES:BOOL=true')
+
 	# Native Windows uses a multi-config generator that does not use CMAKE_BUILD_TYPE
 	# MSYS2 and Cygwin use a single-config generator
 	is_native_windows = platform.system() == 'Windows' and os.path.sep == '\\'
@@ -1218,6 +1222,11 @@ def do_analyze(build_dir, args):
 		sys.exit(1)
 
 if __name__ == "__main__":
+	# When the output goes to a pipe (for example on CI), Python keeps its output in a buffer.
+	# Write each line immediately: our messages then come before the output of the commands that we run.
+	if hasattr(sys.stdout, 'reconfigure'):
+		sys.stdout.reconfigure(line_buffering=True)
+
 	args = parse_argv()
 
 	build_dir = os.path.join(os.getcwd(), 'build')
