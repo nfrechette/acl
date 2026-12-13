@@ -85,7 +85,7 @@ endif()
 
 # Custom regression testing (requires SJSON support)
 if(USE_SJSON)
-	if(PLATFORM_ANDROID)
+	if(PLATFORM_ANDROID_GRADLE)
 		add_subdirectory("${PROJECT_SOURCE_DIR}/tools/regression_tester_android")
 	elseif(PLATFORM_IOS)
 		add_subdirectory("${PROJECT_SOURCE_DIR}/tools/regression_tester_ios")

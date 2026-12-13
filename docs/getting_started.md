@@ -54,9 +54,15 @@ RTM has no SIMD code for RISC-V, so the build uses the scalar code path. The `-i
 
 ### Android
 
-For *Android*, the steps are identical to *Windows, Linux, and OS X* but you also need to install *Android NDK 21* (or higher). The build uses `gradle` and `-unit_test` as well as `-regression_test` will deploy and run on the device when executed (make sure that the `adb` executable is in your `PATH` for this to work).
+For *Android*, the steps are identical to *Windows, Linux, and OS X* but you also need to install *Android NDK 21* (or higher). Use `-compiler android`. The default architecture is `arm64`. Use `-cpu armv7` for 32-bit ARM. Make sure that the `adb` executable is in your `PATH`.
 
-*Android Studio v3.5* can be used to launch and debug. After running *CMake* to build and generate everything, the *Android Studio* projects can be found under the `./build` directory.
+On *Windows*, the build uses `gradle` and `-unit_test` as well as `-regression_test` will deploy and run on the device when executed. *Android Studio v3.5* can be used to launch and debug. After running *CMake* to build and generate everything, the *Android Studio* projects can be found under the `./build` directory.
+
+On *OS X* and *Linux*, `make.py` builds the unit tests with the *CMake* toolchain file of the NDK. Set `ANDROID_NDK_HOME` to the directory of the NDK (`make.py` also looks in `ANDROID_NDK_ROOT`, and in the `ndk` directory of `ANDROID_HOME` or `ANDROID_SDK_ROOT`). `-unit_test` copies the unit test executable to the device with `adb` and runs it there. The regression tests and the benchmarks are only supported on *Windows*.
+
+```bash
+python3 make.py -compiler android -cpu arm64 -build -unit_test
+```
 
 ### iOS
 

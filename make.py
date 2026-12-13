@@ -35,6 +35,29 @@ def is_host_cpu_armv7():
 def is_host_cpu_riscv64():
 	return platform.machine() == 'riscv64'
 
+def get_android_ndk_dir():
+	for env_var in ['ANDROID_NDK_HOME', 'ANDROID_NDK_ROOT']:
+		ndk_dir = os.environ.get(env_var)
+		if ndk_dir and os.path.isdir(ndk_dir):
+			return ndk_dir
+
+	# The SDK manager installs each NDK version under <sdk>/ndk/<version>, we use the most recent one
+	for env_var in ['ANDROID_HOME', 'ANDROID_SDK_ROOT']:
+		sdk_dir = os.environ.get(env_var)
+		if not sdk_dir:
+			continue
+
+		ndk_root_dir = os.path.join(sdk_dir, 'ndk')
+		if not os.path.isdir(ndk_root_dir):
+			continue
+
+		ndk_versions = [entry for entry in os.listdir(ndk_root_dir) if re.match(r'^\d+(\.\d+)*$', entry)]
+		if ndk_versions:
+			ndk_version = max(ndk_versions, key=lambda version: [int(part) for part in version.split('.')])
+			return os.path.join(ndk_root_dir, ndk_version)
+
+	return None
+
 def is_linux_armv7_cross_compile(compiler, cpu):
 	# A Linux host that is not armv7 uses a cross compiler, and qemu-arm runs the armv7 programs
 	return platform.system() == 'Linux' and cpu == 'armv7' and compiler != 'android' and not is_host_cpu_armv7()
@@ -98,13 +121,27 @@ def parse_argv():
 		if not args.cpu:
 			args.cpu = 'arm64'
 
-		if platform.system() != 'Windows':
-			print('Android is only supported on Windows')
+		if platform.system() not in ['Windows', 'Darwin', 'Linux']:
+			print('Android is only supported on Windows, OS X, and Linux')
 			sys.exit(1)
 
 		if args.use_avx:
 			print('AVX is not supported on Android')
 			sys.exit(1)
+
+		if platform.system() != 'Windows':
+			# On OS X and Linux, we build with the NDK CMake toolchain instead of gradle
+			if not get_android_ndk_dir():
+				print('Failed to find the Android NDK, set ANDROID_NDK_HOME to its directory')
+				sys.exit(1)
+
+			if args.regression_test:
+				print('Android regression tests are only supported on Windows')
+				sys.exit(1)
+
+			if args.bench or args.run_bench or args.pull_bench:
+				print('Android benchmarks are only supported on Windows')
+				sys.exit(1)
 
 		if args.cpu not in ['armv7', 'arm64']:
 			print('{} cpu architecture not in supported list [armv7, arm64] for Android'.format(args.cpu))
@@ -293,12 +330,12 @@ def get_generator(compiler, cpu):
 	elif platform.system() == 'Darwin':
 		if compiler == 'osx' or compiler == 'ios':
 			return 'Xcode'
-		elif compiler == 'emscripten':
-			# Emscripten uses the default generator
+		elif compiler == 'emscripten' or compiler == 'android':
+			# Emscripten and the Android NDK use the default generator
 			return None
 	elif platform.system() == 'Linux':
-		if compiler == 'emscripten':
-			# Emscripten uses the default generator
+		if compiler == 'emscripten' or compiler == 'android':
+			# Emscripten and the Android NDK use the default generator
 			return None
 
 		return 'Unix Makefiles'
@@ -328,6 +365,8 @@ def get_architecture(compiler, cpu):
 def get_toolchain(compiler, cpu, cmake_script_dir):
 	if platform.system() == 'Windows' and compiler == 'android':
 		return os.path.join(cmake_script_dir, 'Toolchain-Android.cmake')
+	elif compiler == 'android':
+		return os.path.join(get_android_ndk_dir(), 'build', 'cmake', 'android.toolchain.cmake')
 	elif platform.system() == 'Darwin' and compiler == 'ios':
 		return os.path.join(cmake_script_dir, 'Toolchain-iOS.cmake')
 	elif is_linux_armv7_cross_compile(compiler, cpu):
@@ -340,8 +379,8 @@ def set_compiler_env(compiler, cpu):
 	if platform.system() != 'Linux':
 		return
 
-	if compiler == 'emscripten':
-		# Nothing to do for Emscripten
+	if compiler == 'emscripten' or compiler == 'android':
+		# Nothing to do: emcmake and the toolchain file of the NDK select the compiler
 		return
 
 	# The C and C++ compiler executables for each compiler
@@ -409,6 +448,13 @@ def do_generate_solution(build_dir, cmake_script_dir, regression_test_data_dir, 
 
 	if is_cross_compiling:
 		extra_switches.append('-DIS_CROSS_COMPILING:BOOL=true')
+
+	if platform.system() != 'Windows' and compiler == 'android':
+		# The NDK toolchain builds the generic unit test executable, we run it on the device with adb
+		# The Android API level is the minSdkVersion of the gradle apps
+		android_abis = {'armv7': 'armeabi-v7a', 'arm64': 'arm64-v8a'}
+		extra_switches.append('-DANDROID_ABI={}'.format(android_abis[cpu]))
+		extra_switches.append('-DANDROID_PLATFORM=android-24')
 
 	# These switches are passed either way. A cache variable keeps its value once written, thus a switch
 	# passed only when it is set stays set in every later build until the build directory is cleaned.
@@ -613,6 +659,26 @@ def do_tests_android(build_dir, args):
 	# Restore working directory
 	os.chdir(build_dir)
 
+def do_tests_adb(build_dir):
+	# Push the unit test executable to the device and run it there, adb returns its exit code
+	test_exe = os.path.join(build_dir, 'bin', 'acl_unit_tests')
+	device_test_exe = '/data/local/tmp/acl_unit_tests'
+	adb_cmds = [
+		['adb', 'push', test_exe, device_test_exe],
+		['adb', 'shell', 'chmod', '755', device_test_exe],
+		['adb', 'shell', device_test_exe],
+	]
+
+	for adb_cmd in adb_cmds:
+		try:
+			result = subprocess.call(adb_cmd)
+		except OSError:
+			print('Failed to run adb, add the Android SDK platform tools to your PATH')
+			sys.exit(1)
+
+		if result != 0:
+			sys.exit(result)
+
 def do_tests_cmake(args):
 	ctest_cmd = ['ctest', '--output-on-failure', '--parallel', str(args.num_threads)]
 
@@ -630,7 +696,10 @@ def do_tests(build_dir, args):
 	print('Running unit tests ...')
 
 	if args.compiler == 'android':
-		do_tests_android(build_dir, args)
+		if platform.system() == 'Windows':
+			do_tests_android(build_dir, args)
+		else:
+			do_tests_adb(build_dir)
 	else:
 		do_tests_cmake(args)
 
