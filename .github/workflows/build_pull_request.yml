@@ -154,9 +154,7 @@ jobs:
     strategy:
       matrix:
         compiler: [vs2022, vs2022-clang]
-        build_config: [debug, release]
         cpu: [x86, x64, arm64, arm64ec]
-        simd: [-simd, -nosimd, -avx]
         exclude:
           # Don't run arm64 with clang
           - compiler: vs2022-clang
@@ -164,35 +162,35 @@ jobs:
           # Don't run arm64ec with clang
           - compiler: vs2022-clang
             cpu: arm64ec
-          # Don't run AVX with arm64
-          - cpu: arm64
-            simd: -avx
-          # Don't run AVX with arm64ec
-          - cpu: arm64ec
-            simd: -avx
     steps:
       - name: Git checkout
         uses: actions/checkout@v7
         with:
           submodules: 'recursive'
-      - name: Building (${{ matrix.build_config }}-${{ matrix.cpu }})
-        run: python3 make.py -ci -compiler ${{ matrix.compiler }} -config ${{ matrix.build_config }} -cpu ${{ matrix.cpu }} -build ${{ matrix.simd }}
-      - name: Running unit tests (${{ matrix.build_config }}-${{ matrix.cpu }})
-        run: python3 make.py -ci -compiler ${{ matrix.compiler }} -config ${{ matrix.build_config }} -cpu ${{ matrix.cpu }} -unit_test ${{ matrix.simd }}
-      - name: Running regression tests (${{ matrix.build_config }}-${{ matrix.cpu }})
-        # The push workflow does not build x86, thus the x86 regression tests run here
-        if: ${{ matrix.build_config == 'release' && matrix.cpu == 'x86' }}
-        run: python3 make.py -ci -compiler ${{ matrix.compiler }} -config ${{ matrix.build_config }} -cpu ${{ matrix.cpu }} -regression_test ${{ matrix.simd }}
+      - name: Building and running unit tests (debug-${{ matrix.cpu }})
+        run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Debug -cpu ${{ matrix.cpu }} -build -unit_test
+      - name: Building and running unit tests (debug-${{ matrix.cpu }} nosimd)
+        run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Debug -cpu ${{ matrix.cpu }} -nosimd -build -unit_test
+      - name: Building and running unit tests (debug-${{ matrix.cpu }} AVX)
+        # Don't run AVX with arm64 and arm64ec
+        if: ${{ !startsWith(matrix.cpu, 'arm64') }}
+        run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Debug -cpu ${{ matrix.cpu }} -avx -build -unit_test
+      # The push workflow does not build x86, thus the x86 regression tests run here
+      - name: Building and running tests (release-${{ matrix.cpu }})
+        run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu ${{ matrix.cpu }} -build -unit_test ${{ matrix.cpu == 'x86' && '-regression_test' || '' }}
+      - name: Building and running tests (release-${{ matrix.cpu }} nosimd)
+        run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu ${{ matrix.cpu }} -nosimd -build -unit_test ${{ matrix.cpu == 'x86' && '-regression_test' || '' }}
+      - name: Building and running tests (release-${{ matrix.cpu }} AVX)
+        # Don't run AVX with arm64 and arm64ec
+        if: ${{ !startsWith(matrix.cpu, 'arm64') }}
+        run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu ${{ matrix.cpu }} -avx -build -unit_test ${{ matrix.cpu == 'x86' && '-regression_test' || '' }}
 
   vs2026:
     runs-on: windows-2025
     strategy:
       matrix:
         compiler: [vs2026, vs2026-clang]
-        build_config: [debug, release]
         cpu: [x86, x64, arm64, arm64ec]
-        # -isa baseline builds with SSE2 only: the other x86 and x64 jobs use SSE4.2 or AVX
-        simd: [-simd, -nosimd, -avx, '-isa baseline']
         exclude:
           # Don't run arm64 with clang
           - compiler: vs2026-clang
@@ -200,27 +198,34 @@ jobs:
           # Don't run arm64ec with clang
           - compiler: vs2026-clang
             cpu: arm64ec
-          # Don't run AVX with arm64
-          - cpu: arm64
-            simd: -avx
-          # Don't run AVX with arm64ec
-          - cpu: arm64ec
-            simd: -avx
-          # The instruction set level is x86 and x64 only
-          - cpu: arm64
-            simd: '-isa baseline'
-          - cpu: arm64ec
-            simd: '-isa baseline'
     steps:
       - name: Git checkout
         uses: actions/checkout@v7
         with:
           submodules: 'recursive'
-      - name: Building (${{ matrix.build_config }}-${{ matrix.cpu }})
-        run: python3 make.py -ci -compiler ${{ matrix.compiler }} -config ${{ matrix.build_config }} -cpu ${{ matrix.cpu }} -build ${{ matrix.simd }}
-      - name: Running unit tests (${{ matrix.build_config }}-${{ matrix.cpu }})
-        run: python3 make.py -ci -compiler ${{ matrix.compiler }} -config ${{ matrix.build_config }} -cpu ${{ matrix.cpu }} -unit_test ${{ matrix.simd }}
-      - name: Running regression tests (${{ matrix.build_config }}-${{ matrix.cpu }})
-        # The push workflow does not build x86, thus the x86 regression tests run here
-        if: ${{ matrix.build_config == 'release' && matrix.cpu == 'x86' }}
-        run: python3 make.py -ci -compiler ${{ matrix.compiler }} -config ${{ matrix.build_config }} -cpu ${{ matrix.cpu }} -regression_test ${{ matrix.simd }}
+      - name: Building and running unit tests (debug-${{ matrix.cpu }})
+        run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Debug -cpu ${{ matrix.cpu }} -build -unit_test
+      - name: Building and running unit tests (debug-${{ matrix.cpu }} nosimd)
+        run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Debug -cpu ${{ matrix.cpu }} -nosimd -build -unit_test
+      - name: Building and running unit tests (debug-${{ matrix.cpu }} AVX)
+        # Don't run AVX with arm64 and arm64ec
+        if: ${{ !startsWith(matrix.cpu, 'arm64') }}
+        run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Debug -cpu ${{ matrix.cpu }} -avx -build -unit_test
+      # -isa baseline builds with SSE2 only: the other x86 and x64 steps use SSE4.2 or AVX
+      - name: Building and running unit tests (debug-${{ matrix.cpu }} isa baseline)
+        # The instruction set level is x86 and x64 only
+        if: ${{ !startsWith(matrix.cpu, 'arm64') }}
+        run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Debug -cpu ${{ matrix.cpu }} -isa baseline -build -unit_test
+      # The push workflow does not build x86, thus the x86 regression tests run here
+      - name: Building and running tests (release-${{ matrix.cpu }})
+        run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu ${{ matrix.cpu }} -build -unit_test ${{ matrix.cpu == 'x86' && '-regression_test' || '' }}
+      - name: Building and running tests (release-${{ matrix.cpu }} nosimd)
+        run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu ${{ matrix.cpu }} -nosimd -build -unit_test ${{ matrix.cpu == 'x86' && '-regression_test' || '' }}
+      - name: Building and running tests (release-${{ matrix.cpu }} AVX)
+        # Don't run AVX with arm64 and arm64ec
+        if: ${{ !startsWith(matrix.cpu, 'arm64') }}
+        run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu ${{ matrix.cpu }} -avx -build -unit_test ${{ matrix.cpu == 'x86' && '-regression_test' || '' }}
+      - name: Building and running tests (release-${{ matrix.cpu }} isa baseline)
+        # The instruction set level is x86 and x64 only
+        if: ${{ !startsWith(matrix.cpu, 'arm64') }}
+        run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu ${{ matrix.cpu }} -isa baseline -build -unit_test ${{ matrix.cpu == 'x86' && '-regression_test' || '' }}
