@@ -128,6 +128,24 @@ jobs:
       - name: Building for iOS (release-arm64 nosimd)
         run: python3 make.py -ci -clean -compiler ios -config Release -nosimd -build
 
+  android-ndk:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        cpu: [armv7, arm64]
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: 'recursive'
+      # The runner image has the NDK (ANDROID_NDK_HOME) but no device: build only
+      - name: Building (debug-${{ matrix.cpu }})
+        run: python3 make.py -ci -clean -compiler android -config Debug -cpu ${{ matrix.cpu }} -build
+      - name: Building (release-${{ matrix.cpu }})
+        run: python3 make.py -ci -clean -compiler android -config Release -cpu ${{ matrix.cpu }} -build
+      - name: Building (release-${{ matrix.cpu }} nosimd)
+        run: python3 make.py -ci -clean -compiler android -config Release -cpu ${{ matrix.cpu }} -nosimd -build
+
   emscripten:
     runs-on: ubuntu-latest
     steps:
