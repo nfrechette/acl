@@ -1,5 +1,11 @@
 # Significant changes per release
 
+## Unreleased
+
+### Platforms and build
+
+*  Fix the unit tests on macOS with the Xcode generator (`make.py -compiler osx`) on ARM64: CTest found no tests and passed. Xcode signs the executable after the post-build commands, and the OS stopped the executable when the Catch2 test discovery ran it. Thus macOS CI did not run the unit tests. Xcode does not sign the unit test executable now: the linker signs it ad hoc
+
 ## 2.2.0
 
 See [migrating](docs/migrating.md) for the changes that can affect your code.
