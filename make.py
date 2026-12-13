@@ -55,7 +55,7 @@ def parse_argv():
 	actions.add_argument('-analyze', action='store_true', help='Run the clang static analyzer on the public headers')
 
 	target = parser.add_argument_group(title='Target')
-	target.add_argument('-compiler', choices=['vs2015', 'vs2017', 'vs2019', 'vs2022', 'vs2026', 'vs2019-clang', 'vs2022-clang', 'vs2026-clang', 'android', 'clang4', 'clang5', 'clang6', 'clang7', 'clang8', 'clang9', 'clang10', 'clang11', 'clang12', 'clang13', 'clang14', 'clang15', 'clang16', 'clang17', 'clang18', 'clang19', 'clang20', 'clang21', 'clang22', 'clang23', 'gcc4.9', 'gcc5', 'gcc6', 'gcc7', 'gcc8', 'gcc9', 'gcc10', 'gcc11', 'gcc12', 'gcc13', 'gcc14', 'gcc15', 'osx', 'ios', 'emscripten'], help='Defaults to the host system\'s default compiler')
+	target.add_argument('-compiler', choices=['vs2015', 'vs2017', 'vs2019', 'vs2022', 'vs2026', 'vs2019-clang', 'vs2022-clang', 'vs2026-clang', 'android', 'clang4', 'clang5', 'clang6', 'clang7', 'clang8', 'clang9', 'clang10', 'clang11', 'clang12', 'clang13', 'clang14', 'clang15', 'clang16', 'clang17', 'clang18', 'clang19', 'clang20', 'clang21', 'clang22', 'clang23', 'gcc4.9', 'gcc5', 'gcc6', 'gcc7', 'gcc8', 'gcc9', 'gcc10', 'gcc11', 'gcc12', 'gcc13', 'gcc14', 'gcc15', 'osx', 'ios', 'emscripten', 'mingw'], help='Defaults to the host system\'s default compiler')
 	target.add_argument('-config', choices=['Debug', 'Release'], type=str.capitalize)
 	target.add_argument('-cpu', choices=['x86', 'x64', 'armv7', 'arm64', 'arm64ec', 'riscv64', 'wasm'], help='Defaults to the host system\'s architecture')
 	target.add_argument('-cpp_version', choices=['11', '14', '17', '20'], help='Defaults to C++11')
@@ -158,6 +158,15 @@ def parse_argv():
 			else:
 				args.cpu = 'x64'
 
+	if args.compiler == 'mingw':
+		if platform.system() != 'Windows':
+			print('MinGW is only supported on Windows')
+			sys.exit(1)
+
+		if args.cpu not in ['x86', 'x64']:
+			print('{} cpu architecture not in supported list [x86, x64] for MinGW'.format(args.cpu))
+			sys.exit(1)
+
 	if args.cpu == 'arm64':
 		is_arm_supported = False
 
@@ -232,7 +241,7 @@ def parse_argv():
 
 	if args.analyze:
 		# The static analyzer reads compile_commands.json, which only the Makefile and Ninja generators write
-		if args.compiler in ['vs2015', 'vs2017', 'vs2019', 'vs2022', 'vs2026', 'vs2019-clang', 'vs2022-clang', 'vs2026-clang', 'android', 'osx', 'ios', 'emscripten'] or (args.compiler and args.compiler.startswith('gcc')):
+		if args.compiler in ['vs2015', 'vs2017', 'vs2019', 'vs2022', 'vs2026', 'vs2019-clang', 'vs2022-clang', 'vs2026-clang', 'android', 'osx', 'ios', 'emscripten', 'mingw'] or (args.compiler and args.compiler.startswith('gcc')):
 			print('The static analyzer is only supported with clang on Linux and with the default compiler on OS X')
 			sys.exit(1)
 
@@ -243,6 +252,11 @@ def parse_argv():
 			sys.exit(1)
 
 	return args
+
+def is_single_config_windows_build(compiler):
+	# MinGW uses Ninja, MSYS2 and Cygwin use the default generator of their CMake
+	# These generators have one configuration, CMAKE_BUILD_TYPE selects it
+	return compiler == 'mingw' or os.path.sep != '\\'
 
 def get_generator(compiler, cpu):
 	if compiler == None:
@@ -273,6 +287,9 @@ def get_generator(compiler, cpu):
 		elif compiler == 'android':
 			# For Android, we use the default generator since we don't build with CMake
 			return None
+		elif compiler == 'mingw':
+			# The GCC or Clang of the MinGW environment in the PATH compiles the code
+			return 'Ninja'
 	elif platform.system() == 'Darwin':
 		if compiler == 'osx' or compiler == 'ios':
 			return 'Xcode'
@@ -429,10 +446,10 @@ def do_generate_solution(build_dir, cmake_script_dir, regression_test_data_dir, 
 		# clang-cl does not print the name of each compiled file as MSVC does, ask it to in the CI logs
 		extra_switches.append('-DSHOW_COMPILED_FILE_NAMES:BOOL=true')
 
-	# Native Windows uses a multi-config generator that does not use CMAKE_BUILD_TYPE
-	# MSYS2 and Cygwin use a single-config generator
-	is_native_windows = platform.system() == 'Windows' and os.path.sep == '\\'
-	if not is_native_windows:
+	# Visual Studio uses a multi-config generator that does not use CMAKE_BUILD_TYPE
+	# MinGW, MSYS2, and Cygwin use a single-config generator
+	is_visual_studio_build = platform.system() == 'Windows' and not is_single_config_windows_build(compiler)
+	if not is_visual_studio_build:
 		extra_switches.append('-DCMAKE_BUILD_TYPE={}'.format(config.upper()))
 
 	if platform.system() == 'Darwin' and compiler == 'ios' and args.ci:
@@ -488,12 +505,12 @@ def do_build(args):
 		if args.compiler == 'android':
 			cmake_cmd += ['--config', config]
 		else:
-			if os.path.sep == '\\':
-				# Native Windows
-				cmake_cmd += ['--config', config, '--target', 'INSTALL']
-			else:
-				# MSYS2 or Cygwin
+			if is_single_config_windows_build(args.compiler):
+				# MinGW, MSYS2, or Cygwin
 				cmake_cmd += ['--config', config, '--target', 'install']
+			else:
+				# Visual Studio
+				cmake_cmd += ['--config', config, '--target', 'INSTALL']
 	elif platform.system() == 'Darwin':
 		if args.compiler == 'ios':
 			cmake_cmd += ['--config', config]

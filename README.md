@@ -56,6 +56,8 @@ Continuous integration tests a variety of platforms and configurations but it ge
 
 *  Windows VS2022: x86, x64, ARM64, ARM64EC
 *  Windows VS2026: x86, x64, ARM64, ARM64EC
+*  Windows MinGW-w64 GCC (MSYS2): x86, x64
+*  Windows MinGW-w64 Clang (MSYS2): x64
 *  Linux GCC 14+: x86, x64, ARMv7, ARM64
 *  Linux Clang 22+: x86, x64, ARMv7, ARM64
 *  OS X XCode 16+: ARM64

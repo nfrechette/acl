@@ -229,3 +229,48 @@ jobs:
         # The instruction set level is x86 and x64 only
         if: ${{ !startsWith(matrix.cpu, 'arm64') }}
         run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu ${{ matrix.cpu }} -isa baseline -build -unit_test ${{ matrix.cpu == 'x86' && '-regression_test' || '' }}
+
+  mingw:
+    runs-on: windows-2025
+    strategy:
+      matrix:
+        # ucrt64 uses GCC, clang64 uses Clang, mingw32 uses GCC for x86
+        msystem: [ucrt64, clang64, mingw32]
+        include:
+          - msystem: ucrt64
+            cpu: x64
+          - msystem: clang64
+            cpu: x64
+          - msystem: mingw32
+            cpu: x86
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: 'recursive'
+      - name: Setup MSYS2 (${{ matrix.msystem }})
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: true
+          pacboy: >-
+            toolchain:p
+            cmake:p
+            ninja:p
+            python:p
+      - name: Building and running unit tests (debug-${{ matrix.cpu }})
+        run: python make.py -ci -clean -compiler mingw -config Debug -cpu ${{ matrix.cpu }} -build -unit_test
+      - name: Building and running unit tests (debug-${{ matrix.cpu }} nosimd)
+        run: python make.py -ci -clean -compiler mingw -config Debug -cpu ${{ matrix.cpu }} -nosimd -build -unit_test
+      - name: Building and running unit tests (debug-${{ matrix.cpu }} AVX)
+        run: python make.py -ci -clean -compiler mingw -config Debug -cpu ${{ matrix.cpu }} -avx -build -unit_test
+      # As in the Visual Studio jobs, the regression tests run only for x86 (mingw32)
+      - name: Building and running tests (release-${{ matrix.cpu }})
+        run: python make.py -ci -clean -compiler mingw -config Release -cpu ${{ matrix.cpu }} -build -unit_test ${{ matrix.cpu == 'x86' && '-regression_test' || '' }}
+      - name: Building and running tests (release-${{ matrix.cpu }} nosimd)
+        run: python make.py -ci -clean -compiler mingw -config Release -cpu ${{ matrix.cpu }} -nosimd -build -unit_test ${{ matrix.cpu == 'x86' && '-regression_test' || '' }}
+      - name: Building and running tests (release-${{ matrix.cpu }} AVX)
+        run: python make.py -ci -clean -compiler mingw -config Release -cpu ${{ matrix.cpu }} -avx -build -unit_test ${{ matrix.cpu == 'x86' && '-regression_test' || '' }}

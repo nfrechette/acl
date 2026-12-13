@@ -23,6 +23,19 @@ The `-analyze` switch runs the clang static analyzer on the include validation f
 
 For *Windows on ARM64*, the steps are identical to *x86 and x64* but you will need *CMake 3.13 or higher* and you must provide the architecture on the command line: `python make.py -compiler vs2017 -cpu arm64`
 
+### Windows MinGW-w64
+
+To build with *MinGW-w64*, use `-compiler mingw`. The GCC or Clang in your `PATH` compiles the code, and `make.py` uses the *Ninja* generator. The supported architectures are `x86` and `x64`.
+
+CI uses *MSYS2*. Open the shell of an *MSYS2* environment and install the packages. For example, in the *UCRT64* environment:
+
+```bash
+pacman -S --needed mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-python
+python make.py -compiler mingw -build -unit_test
+```
+
+The *UCRT64* environment uses GCC, and the *CLANG64* environment uses Clang. For `x86`, use the *MINGW32* environment and `-cpu x86`. Use the Python package of the environment (for example `mingw-w64-ucrt-x86_64-python`), not the Python package of *MSYS*.
+
 ### Linux ARMv7
 
 For native *Linux on ARMv7*, the steps are identical to *x86 and x64* and `make.py` selects the `armv7` architecture automatically. You can generate build files with: `python make.py -cpu armv7`
