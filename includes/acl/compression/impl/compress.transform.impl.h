@@ -358,7 +358,13 @@ namespace acl
 			}
 
 			if (acl_impl::is_cancelled(settings))
+			{
+				destroy_clip_context(additive_base_clip_context);
+				destroy_clip_context(lossy_clip_context);
+				destroy_clip_context(raw_clip_context);
+				deallocate_type_array(allocator, clip_shell_metadata, num_input_transforms);
 				return error_result("Compression was cancelled");
+			}
 
 			// Find how many bits we need per sub-track and quantize everything
 			// The bit rate algorithm v2 uses the transform adapters and the transform metrics of the runtime error metric directly
