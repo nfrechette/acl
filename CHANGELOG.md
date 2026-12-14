@@ -53,6 +53,7 @@ See [migrating](docs/migrating.md) for the changes that can affect your code.
 *  The built-in transform adapters and metrics use code without virtual function calls: compression is faster
 *  The precise transform metric computes the error without the delta transform: compression is faster, for example 15% on a data set of clips without scale, and the results do not change
 *  Add `estimate_compression_peak_memory_usage` to estimate the peak memory usage of `compress_track_list`. See [compressing raw tracks](docs/compressing_raw_tracks.md#peak-memory-usage)
+*  Add the `compression_settings::cancellation_flag` setting: set the flag from another thread to cancel an ongoing compression, which returns the `Compression was cancelled` error
 *  Compression does not allocate the bit rate database when no format is variable: with full precision formats, the peak memory usage is 37% to 64% lower
 *  Compression measures the same error as `calculate_compression_error`: it no longer normalizes a transform after it combines the transform with the additive base
 *  Add the `calculate_compression_error` overloads that take the compression settings. They measure the error as compression does

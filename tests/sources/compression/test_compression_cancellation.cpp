@@ -35,9 +35,10 @@
 #include <rtm/vqvf.h>
 
 #include <atomic>
-#include <chrono>
+#include <cstddef>
 #include <cstdint>
-#include <thread>
+#include <cstring>
+#include <utility>
 
 using namespace acl;
 
@@ -90,6 +91,80 @@ namespace
 		output_stats stats;
 		out_result = compress_track_list(allocator, track_list, settings, out_compressed_tracks, stats);
 	}
+
+	track_array_float1f make_scalar_tracks(iallocator& allocator)
+	{
+		track_array_float1f tracks(allocator, 2);
+
+		for (uint32_t track_index = 0; track_index < 2; ++track_index)
+		{
+			track_desc_scalarf desc;
+			desc.output_index = track_index;
+			desc.precision = 0.001F;
+
+			track_float1f track = track_float1f::make_reserve(desc, allocator, k_num_samples, k_sample_rate);
+			for (uint32_t sample_index = 0; sample_index < k_num_samples; ++sample_index)
+				track[sample_index] = float(sample_index) * (1.0F + float(track_index));
+
+			tracks[track_index] = std::move(track);
+		}
+
+		return tracks;
+	}
+
+	enum class cancellation_trigger
+	{
+		none,
+		first_allocation,
+		bit_rate_database_allocation,
+	};
+
+	// An allocator that sets a cancellation flag when compression reaches a chosen allocation.
+	// The first allocation happens after the initial cancellation check, so setting the flag there
+	// deterministically cancels at the following check. The bit rate database allocation happens
+	// when quantization starts, after the preparation checks, so setting the flag there
+	// deterministically cancels during quantization.
+	class cancelling_allocator final : public iallocator
+	{
+	public:
+		void arm(std::atomic<bool>* flag, cancellation_trigger trigger)
+		{
+			m_flag = flag;
+			m_trigger = trigger;
+			m_num_allocations = 0;
+		}
+
+		void disarm() { m_flag = nullptr; }
+
+		virtual void* allocate(size_t size, size_t alignment = k_default_alignment) override
+		{
+			if (m_flag != nullptr)
+			{
+				++m_num_allocations;
+
+				// The bit rate database made by quantization is the first large allocation
+				// with a 64-byte alignment, earlier stages only make smaller ones.
+				const bool is_bit_rate_database_allocation = alignment == 64 && size >= 8192;
+				if ((m_trigger == cancellation_trigger::first_allocation && m_num_allocations == 1) ||
+					(m_trigger == cancellation_trigger::bit_rate_database_allocation && is_bit_rate_database_allocation))
+					m_flag->store(true);
+			}
+
+			return m_allocator.allocate(size, alignment);
+		}
+
+		virtual void deallocate(void* ptr, size_t size) override
+		{
+			if (ptr != nullptr)
+				m_allocator.deallocate(ptr, size);
+		}
+
+	private:
+		ansi_allocator m_allocator;
+		std::atomic<bool>* m_flag = nullptr;
+		cancellation_trigger m_trigger = cancellation_trigger::none;
+		uint32_t m_num_allocations = 0;
+	};
 }
 
 TEST_CASE("compression cancellation flag aborts compression", "[compression][cancellation]")
@@ -124,6 +199,25 @@ TEST_CASE("compression cancellation flag aborts compression", "[compression][can
 		compress(allocator, tracks, settings, compressed, result);
 
 		REQUIRE(result.any());
+		REQUIRE(std::strcmp(result.c_str(), "Compression was cancelled") == 0);
+		REQUIRE(compressed == nullptr);
+	}
+
+	// Invalid settings are reported before the cancellation flag is checked
+	{
+		std::atomic<bool> cancelled;
+		cancelled.store(true);
+
+		compression_settings settings = get_default_compression_settings();
+		settings.cancellation_flag = &cancelled;
+		settings.keyframe_stripping.proportion = 2.0F;
+
+		compressed_tracks* compressed = nullptr;
+		error_result result;
+		compress(allocator, tracks, settings, compressed, result);
+
+		REQUIRE(result.any());
+		REQUIRE(std::strcmp(result.c_str(), "Compression was cancelled") != 0);
 		REQUIRE(compressed == nullptr);
 	}
 
@@ -145,39 +239,116 @@ TEST_CASE("compression cancellation flag aborts compression", "[compression][can
 	}
 }
 
-TEST_CASE("compression cancellation flag set from another thread", "[compression][cancellation]")
+TEST_CASE("compression cancellation flag set after starting", "[compression][cancellation]")
 {
-	ansi_allocator allocator;
-	track_array_vqvf tracks = make_tracks(allocator);
+	ansi_allocator tracks_allocator;
+	track_array_vqvf tracks = make_tracks(tracks_allocator);
 
-	std::atomic<bool> cancelled;
-	cancelled.store(false);
-
+	cancelling_allocator allocator;
 	compression_settings settings = get_default_compression_settings();
-	settings.cancellation_flag = &cancelled;
 
-	compressed_tracks* compressed = nullptr;
-	error_result result;
-
-	// Run compression on another thread and cancel it from this thread once it starts
-	std::thread compression_thread([&]()
+	// Setting the flag on the first allocation happens after the initial check and
+	// deterministically cancels at the check after the streams are prepared.
+	// The allocator asserts at its destruction that the cancelled compression freed
+	// every allocation it made.
 	{
+		std::atomic<bool> cancelled;
+		cancelled.store(false);
+
+		settings.cancellation_flag = &cancelled;
+		allocator.arm(&cancelled, cancellation_trigger::first_allocation);
+
+		compressed_tracks* compressed = nullptr;
+		error_result result;
 		compress(allocator, tracks, settings, compressed, result);
-	});
+		allocator.disarm();
 
-	// Give compression a moment to start, then request cancellation
-	std::this_thread::sleep_for(std::chrono::milliseconds(1));
-	cancelled.store(true);
-
-	compression_thread.join();
-
-	// Compression should have been aborted. On very fast machines it may finish before
-	// the flag is observed, in which case it succeeds: only assert the error when cancelled.
-	if (result.any())
+		REQUIRE(cancelled.load());
+		REQUIRE(result.any());
+		REQUIRE(std::strcmp(result.c_str(), "Compression was cancelled") == 0);
 		REQUIRE(compressed == nullptr);
-	else
+	}
+
+	// Setting the flag when quantization starts happens after the preparation checks and
+	// deterministically cancels during the bit rate search in quantization.
 	{
-		REQUIRE(compressed != nullptr);
-		allocator.deallocate(compressed, compressed->get_size());
+		std::atomic<bool> cancelled;
+		cancelled.store(false);
+
+		settings.cancellation_flag = &cancelled;
+		allocator.arm(&cancelled, cancellation_trigger::bit_rate_database_allocation);
+
+		compressed_tracks* compressed = nullptr;
+		error_result result;
+		compress(allocator, tracks, settings, compressed, result);
+		allocator.disarm();
+
+		REQUIRE(cancelled.load());
+		REQUIRE(result.any());
+		REQUIRE(std::strcmp(result.c_str(), "Compression was cancelled") == 0);
+		REQUIRE(compressed == nullptr);
+	}
+}
+
+TEST_CASE("scalar compression cancellation flag aborts compression", "[compression][cancellation]")
+{
+	ansi_allocator tracks_allocator;
+	track_array_float1f tracks = make_scalar_tracks(tracks_allocator);
+
+	cancelling_allocator allocator;
+	compression_settings settings = get_default_compression_settings();
+
+	// With the cancellation flag already set, compression is aborted immediately
+	{
+		std::atomic<bool> cancelled;
+		cancelled.store(true);
+
+		settings.cancellation_flag = &cancelled;
+
+		compressed_tracks* compressed = nullptr;
+		error_result result;
+		compress(allocator, tracks, settings, compressed, result);
+
+		REQUIRE(result.any());
+		REQUIRE(std::strcmp(result.c_str(), "Compression was cancelled") == 0);
+		REQUIRE(compressed == nullptr);
+	}
+
+	// Setting the flag on the first allocation happens after the initial check and
+	// deterministically cancels at the check after the tracks are prepared.
+	{
+		std::atomic<bool> cancelled;
+		cancelled.store(false);
+
+		settings.cancellation_flag = &cancelled;
+		allocator.arm(&cancelled, cancellation_trigger::first_allocation);
+
+		compressed_tracks* compressed = nullptr;
+		error_result result;
+		compress(allocator, tracks, settings, compressed, result);
+		allocator.disarm();
+
+		REQUIRE(cancelled.load());
+		REQUIRE(result.any());
+		REQUIRE(std::strcmp(result.c_str(), "Compression was cancelled") == 0);
+		REQUIRE(compressed == nullptr);
+	}
+
+	// Invalid settings are reported before the cancellation flag is checked,
+	// like on the transform path.
+	{
+		std::atomic<bool> cancelled;
+		cancelled.store(true);
+
+		settings.cancellation_flag = &cancelled;
+		settings.keyframe_stripping.proportion = 2.0F;
+
+		compressed_tracks* compressed = nullptr;
+		error_result result;
+		compress(allocator, tracks, settings, compressed, result);
+
+		REQUIRE(result.any());
+		REQUIRE(std::strcmp(result.c_str(), "Compression was cancelled") != 0);
+		REQUIRE(compressed == nullptr);
 	}
 }

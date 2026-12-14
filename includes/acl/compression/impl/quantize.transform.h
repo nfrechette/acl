@@ -28,6 +28,7 @@
 #include "acl/core/iallocator.h"
 #include "acl/core/impl/compiler_utils.h"
 #include "acl/core/error.h"
+#include "acl/core/error_result.h"
 #include "acl/core/scope_profiler.h"
 #include "acl/core/time_utils.h"
 #include "acl/core/track_formats.h"
@@ -1346,6 +1347,9 @@ namespace acl
 			const uint32_t num_bones = context.num_bones;
 			for (uint32_t bone_index = 0; bone_index < num_bones; ++bone_index)
 			{
+				if (is_cancelled(context.settings))
+					return;	// Compression was cancelled, the caller checks the flag and bails out
+
 				// Update our error threshold
 				const float error_threshold = context.shell_metadata_per_transform[bone_index].precision;
 
@@ -1381,6 +1385,9 @@ namespace acl
 
 				for (size_t permutation_index = 0; permutation_index < num_bit_rate_permutations; ++permutation_index)
 				{
+					if (is_cancelled(context.settings))
+						return;	// Compression was cancelled, the caller checks the flag and bails out
+
 					// If a bit rate is variable, grab a permutation for it
 					// We'll only consume as many bit rates as we have degrees of freedom
 					const uint8_t* permutation_bit_rates = get_local_bit_rate_permutation(num_dof, permutation_index);
@@ -1821,6 +1828,15 @@ namespace acl
 			const uint32_t num_bones = context.num_bones;
 			for (const uint32_t bone_index : context.topology->roots_first_iterator())
 			{
+				if (is_cancelled(context.settings))
+				{
+					deallocate_type_array(context.allocator, bone_chain_permutation, num_bones);
+					deallocate_type_array(context.allocator, permutation_bit_rates, num_bones);
+					deallocate_type_array(context.allocator, best_permutation_bit_rates, num_bones);
+					deallocate_type_array(context.allocator, best_bit_rates, num_bones);
+					return;	// Compression was cancelled, the caller checks the flag and bails out
+				}
+
 				// Update our context with the new bone data
 				const float error_threshold = context.shell_metadata_per_transform[bone_index].precision;
 
@@ -1842,6 +1858,15 @@ namespace acl
 
 				while (error >= error_threshold)
 				{
+					if (is_cancelled(context.settings))
+					{
+						deallocate_type_array(context.allocator, bone_chain_permutation, num_bones);
+						deallocate_type_array(context.allocator, permutation_bit_rates, num_bones);
+						deallocate_type_array(context.allocator, best_permutation_bit_rates, num_bones);
+						deallocate_type_array(context.allocator, best_bit_rates, num_bones);
+						return;	// Compression was cancelled, the caller checks the flag and bails out
+					}
+
 					// Generate permutations for up to 3 bit rate increments
 					// Perform an exhaustive search of the permutations and pick the best result
 					// If our best error is under the threshold, we are done, otherwise we will try again from there
@@ -2346,6 +2371,9 @@ namespace acl
 
 			for (const uint32_t transform_index : context.topology->leaves_first_iterator())
 			{
+				if (is_cancelled(context.settings))
+					return;	// Compression was cancelled, the caller checks the flag and bails out
+
 				const transform_topology_t& transform_topology = context.topology->transforms[transform_index];
 
 #if ACL_IMPL_DEBUG_VARIABLE_QUANTIZATION >= ACL_IMPL_DEBUG_LEVEL_BASIC_INFO
@@ -2550,6 +2578,9 @@ namespace acl
 
 				for (size_t permutation_index = 0; permutation_index < num_bit_rate_permutations; ++permutation_index)
 				{
+					if (is_cancelled(context.settings))
+						return;	// Compression was cancelled, the caller checks the flag and bails out
+
 					// If a bit rate is variable, grab a permutation for it
 					// We'll only consume as many bit rates as we have degrees of freedom
 					const uint8_t* permutation_bit_rates = get_local_bit_rate_permutation(num_dof, permutation_index);
@@ -3607,7 +3638,7 @@ namespace acl
 			deallocate_type_array(allocator, num_stripped_in_segment, num_segments);
 		}
 
-		inline void quantize_streams(
+		inline error_result quantize_streams(
 			iallocator& allocator,
 			clip_context& clip,
 			const compression_settings& settings,
@@ -3622,7 +3653,10 @@ namespace acl
 			(void)compression_stats;
 
 			if (clip.num_bones == 0 || clip.num_samples == 0)
-				return;
+				return error_result();
+
+			if (is_cancelled(settings))
+				return error_result("Compression was cancelled");
 
 #if defined(ACL_USE_SJSON)
 			scope_profiler bit_rate_optimization_time;
@@ -3637,6 +3671,9 @@ namespace acl
 
 			for (segment_context& segment : clip.segment_iterator())
 			{
+				if (is_cancelled(settings))
+					return error_result("Compression was cancelled");
+
 #if ACL_IMPL_DEBUG_VARIABLE_QUANTIZATION >= ACL_IMPL_DEBUG_LEVEL_SUMMARY_ONLY
 				printf("Quantizing segment %u...\n", segment.segment_index);
 #endif
@@ -3669,13 +3706,22 @@ namespace acl
 				if (is_any_variable)
 					find_optimal_bit_rates_dispatch(context);
 
+				if (is_cancelled(settings))
+					return error_result("Compression was cancelled");
+
 				// If we need the contributing error of each frame, find it now before we quantize
 				if (settings.metadata.include_contributing_error)
 					find_contributing_error(context);
 
+				if (is_cancelled(settings))
+					return error_result("Compression was cancelled");
+
 				// Quantize our streams now that we found the optimal bit rates
 				quantize_all_streams(context);
 			}
+
+			if (is_cancelled(settings))
+				return error_result("Compression was cancelled");
 
 			// If we need the contributing error of each keyframe, sort them for the whole clip
 			if (settings.metadata.include_contributing_error)
@@ -3709,6 +3755,8 @@ namespace acl
 				writer["transform_cache_size"] = static_cast<uint32_t>(transform_cache_size);
 			}
 #endif
+
+			return error_result();
 		}
 	}
 

@@ -315,6 +315,9 @@ namespace acl
 
 		/// A flag that compression polls to check whether it should abort prematurely.
 		/// Set it from another thread to cancel an ongoing compression.
+		/// Compression polls it before it starts, after it prepares the streams, and during quantization,
+		/// including the bit rate search. When it is set, compression stops and returns the
+		/// `Compression was cancelled` error.
 		/// The caller owns the flag and must keep it alive for the duration of compression.
 		///
 		/// Defaults to `null`.

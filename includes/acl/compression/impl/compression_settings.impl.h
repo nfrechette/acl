@@ -121,9 +121,9 @@ namespace acl
 
 	namespace acl_impl
 	{
-		/// Returns true if compression should be cancelled.
-		/// An external caller sets the flag from another thread to abort an ongoing compression.
-		ACL_NO_DISCARD inline bool is_cancelled(const compression_settings& settings)
+		// Returns true if compression should be cancelled.
+		// An external caller sets the flag from another thread to abort an ongoing compression.
+		inline bool is_cancelled(const compression_settings& settings)
 		{
 			return settings.cancellation_flag != nullptr && settings.cancellation_flag->load(k_memory_order_relaxed);
 		}
