@@ -385,6 +385,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#windows-mingw-w64" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Windows MinGW-w64
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#linux-armv7" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4118,6 +4129,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#windows-mingw-w64" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Windows MinGW-w64
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#linux-armv7" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4234,6 +4256,13 @@
 <p>The <code>-analyze</code> switch runs the clang static analyzer on the include validation files, one file for each public header. It analyzes the functions in the headers and enables the array bound checker. It needs clang and a Makefile or Ninja generator: use the default compiler on OS X, or <code>-compiler clang19</code> (or a later version) on Linux. It prints each issue one time and returns an error code if it finds an issue. On GitHub Actions, it also prints each issue as an annotation on the line of the issue. The other switches apply: for example, <code>-nosimd</code> analyzes the scalar code path.</p>
 <h3 id="windows-arm64">Windows ARM64<a class="headerlink" href="#windows-arm64" title="Permanent link">&para;</a></h3>
 <p>For <em>Windows on ARM64</em>, the steps are identical to <em>x86 and x64</em> but you will need <em>CMake 3.13 or higher</em> and you must provide the architecture on the command line: <code>python make.py -compiler vs2017 -cpu arm64</code></p>
+<h3 id="windows-mingw-w64">Windows MinGW-w64<a class="headerlink" href="#windows-mingw-w64" title="Permanent link">&para;</a></h3>
+<p>To build with <em>MinGW-w64</em>, use <code>-compiler mingw</code>. The GCC or Clang in your <code>PATH</code> compiles the code, and <code>make.py</code> uses the <em>Ninja</em> generator. The supported architectures are <code>x86</code> and <code>x64</code>.</p>
+<p>CI uses <em>MSYS2</em>. Open the shell of an <em>MSYS2</em> environment and install the packages. For example, in the <em>UCRT64</em> environment:</p>
+<div class="highlight"><pre><span></span><code>pacman<span class="w"> </span>-S<span class="w"> </span>--needed<span class="w"> </span>mingw-w64-ucrt-x86_64-toolchain<span class="w"> </span>mingw-w64-ucrt-x86_64-cmake<span class="w"> </span>mingw-w64-ucrt-x86_64-ninja<span class="w"> </span>mingw-w64-ucrt-x86_64-python
+python<span class="w"> </span>make.py<span class="w"> </span>-compiler<span class="w"> </span>mingw<span class="w"> </span>-build<span class="w"> </span>-unit_test
+</code></pre></div>
+<p>The <em>UCRT64</em> environment uses GCC, and the <em>CLANG64</em> environment uses Clang. For <code>x86</code>, use the <em>MINGW32</em> environment and <code>-cpu x86</code>. Use the Python package of the environment (for example <code>mingw-w64-ucrt-x86_64-python</code>), not the Python package of <em>MSYS</em>.</p>
 <h3 id="linux-armv7">Linux ARMv7<a class="headerlink" href="#linux-armv7" title="Permanent link">&para;</a></h3>
 <p>For native <em>Linux on ARMv7</em>, the steps are identical to <em>x86 and x64</em> and <code>make.py</code> selects the <code>armv7</code> architecture automatically. You can generate build files with: <code>python make.py -cpu armv7</code></p>
 <p>With SIMD enabled, the build adds <code>-mfpu=neon</code> because the Linux <code>armhf</code> compilers do not enable NEON by default.</p>
@@ -4243,8 +4272,11 @@
 <p>RTM has no SIMD code for RISC-V, so the build uses the scalar code path. The <code>-isa</code> and <code>-avx</code> switches are not supported with <code>riscv64</code>.</p>
 <p><code>make.py</code> does not cross-compile for <code>riscv64</code>. To cross-compile, use CMake directly with a RISC-V compiler and toolchain file.</p>
 <h3 id="android">Android<a class="headerlink" href="#android" title="Permanent link">&para;</a></h3>
-<p>For <em>Android</em>, the steps are identical to <em>Windows, Linux, and OS X</em> but you also need to install <em>Android NDK 21</em> (or higher). The build uses <code>gradle</code> and <code>-unit_test</code> as well as <code>-regression_test</code> will deploy and run on the device when executed (make sure that the <code>adb</code> executable is in your <code>PATH</code> for this to work).</p>
-<p><em>Android Studio v3.5</em> can be used to launch and debug. After running <em>CMake</em> to build and generate everything, the <em>Android Studio</em> projects can be found under the <code>./build</code> directory.</p>
+<p>For <em>Android</em>, the steps are identical to <em>Windows, Linux, and OS X</em> but you also need to install <em>Android NDK 21</em> (or higher). Use <code>-compiler android</code>. The default architecture is <code>arm64</code>. Use <code>-cpu armv7</code> for 32-bit ARM. Make sure that the <code>adb</code> executable is in your <code>PATH</code>.</p>
+<p>On <em>Windows</em>, the build uses <code>gradle</code> and <code>-unit_test</code> as well as <code>-regression_test</code> will deploy and run on the device when executed. <em>Android Studio v3.5</em> can be used to launch and debug. After running <em>CMake</em> to build and generate everything, the <em>Android Studio</em> projects can be found under the <code>./build</code> directory.</p>
+<p>On <em>OS X</em> and <em>Linux</em>, <code>make.py</code> builds the unit tests with the <em>CMake</em> toolchain file of the NDK. Set <code>ANDROID_NDK_HOME</code> to the directory of the NDK (<code>make.py</code> also looks in <code>ANDROID_NDK_ROOT</code>, and in the <code>ndk</code> directory of <code>ANDROID_HOME</code> or <code>ANDROID_SDK_ROOT</code>). <code>-unit_test</code> copies the unit test executable to the device with <code>adb</code> and runs it there. The regression tests and the benchmarks are only supported on <em>Windows</em>.</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>make.py<span class="w"> </span>-compiler<span class="w"> </span>android<span class="w"> </span>-cpu<span class="w"> </span>arm64<span class="w"> </span>-build<span class="w"> </span>-unit_test
+</code></pre></div>
 <h3 id="ios">iOS<a class="headerlink" href="#ios" title="Permanent link">&para;</a></h3>
 <p>For <em>iOS</em>, the steps are identical to the other platforms but due to code signing, you will need to perform the builds from <em>Xcode</em> manually. Note that this is only an issue if you attempt to use the tools or the unit tests locally.</p>
 <p>In order to run these manually:</p>
