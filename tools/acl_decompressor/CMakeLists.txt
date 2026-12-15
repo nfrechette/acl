@@ -1,9 +1,11 @@
 project(acl_decompressor_root NONE)
 
-if(PLATFORM_ANDROID)
+if(PLATFORM_ANDROID_GRADLE)
 	if(USE_SJSON)
 		add_subdirectory("${PROJECT_SOURCE_DIR}/main_android")
 	endif()
+elseif(PLATFORM_ANDROID)
+	# make.py builds the Android benchmark only with gradle
 elseif(PLATFORM_IOS)
 	if(USE_SJSON)
 		add_subdirectory("${PROJECT_SOURCE_DIR}/main_ios")

@@ -618,7 +618,11 @@ namespace acl
 			}
 		}
 
-		ACL_NO_DISCARD virtual rtm::scalarf RTM_SIMD_CALL calculate_error_squared(const calculate_error_args& args) const override
+		// This metric does not support the bit rate algorithm v2. The v2 code calls this virtual function of the other
+		// legacy metrics with rtm::vqvf transforms. With speculative devirtualization, GCC 16 (for example i686 MinGW)
+		// can inline this override there. It then sees a read past the end of an rtm::vqvf, on a path that never runs,
+		// and gives an -Warray-bounds warning. Do not let the compiler inline this function.
+		ACL_NO_DISCARD virtual RTM_FORCE_NOINLINE rtm::scalarf RTM_SIMD_CALL calculate_error_squared(const calculate_error_args& args) const override
 		{
 			const rtm::matrix3x4f& raw_transform_ = *static_cast<const rtm::matrix3x4f*>(args.transform0);
 			const rtm::matrix3x4f& lossy_transform_ = *static_cast<const rtm::matrix3x4f*>(args.transform1);

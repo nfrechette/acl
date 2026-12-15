@@ -32,23 +32,15 @@ jobs:
       - name: Analyzing (release-x64)
         uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
         with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -analyze'
-      - name: Clean
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -clean_only'
+          args: 'python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu x64 -analyze'
       - name: Analyzing (release-x64 v3)
         uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
         with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -isa v3 -analyze'
-      - name: Clean
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -clean_only'
+          args: 'python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu x64 -isa v3 -analyze'
       - name: Analyzing (release-x64 nosimd)
         uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
         with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -nosimd -analyze'
+          args: 'python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu x64 -nosimd -analyze'
 
   linux-resolute-arm64:
     runs-on: ubuntu-24.04-arm

@@ -23,6 +23,19 @@ The `-analyze` switch runs the clang static analyzer on the include validation f
 
 For *Windows on ARM64*, the steps are identical to *x86 and x64* but you will need *CMake 3.13 or higher* and you must provide the architecture on the command line: `python make.py -compiler vs2017 -cpu arm64`
 
+### Windows MinGW-w64
+
+To build with *MinGW-w64*, use `-compiler mingw`. The GCC or Clang in your `PATH` compiles the code, and `make.py` uses the *Ninja* generator. The supported architectures are `x86` and `x64`.
+
+CI uses *MSYS2*. Open the shell of an *MSYS2* environment and install the packages. For example, in the *UCRT64* environment:
+
+```bash
+pacman -S --needed mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-python
+python make.py -compiler mingw -build -unit_test
+```
+
+The *UCRT64* environment uses GCC, and the *CLANG64* environment uses Clang. For `x86`, use the *MINGW32* environment and `-cpu x86`. Use the Python package of the environment (for example `mingw-w64-ucrt-x86_64-python`), not the Python package of *MSYS*.
+
 ### Linux ARMv7
 
 For native *Linux on ARMv7*, the steps are identical to *x86 and x64* and `make.py` selects the `armv7` architecture automatically. You can generate build files with: `python make.py -cpu armv7`
@@ -41,9 +54,15 @@ RTM has no SIMD code for RISC-V, so the build uses the scalar code path. The `-i
 
 ### Android
 
-For *Android*, the steps are identical to *Windows, Linux, and OS X* but you also need to install *Android NDK 21* (or higher). The build uses `gradle` and `-unit_test` as well as `-regression_test` will deploy and run on the device when executed (make sure that the `adb` executable is in your `PATH` for this to work).
+For *Android*, the steps are identical to *Windows, Linux, and OS X* but you also need to install *Android NDK 21* (or higher). Use `-compiler android`. The default architecture is `arm64`. Use `-cpu armv7` for 32-bit ARM. Make sure that the `adb` executable is in your `PATH`.
 
-*Android Studio v3.5* can be used to launch and debug. After running *CMake* to build and generate everything, the *Android Studio* projects can be found under the `./build` directory.
+On *Windows*, the build uses `gradle` and `-unit_test` as well as `-regression_test` will deploy and run on the device when executed. *Android Studio v3.5* can be used to launch and debug. After running *CMake* to build and generate everything, the *Android Studio* projects can be found under the `./build` directory.
+
+On *OS X* and *Linux*, `make.py` builds the unit tests with the *CMake* toolchain file of the NDK. Set `ANDROID_NDK_HOME` to the directory of the NDK (`make.py` also looks in `ANDROID_NDK_ROOT`, and in the `ndk` directory of `ANDROID_HOME` or `ANDROID_SDK_ROOT`). `-unit_test` copies the unit test executable to the device with `adb` and runs it there. The regression tests and the benchmarks are only supported on *Windows*.
+
+```bash
+python3 make.py -compiler android -cpu arm64 -build -unit_test
+```
 
 ### iOS
 

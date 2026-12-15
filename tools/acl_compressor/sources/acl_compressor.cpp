@@ -1614,7 +1614,12 @@ int main_impl(int argc, char* argv[])
 	// Disables Windows OS generated error dialogs and reporting
 	SetErrorMode(SEM_FAILCRITICALERRORS);
 	SetUnhandledExceptionFilter(&unhandled_exception_filter);
+
+#if !defined(__MINGW32__) || defined(_UCRT)
+	// MinGW declares this function, but msvcrt.dll does not have it: only the UCRT has it.
+	// For example, the MSYS2 mingw32 environment links with msvcrt.dll.
 	_set_abort_behavior(0, _CALL_REPORTFAULT);
+#endif
 #endif
 
 	// Enable floating point exceptions when possible to detect errors when regression testing

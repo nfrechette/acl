@@ -28,50 +28,18 @@ jobs:
         uses: actions/checkout@v7
         with:
           submodules: 'recursive'
-      - name: Building (release-x64)
+      - name: Building and running unit and regression tests (release-x64)
         uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
         with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -build'
-      - name: Running unit tests (release-x64)
+          args: 'python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu x64 -build -unit_test -regression_test'
+      - name: Building and running unit and regression tests (release-x64 nosimd)
         uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
         with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -unit_test'
-      - name: Running regression tests (release-x64)
+          args: 'python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu x64 -nosimd -build -unit_test -regression_test'
+      - name: Building and running unit and regression tests (release-x64 AVX)
         uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
         with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -regression_test'
-      - name: Clean
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -clean_only'
-      - name: Building (release-x64 nosimd)
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -nosimd -build'
-      - name: Running unit tests (release-x64 nosimd)
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -nosimd -unit_test'
-      - name: Running regression tests (release-x64 nosimd)
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -nosimd -regression_test'
-      - name: Clean
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -clean_only'
-      - name: Building (release-x64 AVX)
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -avx -build'
-      - name: Running unit tests (release-x64 AVX)
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -avx -unit_test'
-      - name: Running regression tests (release-x64 AVX)
-        uses: docker://ghcr.io/nfrechette/toolchain-amd64-resolute:v2
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu x64 -avx -regression_test'
+          args: 'python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu x64 -avx -build -unit_test -regression_test'
 
   linux-arm64:
     runs-on: ubuntu-24.04-arm
@@ -83,34 +51,14 @@ jobs:
         uses: actions/checkout@v7
         with:
           submodules: 'recursive'
-      - name: Building (release-arm64)
+      - name: Building and running unit and regression tests (release-arm64)
         uses: docker://ghcr.io/nfrechette/toolchain-arm64-resolute:v1
         with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu arm64 -build'
-      - name: Running unit tests (release-arm64)
+          args: 'python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu arm64 -build -unit_test -regression_test'
+      - name: Building and running unit and regression tests (release-arm64 nosimd)
         uses: docker://ghcr.io/nfrechette/toolchain-arm64-resolute:v1
         with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu arm64 -unit_test'
-      - name: Running regression tests (release-arm64)
-        uses: docker://ghcr.io/nfrechette/toolchain-arm64-resolute:v1
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu arm64 -regression_test'
-      - name: Clean
-        uses: docker://ghcr.io/nfrechette/toolchain-arm64-resolute:v1
-        with:
-          args: 'python3 make.py -ci -clean_only'
-      - name: Building (release-arm64 nosimd)
-        uses: docker://ghcr.io/nfrechette/toolchain-arm64-resolute:v1
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu arm64 -nosimd -build'
-      - name: Running unit tests (release-arm64 nosimd)
-        uses: docker://ghcr.io/nfrechette/toolchain-arm64-resolute:v1
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu arm64 -nosimd -unit_test'
-      - name: Running regression tests (release-arm64 nosimd)
-        uses: docker://ghcr.io/nfrechette/toolchain-arm64-resolute:v1
-        with:
-          args: 'python3 make.py -ci -compiler ${{ matrix.compiler }} -config Release -cpu arm64 -nosimd -regression_test'
+          args: 'python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config Release -cpu arm64 -nosimd -build -unit_test -regression_test'
 
   osx-15:
     runs-on: macos-15
@@ -124,28 +72,14 @@ jobs:
           submodules: 'recursive'
       - name: Setup ${{ matrix.compiler }} compiler
         run: ./tools/setup_osx_compiler.sh ${{ matrix.compiler }}
-      - name: Building (release-arm64)
-        run: python3 make.py -ci -compiler osx -config Release -build
-      - name: Running unit tests (release-arm64)
-        run: python3 make.py -ci -compiler osx -config Release -unit_test
-      - name: Running regression tests (release-arm64)
-        run: python3 make.py -ci -compiler osx -config Release -regression_test
-      - name: Clean
-        run: python3 make.py -ci -clean_only
-      - name: Building (release-arm64 nosimd)
-        run: python3 make.py -ci -compiler osx -config Release -nosimd -build
-      - name: Running unit tests (release-arm64 nosimd)
-        run: python3 make.py -ci -compiler osx -config Release -nosimd -unit_test
-      - name: Running regression tests (release-arm64 nosimd)
-        run: python3 make.py -ci -compiler osx -config Release -nosimd -regression_test
-      - name: Clean
-        run: python3 make.py -ci -clean_only
+      - name: Building and running unit and regression tests (release-arm64)
+        run: python3 make.py -ci -clean -compiler osx -config Release -build -unit_test -regression_test
+      - name: Building and running unit and regression tests (release-arm64 nosimd)
+        run: python3 make.py -ci -clean -compiler osx -config Release -nosimd -build -unit_test -regression_test
       - name: Building for iOS (release-arm64)
-        run: python3 make.py -ci -compiler ios -config Release -build
-      - name: Clean
-        run: python3 make.py -ci -clean_only
+        run: python3 make.py -ci -clean -compiler ios -config Release -build
       - name: Building for iOS (release-arm64 nosimd)
-        run: python3 make.py -ci -compiler ios -config Release -build -nosimd
+        run: python3 make.py -ci -clean -compiler ios -config Release -nosimd -build
 
   emscripten:
     runs-on: ubuntu-latest
@@ -154,44 +88,22 @@ jobs:
         uses: actions/checkout@v7
         with:
           submodules: 'recursive'
-      - name: Build (release)
+      - name: Building and running unit and regression tests (release)
         uses: docker://emscripten/emsdk:6.0.11
         with:
-          args: 'python3 make.py -ci -compiler emscripten -config release -build'
-      - name: Unit tests (release)
+          args: 'python3 make.py -ci -clean -compiler emscripten -config Release -build -unit_test -regression_test'
+      - name: Building and running unit and regression tests (release nosimd)
         uses: docker://emscripten/emsdk:6.0.11
         with:
-          args: 'python3 make.py -ci -compiler emscripten -config release -unit_test'
-      - name: Regression tests (release)
-        uses: docker://emscripten/emsdk:6.0.11
-        with:
-          args: 'python3 make.py -ci -compiler emscripten -config release -regression_test'
-      - name: Clean
-        uses: docker://emscripten/emsdk:6.0.11
-        with:
-          args: 'python3 make.py -ci -clean_only'
-      - name: Build (release nosimd)
-        uses: docker://emscripten/emsdk:6.0.11
-        with:
-          args: 'python3 make.py -ci -compiler emscripten -config release -build -nosimd'
-      - name: Unit tests (release nosimd)
-        uses: docker://emscripten/emsdk:6.0.11
-        with:
-          args: 'python3 make.py -ci -compiler emscripten -config release -unit_test -nosimd'
-      - name: Regression tests (release nosimd)
-        uses: docker://emscripten/emsdk:6.0.11
-        with:
-          args: 'python3 make.py -ci -compiler emscripten -config release -regression_test -nosimd'
+          args: 'python3 make.py -ci -clean -compiler emscripten -config Release -nosimd -build -unit_test -regression_test'
 
   vs2026:
     runs-on: windows-2025
     strategy:
       matrix:
         compiler: [vs2026, vs2026-clang]
-        build_config: [debug, release]
         cpu: [x64, arm64, arm64ec]
-        # -isa baseline builds with SSE2 only: the other x86 and x64 jobs use SSE4.2 or AVX
-        simd: [-simd, -nosimd, -avx, '-isa baseline']
+        config: [Debug, Release]
         exclude:
           # Don't run arm64 with clang
           - compiler: vs2026-clang
@@ -199,26 +111,21 @@ jobs:
           # Don't run arm64ec with clang
           - compiler: vs2026-clang
             cpu: arm64ec
-          # Don't run AVX with arm64
-          - cpu: arm64
-            simd: -avx
-          # Don't run AVX with arm64ec
-          - cpu: arm64ec
-            simd: -avx
-          # The instruction set level is x86 and x64 only
-          - cpu: arm64
-            simd: '-isa baseline'
-          - cpu: arm64ec
-            simd: '-isa baseline'
     steps:
       - name: Git checkout
         uses: actions/checkout@v7
         with:
           submodules: 'recursive'
-      - name: Building (${{ matrix.build_config }}-${{ matrix.cpu }})
-        run: python3 make.py -ci -compiler ${{ matrix.compiler }} -config ${{ matrix.build_config }} -cpu ${{ matrix.cpu }} -build ${{ matrix.simd }}
-      - name: Running unit tests (${{ matrix.build_config }}-${{ matrix.cpu }})
-        run: python3 make.py -ci -compiler ${{ matrix.compiler }} -config ${{ matrix.build_config }} -cpu ${{ matrix.cpu }} -unit_test ${{ matrix.simd }}
-      - name: Running regression tests (${{ matrix.build_config }}-${{ matrix.cpu }})
-        if: ${{ matrix.build_config == 'release' }}
-        run: python3 make.py -ci -compiler ${{ matrix.compiler }} -config ${{ matrix.build_config }} -cpu ${{ matrix.cpu }} -regression_test ${{ matrix.simd }}
+      - name: Building and running tests (${{ matrix.config }}-${{ matrix.cpu }})
+        run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config ${{ matrix.config }} -cpu ${{ matrix.cpu }} -build -unit_test ${{ matrix.config == 'Release' && '-regression_test' || '' }}
+      - name: Building and running tests (${{ matrix.config }}-${{ matrix.cpu }} nosimd)
+        run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config ${{ matrix.config }} -cpu ${{ matrix.cpu }} -nosimd -build -unit_test ${{ matrix.config == 'Release' && '-regression_test' || '' }}
+      - name: Building and running tests (${{ matrix.config }}-${{ matrix.cpu }} AVX)
+        # Don't run AVX with arm64 and arm64ec
+        if: ${{ !startsWith(matrix.cpu, 'arm64') }}
+        run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config ${{ matrix.config }} -cpu ${{ matrix.cpu }} -avx -build -unit_test ${{ matrix.config == 'Release' && '-regression_test' || '' }}
+      # -isa baseline builds with SSE2 only: the other x86 and x64 steps use SSE4.2 or AVX
+      - name: Building and running tests (${{ matrix.config }}-${{ matrix.cpu }} isa baseline)
+        # The instruction set level is x86 and x64 only
+        if: ${{ !startsWith(matrix.cpu, 'arm64') }}
+        run: python3 make.py -ci -clean -compiler ${{ matrix.compiler }} -config ${{ matrix.config }} -cpu ${{ matrix.cpu }} -isa baseline -build -unit_test ${{ matrix.config == 'Release' && '-regression_test' || '' }}

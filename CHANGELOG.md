@@ -1,5 +1,14 @@
 # Significant changes per release
 
+## Unreleased
+
+### Platforms and build
+
+*  Add MinGW-w64 to `make.py` with `-compiler mingw`: the GCC or Clang of the MinGW environment in the `PATH` compiles the code, with the Ninja generator. CI builds and tests MinGW-w64 GCC (x86, x64) and Clang (x64) in MSYS2
+*  On OS X and Linux, `make.py -compiler android` builds the unit tests with the CMake toolchain file of the NDK (set `ANDROID_NDK_HOME`), and `-unit_test` runs them on the device with `adb`. Before, `make.py` supported Android only on Windows, with Gradle. The regression tests and the benchmarks still need Windows
+*  CI builds the unit tests for Android (ARMv7, ARM64) with the NDK for each pull request. CI does not run them: the runner has no Android device
+*  Fix the unit tests on macOS with the Xcode generator (`make.py -compiler osx`) on ARM64: CTest found no tests and passed. Xcode signs the executable after the post-build commands, and the OS stopped the executable when the Catch2 test discovery ran it. Thus macOS CI did not run the unit tests. Xcode does not sign the unit test executable now: the linker signs it ad hoc
+
 ## 2.2.0
 
 See [migrating](docs/migrating.md) for the changes that can affect your code.

@@ -97,6 +97,10 @@ macro(setup_default_compiler_flags _project_name)
 		if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 			target_compile_options(${_project_name} PRIVATE -Wno-c++98-compat)				# No need to support C++98
 			target_compile_options(${_project_name} PRIVATE -Wno-c++98-compat-pedantic)		# No need to support C++98
+
+			if(SHOW_COMPILED_FILE_NAMES)
+				target_compile_options(${_project_name} PRIVATE /showFilenames)		# Print the name of each compiled file, as MSVC does
+			endif()
 		endif()
 
 		# Add linker flags
@@ -116,6 +120,14 @@ macro(setup_default_compiler_flags _project_name)
 				setup_isa_flags(${_project_name})
 			else()
 				add_definitions(-DRTM_NO_INTRINSICS)
+				if(CPU_INSTRUCTION_SET MATCHES "x86")
+					# On x86 without SSE, GCC defaults to -fexcess-precision=fast in C++ and keeps 80-bit x87 precision.
+					# Force standard rounding so float and double operations match IEEE 754 precision.
+					check_cxx_compiler_flag("-fexcess-precision=standard" ACL_HAS_EXCESS_PRECISION_STANDARD)
+					if(ACL_HAS_EXCESS_PRECISION_STANDARD)
+						target_compile_options(${_project_name} PRIVATE "-fexcess-precision=standard")
+					endif()
+				endif()
 			endif()
 		else()
 			if(USE_SIMD_INSTRUCTIONS)

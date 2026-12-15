@@ -21,6 +21,13 @@ create_source_groups("${ALL_MAIN_SOURCE_FILES}" ${PROJECT_SOURCE_DIR})
 
 add_executable(${PROJECT_NAME} ${ALL_TEST_SOURCE_FILES} ${ALL_MAIN_SOURCE_FILES})
 
+if(CMAKE_GENERATOR STREQUAL "Xcode")
+	# Xcode links with '-no_adhoc_codesign' and signs the executable after the post-build commands.
+	# On arm64, the OS stops an executable without a signature, so catch_discover_tests finds no tests.
+	# Do not let Xcode sign the executable: the linker then signs it ad hoc, before the post-build commands.
+	set_property(TARGET ${PROJECT_NAME} PROPERTY XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED NO)
+endif()
+
 if(NOT IS_CROSS_COMPILING OR CMAKE_CROSSCOMPILING_EMULATOR)
 	# Detect the unit tests only when we can run them: natively, or with the emulator of the toolchain
 	list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/../../external/catch2/contrib")
@@ -30,6 +37,11 @@ if(NOT IS_CROSS_COMPILING OR CMAKE_CROSSCOMPILING_EMULATOR)
 endif()
 
 setup_default_compiler_flags(${PROJECT_NAME})
+
+if(PLATFORM_ANDROID)
+	# On Android, Catch2 writes its debug output with __android_log_write
+	target_link_libraries(${PROJECT_NAME} PRIVATE log)
+endif()
 
 if(MSVC)
 	if(CPU_INSTRUCTION_SET MATCHES "arm64")
