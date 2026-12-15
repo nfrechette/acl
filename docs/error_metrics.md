@@ -53,6 +53,8 @@ const track_error additive_error = calculate_compression_error(allocator, raw_tr
 
 [Pre-processing](pre_processing_raw_tracks.md) uses the same settings: `pre_process_settings_t::transform_runtime_type`, `custom_transform_adapter`, and `transform_metric`. Use the same values for pre-processing and compression.
 
+A stripped track (`output_index` set to `k_invalid_track_index`) is not in the compressed output, but its error still counts: compression and `calculate_compression_error` measure it with its raw local transform and the compressed transforms of its parents. See [stripped tracks that add to the error](creating_a_raw_track_list.md#stripped-tracks-that-add-to-the-error).
+
 ## Implementing your own runtime transform type
 
 Find how your game engine combines the local space transforms into object space. Then implement a class that derives from `itransform_adapter`. The built-in transform adapters in [transform_adapters.h](https://github.com/nfrechette/acl/blob/develop/includes/acl/compression/transform_adapters.h) are examples. Then select `transform_runtime_type_t::custom` and set `compression_settings::custom_transform_adapter`.
