@@ -57,6 +57,8 @@ namespace acl
 		quatf_drop_w_variable		= 3,	///< Quantized quaternion, [x,y,z] stored with [N,N,N] bits (w is dropped, same number of bits per component)
 		quatf_drop_largest_full		= 4,	///< Full precision quaternion, [a,b,c] stored with float32 (the largest component of each sample is dropped)
 		quatf_drop_largest_variable	= 5,	///< Quantized quaternion, [a,b,c] stored with [N,N,N] bits (each segment drops the component whose smallest absolute value is the largest, same number of bits per component)
+		quatf_mrp_full				= 6,	///< Full precision Modified Rodrigues Parameters, [px,py,pz] stored with float32
+		quatf_mrp_variable			= 7,	///< Quantized Modified Rodrigues Parameters, [px,py,pz] stored with [N,N,N] bits (same number of bits per component)
 
 		//quatf_optimal				= 15,	// Mix of quatf_variable and quatf_drop_w_variable
 
@@ -113,6 +115,7 @@ namespace acl
 		quat,			///< A quaternion with the four components [x,y,z,w]
 		quat_drop_w,	///< A quaternion with the three components [x,y,z], [w] is dropped
 		quat_drop_largest,	///< A quaternion with three components, one component is dropped
+		quat_mrp,			///< Modified Rodrigues Parameters with three components [px,py,pz]
 		//quat_log,
 	};
 

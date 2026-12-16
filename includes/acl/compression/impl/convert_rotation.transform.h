@@ -66,8 +66,12 @@ namespace acl
 			case rotation_format8::quatf_drop_largest_full:
 				// Move the dropped component into W, it is positive
 				return quat_drop_component(rtm::vector_to_quat(rotation), dropped_component);
+			case rotation_format8::quatf_mrp_full:
+				// Convert to canonical MRP with w >= 0 (|p| <= 1)
+				return quat_to_mrp_positive_w(rtm::vector_to_quat(rotation));
 			case rotation_format8::quatf_drop_w_variable:
 			case rotation_format8::quatf_drop_largest_variable:
+			case rotation_format8::quatf_mrp_variable:
 			default:
 				ACL_ASSERT(false, "Invalid or unsupported rotation format: " ACL_ASSERT_STRING_FORMAT_SPECIFIER, get_rotation_format_name(to));
 				return rotation;
@@ -103,8 +107,14 @@ namespace acl
 						// A drop largest format drops W until select_dropped_rotation_components(..) runs
 						rotation = rtm::quat_ensure_positive_w(rotation);
 						break;
+					case rotation_format8::quatf_mrp_full:
+						// Convert to canonical MRP with w >= 0 (|p| <= 1)
+						// Animated quatf_mrp_variable segments are continuity-aligned later in align_mrp_segments(..)
+						rotation = rtm::vector_to_quat(quat_to_mrp_positive_w(rotation));
+						break;
 					case rotation_format8::quatf_drop_w_variable:
 					case rotation_format8::quatf_drop_largest_variable:
+					case rotation_format8::quatf_mrp_variable:
 					default:
 						ACL_ASSERT(false, "Invalid or unsupported rotation format: " ACL_ASSERT_STRING_FORMAT_SPECIFIER, get_rotation_format_name(high_precision_format));
 						break;

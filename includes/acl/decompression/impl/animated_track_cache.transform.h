@@ -1444,11 +1444,78 @@ namespace acl
 #endif
 				}
 
+				// Fast path for MRP formats without per-track rounding when interpolating and normalizing:
+				// Homogeneous projective NLERP computes exact shortest-path quaternion NLERP directly from MRP
+				// with 0 per-keyframe divisions/sqrts (only 1 final quat_normalize_x4 instead of 2 divs + 1 sqrt + 1 div).
+				if (!decompression_settings_type::is_per_track_rounding_supported()
+					&& is_rotation_format_mrp_supported<decompression_settings_type>(rotation_format)
+					&& decompression_settings_type::get_rotation_normalization_policy() >= rotation_normalization_policy_t::lerp_only
+					&& should_interpolate)
+				{
+#if defined(ACL_IMPL_USE_AVX_8_WIDE_DECOMP)
+					scratch0_xxxx = _mm256_extractf128_ps(scratch_xxxx0_xxxx1, 0);
+					scratch1_xxxx = _mm256_extractf128_ps(scratch_xxxx0_xxxx1, 1);
+					scratch0_yyyy = _mm256_extractf128_ps(scratch_yyyy0_yyyy1, 0);
+					scratch1_yyyy = _mm256_extractf128_ps(scratch_yyyy0_yyyy1, 1);
+					scratch0_zzzz = _mm256_extractf128_ps(scratch_zzzz0_zzzz1, 0);
+					scratch1_zzzz = _mm256_extractf128_ps(scratch_zzzz0_zzzz1, 1);
+#endif
+					const rtm::vector4f interpolation_alpha_v = rtm::vector_set(interpolation_alpha);
+					rtm::vector4f interp_xxxx;
+					rtm::vector4f interp_yyyy;
+					rtm::vector4f interp_zzzz;
+					rtm::vector4f interp_wwww;
+
+					quat_lerp_from_mrp_no_normalization_x4(
+						scratch0_xxxx, scratch0_yyyy, scratch0_zzzz,
+						scratch1_xxxx, scratch1_yyyy, scratch1_zzzz,
+						interpolation_alpha_v,
+						interp_xxxx, interp_yyyy, interp_zzzz, interp_wwww);
+
+					quat_normalize_x4(interp_xxxx, interp_yyyy, interp_zzzz, interp_wwww);
+
+#if !defined(ACL_IMPL_PREFETCH_EARLY)
+					if (is_rotation_format_variable_supported<decompression_settings_type>(rotation_format))
+					{
+						if (cache_write_index == 0)
+							ACL_IMPL_ANIMATED_PREFETCH(segment_sampling_context_rotations[0].format_per_track_data + 64);
+						else if (cache_write_index == 4)
+							ACL_IMPL_ANIMATED_PREFETCH(segment_sampling_context_rotations[1].format_per_track_data + 64);
+
+						ACL_IMPL_ANIMATED_PREFETCH(clip_sampling_context_rotations.clip_range_data + 64);
+						ACL_IMPL_ANIMATED_PREFETCH(clip_sampling_context_rotations.clip_range_data + 128);
+					}
+
+					const uint8_t* animated_track_data = segment_sampling_context_rotations[0].animated_track_data + 64;
+					const uint32_t animated_bit_offset0 = segment_sampling_context_rotations[0].animated_track_data_bit_offset;
+					const uint32_t animated_bit_offset1 = segment_sampling_context_rotations[1].animated_track_data_bit_offset;
+					ACL_IMPL_ANIMATED_PREFETCH(animated_track_data + (animated_bit_offset0 / 8));
+					ACL_IMPL_ANIMATED_PREFETCH(animated_track_data + (animated_bit_offset1 / 8));
+#endif
+
+					rtm::vector4f sample0;
+					rtm::vector4f sample1;
+					rtm::vector4f sample2;
+					rtm::vector4f sample3;
+					RTM_MATRIXF_TRANSPOSE_4X4(interp_xxxx, interp_yyyy, interp_zzzz, interp_wwww, sample0, sample1, sample2, sample3);
+
+					rtm::quatf* cache_ptr = &rotations.cached_samples[static_cast<int>(sample_rounding_policy::none)][cache_write_index];
+					cache_ptr[0] = rtm::vector_to_quat(sample0);
+					cache_ptr[1] = rtm::vector_to_quat(sample1);
+					cache_ptr[2] = rtm::vector_to_quat(sample2);
+					cache_ptr[3] = rtm::vector_to_quat(sample3);
+					return;
+				}
+
 				// Reconstruct our quaternion W component in SOA
 				if (rotation_format != rotation_format8::quatf_full || !decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_full))
 				{
 #if defined(ACL_IMPL_USE_AVX_8_WIDE_DECOMP)
-					const __m256 scratch_wwww0_wwww1 = quat_from_positive_w_avx8(scratch_xxxx0_xxxx1, scratch_yyyy0_yyyy1, scratch_zzzz0_zzzz1);
+					__m256 scratch_wwww0_wwww1;
+					if (is_rotation_format_mrp_supported<decompression_settings_type>(rotation_format))
+						quat_from_mrp_avx8(scratch_xxxx0_xxxx1, scratch_yyyy0_yyyy1, scratch_zzzz0_zzzz1, scratch_wwww0_wwww1);
+					else
+						scratch_wwww0_wwww1 = quat_from_positive_w_avx8(scratch_xxxx0_xxxx1, scratch_yyyy0_yyyy1, scratch_zzzz0_zzzz1);
 
 					// This is the last AVX step, unpack everything
 					scratch0_xxxx = _mm256_extractf128_ps(scratch_xxxx0_xxxx1, 0);
@@ -1460,7 +1527,10 @@ namespace acl
 					scratch0_wwww = _mm256_extractf128_ps(scratch_wwww0_wwww1, 0);
 					scratch1_wwww = _mm256_extractf128_ps(scratch_wwww0_wwww1, 1);
 #else
-					scratch0_wwww = quat_from_positive_w_x4(scratch0_xxxx, scratch0_yyyy, scratch0_zzzz);
+					if (is_rotation_format_mrp_supported<decompression_settings_type>(rotation_format))
+						quat_from_mrp_x4(scratch0_xxxx, scratch0_yyyy, scratch0_zzzz, scratch0_wwww);
+					else
+						scratch0_wwww = quat_from_positive_w_x4(scratch0_xxxx, scratch0_yyyy, scratch0_zzzz);
 
 #if !defined(ACL_IMPL_PREFETCH_EARLY)
 					if (is_rotation_format_variable_supported<decompression_settings_type>(rotation_format))
@@ -1477,7 +1547,10 @@ namespace acl
 					}
 #endif
 
-					scratch1_wwww = quat_from_positive_w_x4(scratch1_xxxx, scratch1_yyyy, scratch1_zzzz);
+					if (is_rotation_format_mrp_supported<decompression_settings_type>(rotation_format))
+						quat_from_mrp_x4(scratch1_xxxx, scratch1_yyyy, scratch1_zzzz, scratch1_wwww);
+					else
+						scratch1_wwww = quat_from_positive_w_x4(scratch1_xxxx, scratch1_yyyy, scratch1_zzzz);
 
 #if !defined(ACL_IMPL_PREFETCH_EARLY)
 					if (is_rotation_format_variable_supported<decompression_settings_type>(rotation_format))
@@ -1765,7 +1838,15 @@ namespace acl
 				// Reconstruct our quaternion W component
 				if (rotation_format != rotation_format8::quatf_full || !decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_full))
 				{
-					if (is_rotation_format_drop_largest_variable_supported<decompression_settings_type>(rotation_format))
+					if (is_rotation_format_mrp_supported<decompression_settings_type>(rotation_format))
+					{
+						if (should_interpolate && decompression_settings_type::get_rotation_normalization_policy() >= rotation_normalization_policy_t::lerp_only)
+							return quat_lerp_from_mrp_stable(sample_as_vec0, sample_as_vec1, interpolation_alpha);
+
+						sample0 = quat_from_mrp_stable(sample_as_vec0);
+						sample1 = quat_from_mrp_stable(sample_as_vec1);
+					}
+					else if (is_rotation_format_drop_largest_variable_supported<decompression_settings_type>(rotation_format))
 					{
 						// Bits [5, 6] of the per sub-track metadata of each segment hold the dropped component
 						const uint32_t dropped_component0 = decode_dropped_component(segment_sampling_context_rotations[0].format_per_track_data[unpack_index] >> 5);

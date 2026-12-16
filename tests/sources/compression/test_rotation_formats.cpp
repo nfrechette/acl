@@ -248,3 +248,158 @@ TEST_CASE("drop largest rotation formats compression", "[compression][formats]")
 	CHECK(errors[2] <= k_precision);
 	CHECK(errors[3] <= k_precision);
 }
+
+TEST_CASE("mrp rotation format names and helpers", "[core][formats]")
+{
+	const rotation_format8 formats[] = { rotation_format8::quatf_mrp_full, rotation_format8::quatf_mrp_variable };
+	for (const rotation_format8 format : formats)
+	{
+		rotation_format8 parsed_format = rotation_format8::quatf_full;
+		CHECK(get_rotation_format(get_rotation_format_name(format), parsed_format));
+		CHECK(parsed_format == format);
+		CHECK(get_rotation_variant(format) == rotation_variant8::quat_mrp);
+	}
+
+	CHECK(get_highest_variant_precision(rotation_variant8::quat_mrp) == rotation_format8::quatf_mrp_full);
+	CHECK(is_rotation_format_full_precision(rotation_format8::quatf_mrp_full));
+	CHECK(!is_rotation_format_variable(rotation_format8::quatf_mrp_full));
+	CHECK(is_rotation_format_variable(rotation_format8::quatf_mrp_variable));
+	CHECK(!is_rotation_format_full_precision(rotation_format8::quatf_mrp_variable));
+
+	// Verify MRP scalar & 4-wide round-trip including exact 180 deg (w = 0) and negative w (|p| > 1)
+	const rtm::quatf test_quats[4] =
+	{
+		rtm::quat_identity(),
+		rtm::quat_from_axis_angle(rtm::vector_normalize3(rtm::vector_set(1.0F, 2.0F, -3.0F)), 1.234F),
+		rtm::quat_set(0.0F, 1.0F, 0.0F, 0.0F),	// Exact 180 deg (w = 0, |p| = 1)
+		rtm::quat_normalize(rtm::quat_set(0.5F, -0.5F, 0.5F, -0.5F)),	// Negative w (|p| > 1)
+	};
+
+	rtm::vector4f mrp_samples[4];
+	for (uint32_t i = 0; i < 4; ++i)
+	{
+		mrp_samples[i] = acl_impl::quat_to_mrp(test_quats[i]);
+		const rtm::quatf rebuilt = acl_impl::quat_from_mrp_stable(mrp_samples[i]);
+		CHECK(rtm::quat_is_normalized(rebuilt, 1.0E-5F));
+		CHECK(get_largest_difference(&test_quats[i], &rebuilt, 1) < 1.0E-5F);
+	}
+
+	rtm::vector4f xxxx, yyyy, zzzz, wwww;
+	RTM_MATRIXF_TRANSPOSE_4X4(mrp_samples[0], mrp_samples[1], mrp_samples[2], mrp_samples[3], xxxx, yyyy, zzzz, wwww);
+	acl_impl::quat_from_mrp_x4(xxxx, yyyy, zzzz, wwww);
+
+	rtm::vector4f out_v[4];
+	RTM_MATRIXF_TRANSPOSE_4X4(xxxx, yyyy, zzzz, wwww, out_v[0], out_v[1], out_v[2], out_v[3]);
+	for (uint32_t i = 0; i < 4; ++i)
+	{
+		const rtm::quatf rebuilt = rtm::vector_to_quat(out_v[i]);
+		CHECK(rtm::quat_is_normalized(rebuilt, 1.0E-5F));
+		CHECK(get_largest_difference(&test_quats[i], &rebuilt, 1) < 1.0E-5F);
+	}
+}
+
+namespace
+{
+	struct mrp_variable_decompression_settings : public default_transform_decompression_settings
+	{
+		ACL_NO_DISCARD static constexpr bool is_rotation_format_supported(rotation_format8 format)
+		{
+			return format == rotation_format8::quatf_mrp_variable;
+		}
+	};
+
+	struct mrp_full_decompression_settings : public default_transform_decompression_settings
+	{
+		ACL_NO_DISCARD static constexpr bool is_rotation_format_supported(rotation_format8 format)
+		{
+			return format == rotation_format8::quatf_mrp_full;
+		}
+	};
+}
+
+TEST_CASE("mrp rotation formats compression", "[compression][formats]")
+{
+	ansi_allocator allocator;
+
+	const track_array_vqvf track_list = make_rotation_test_clip(allocator);
+	const uint32_t num_tracks = track_list.get_num_tracks();
+
+	const rotation_format8 formats[] =
+	{
+		rotation_format8::quatf_mrp_full,
+		rotation_format8::quatf_mrp_variable,
+	};
+
+	for (const rotation_format8 format : formats)
+	{
+		INFO("rotation format: " << get_rotation_format_name(format));
+
+		compression_settings settings = get_default_compression_settings();
+		settings.rotation_format = format;
+
+		output_stats stats;
+		compressed_tracks* tracks = nullptr;
+		REQUIRE(compress_track_list(allocator, track_list, settings, tracks, stats).empty());
+		REQUIRE(tracks != nullptr);
+		CHECK(tracks->is_valid(true).empty());
+		CHECK(tracks->get_version() == compressed_tracks_version16::latest);
+
+		decompression_context<debug_transform_decompression_settings> context;
+		REQUIRE(context.initialize(*tracks));
+
+		const float error = calculate_compression_error(allocator, track_list, context, settings).error;
+		INFO("error: " << error);
+		CHECK(error <= k_precision);
+
+		// Verify decompress_tracks vs decompress_track parity
+		rtm::quatf* rotations_all = allocate_type_array<rtm::quatf>(allocator, size_t(k_num_samples) * num_tracks);
+		rtm::quatf* rotations_single = allocate_type_array<rtm::quatf>(allocator, size_t(k_num_samples) * num_tracks);
+		decompress_rotations<debug_transform_decompression_settings>(*tracks, num_tracks, false, rotations_all);
+		decompress_rotations<debug_transform_decompression_settings>(*tracks, num_tracks, true, rotations_single);
+		CHECK(get_largest_difference(rotations_all, rotations_single, k_num_samples * num_tracks) < 1.0E-5F);
+
+		// Verify specialized single-format decompression settings (static format stripping)
+		rtm::quatf* rotations_spec = allocate_type_array<rtm::quatf>(allocator, size_t(k_num_samples) * num_tracks);
+		rtm::quatf* rotations_spec_single = allocate_type_array<rtm::quatf>(allocator, size_t(k_num_samples) * num_tracks);
+		if (format == rotation_format8::quatf_mrp_variable)
+		{
+			decompress_rotations<mrp_variable_decompression_settings>(*tracks, num_tracks, false, rotations_spec);
+			decompress_rotations<mrp_variable_decompression_settings>(*tracks, num_tracks, true, rotations_spec_single);
+			CHECK(get_largest_difference(rotations_spec, rotations_spec_single, k_num_samples * num_tracks) < 1.0E-5F);
+			// mrp_variable_decompression_settings uses MRP-space interpolation (is_per_track_rounding_supported() == false),
+			// whereas debug_transform_decompression_settings uses quaternion NLERP
+			CHECK(get_largest_difference(rotations_all, rotations_spec, k_num_samples * num_tracks) < 1.0E-3F);
+		}
+		else
+		{
+			decompress_rotations<mrp_full_decompression_settings>(*tracks, num_tracks, false, rotations_spec);
+			decompress_rotations<mrp_full_decompression_settings>(*tracks, num_tracks, true, rotations_spec_single);
+			CHECK(get_largest_difference(rotations_spec, rotations_spec_single, k_num_samples * num_tracks) < 1.0E-5F);
+			CHECK(get_largest_difference(rotations_all, rotations_spec, k_num_samples * num_tracks) < 1.0E-5F);
+		}
+		deallocate_type_array(allocator, rotations_spec_single, size_t(k_num_samples) * num_tracks);
+
+		// Verify interpolated sampling at fractional sample times
+		acl_impl::debug_track_writer writer_all(allocator, track_type8::vqvf, num_tracks);
+		acl_impl::debug_track_writer writer_single(allocator, track_type8::vqvf, num_tracks);
+		for (uint32_t sample_index = 0; sample_index + 1 < k_num_samples; ++sample_index)
+		{
+			const float sample_time = (float(sample_index) + 0.37F) / k_sample_rate;
+			context.seek(sample_time, sample_rounding_policy::none);
+			context.decompress_tracks(writer_all);
+			for (uint32_t track_index = 0; track_index < num_tracks; ++track_index)
+			{
+				context.decompress_track(track_index, writer_single);
+				const rtm::quatf q_all = writer_all.read_vqv(track_index).rotation;
+				const rtm::quatf q_single = writer_single.read_vqv(track_index).rotation;
+				CHECK(rtm::quat_is_normalized(q_all, 1.0E-5F));
+				CHECK(get_largest_difference(&q_all, &q_single, 1) < 1.0E-5F);
+			}
+		}
+
+		deallocate_type_array(allocator, rotations_all, size_t(k_num_samples) * num_tracks);
+		deallocate_type_array(allocator, rotations_single, size_t(k_num_samples) * num_tracks);
+		deallocate_type_array(allocator, rotations_spec, size_t(k_num_samples) * num_tracks);
+		allocator.deallocate(tracks, tracks->get_size());
+	}
+}
