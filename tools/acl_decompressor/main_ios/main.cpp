@@ -107,9 +107,15 @@ int run_ios_app(int argc, char* argv[])
 	if (result != 0)
 		return result;
 
+	const char* home_directory = getenv("HOME");
+	if (home_directory == nullptr)
+	{
+		printf("Failed to read HOME environment variable\n");
+		return -1;
+	}
+
 	char output_directory[1024];
-	std::strcpy(output_directory, getenv("HOME"));
-	std::strcat(output_directory, "/Documents");
+	std::snprintf(output_directory, sizeof(output_directory), "%s/Documents", home_directory);
 
 	// Google Benchmark writes the results as it runs. If the app stops before the end, a partial file remains.
 	// To prevent this, we write to a temporary file and rename it when all the benchmarks are done.
