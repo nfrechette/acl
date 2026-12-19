@@ -267,7 +267,7 @@ void bitset_iter_ref(
 template<class ...args_>
 static void bm_bitset_iter_ref(benchmark::State& state, args_&&... args)
 {
-	const auto args_tuple = std::make_tuple(std::move(args)...);
+	const auto args_tuple = std::make_tuple(std::forward<args_>(args)...);
 	const double bit_set_density = k_bit_set_densities[std::get<0>(args_tuple)];
 	const writer_cost_t writer_cost = std::get<1>(args_tuple);
 
@@ -402,7 +402,7 @@ void bitset_iter_ref_ptr(
 template<class ...args_>
 static void bm_bitset_iter_ref_ptr(benchmark::State& state, args_&&... args)
 {
-	const auto args_tuple = std::make_tuple(std::move(args)...);
+	const auto args_tuple = std::make_tuple(std::forward<args_>(args)...);
 	const double bit_set_density = k_bit_set_densities[std::get<0>(args_tuple)];
 	const writer_cost_t writer_cost = std::get<1>(args_tuple);
 
@@ -505,7 +505,7 @@ void bitset_iter_naive(
 template<class ...args_>
 static void bm_bitset_iter_naive(benchmark::State& state, args_&&... args)
 {
-	const auto args_tuple = std::make_tuple(std::move(args)...);
+	const auto args_tuple = std::make_tuple(std::forward<args_>(args)...);
 	const double bit_set_density = k_bit_set_densities[std::get<0>(args_tuple)];
 	const writer_cost_t writer_cost = std::get<1>(args_tuple);
 
@@ -607,7 +607,7 @@ void bitset_iter_bit_scan_clz(
 template<class ...args_>
 static void bm_bitset_iter_bit_scan_clz(benchmark::State& state, args_&&... args)
 {
-	const auto args_tuple = std::make_tuple(std::move(args)...);
+	const auto args_tuple = std::make_tuple(std::forward<args_>(args)...);
 	const double bit_set_density = k_bit_set_densities[std::get<0>(args_tuple)];
 	const writer_cost_t writer_cost = std::get<1>(args_tuple);
 
@@ -695,7 +695,7 @@ void bitset_iter_bit_scan_ctz_32(
 		while (packed_entry != 0)
 		{
 			// Requires that entries be packed LSB to MSB
-			const uint32_t lowest_set_bit = packed_entry & -packed_entry;
+			const uint32_t lowest_set_bit = packed_entry & (~packed_entry + 1);
 			const uint32_t set_bit_index = acl::count_trailing_zeros(packed_entry);
 
 			// Mask out the bit we just consumed
@@ -713,7 +713,7 @@ void bitset_iter_bit_scan_ctz_32(
 template<class ...args_>
 static void bm_bitset_iter_bit_scan_ctz_32(benchmark::State& state, args_&&... args)
 {
-	const auto args_tuple = std::make_tuple(std::move(args)...);
+	const auto args_tuple = std::make_tuple(std::forward<args_>(args)...);
 	const double bit_set_density = k_bit_set_densities[std::get<0>(args_tuple)];
 	const writer_cost_t writer_cost = std::get<1>(args_tuple);
 
@@ -798,7 +798,7 @@ void bitset_iter_bit_scan_ctz_64(
 		while (packed_entry != 0)
 		{
 			// Requires that entries be packed LSB to MSB
-			const uint64_t lowest_set_bit = packed_entry & -packed_entry;
+			const uint64_t lowest_set_bit = packed_entry & (~packed_entry + 1);
 			const uint32_t set_bit_index = uint32_t(acl::count_trailing_zeros(packed_entry));
 
 			// Mask out the bit we just consumed
@@ -816,7 +816,7 @@ void bitset_iter_bit_scan_ctz_64(
 template<class ...args_>
 static void bm_bitset_iter_bit_scan_ctz_64(benchmark::State& state, args_&&... args)
 {
-	const auto args_tuple = std::make_tuple(std::move(args)...);
+	const auto args_tuple = std::make_tuple(std::forward<args_>(args)...);
 	const double bit_set_density = k_bit_set_densities[std::get<0>(args_tuple)];
 	const writer_cost_t writer_cost = std::get<1>(args_tuple);
 
@@ -973,7 +973,7 @@ void bitset_iter_hybrid_clz(
 template<class ...args_>
 static void bm_bitset_iter_hybrid_clz(benchmark::State& state, args_&&... args)
 {
-	const auto args_tuple = std::make_tuple(std::move(args)...);
+	const auto args_tuple = std::make_tuple(std::forward<args_>(args)...);
 	const double bit_set_density = k_bit_set_densities[std::get<0>(args_tuple)];
 	const writer_cost_t writer_cost = std::get<1>(args_tuple);
 
@@ -1114,7 +1114,7 @@ void bitset_iter_hybrid_ctz(
 			while (packed_entry != 0)
 			{
 				// Requires that entries be packed LSB to MSB
-				const uint32_t lowest_set_bit = packed_entry & -packed_entry;
+				const uint32_t lowest_set_bit = packed_entry & (~packed_entry + 1);
 				const uint32_t set_bit_index = acl::count_trailing_zeros(packed_entry);
 
 				// Mask out the bit we just consumed
@@ -1133,7 +1133,7 @@ void bitset_iter_hybrid_ctz(
 template<class ...args_>
 static void bm_bitset_iter_hybrid_ctz(benchmark::State& state, args_&&... args)
 {
-	const auto args_tuple = std::make_tuple(std::move(args)...);
+	const auto args_tuple = std::make_tuple(std::forward<args_>(args)...);
 	const double bit_set_density = k_bit_set_densities[std::get<0>(args_tuple)];
 	const writer_cost_t writer_cost = std::get<1>(args_tuple);
 
@@ -1440,7 +1440,7 @@ void bitset_iter_batched_switch(
 template<class ...args_>
 static void bm_bitset_iter_batched_switch(benchmark::State& state, args_&&... args)
 {
-	const auto args_tuple = std::make_tuple(std::move(args)...);
+	const auto args_tuple = std::make_tuple(std::forward<args_>(args)...);
 	const double bit_set_density = k_bit_set_densities[std::get<0>(args_tuple)];
 	const writer_cost_t writer_cost = std::get<1>(args_tuple);
 
@@ -3330,7 +3330,7 @@ void bitset_iter_lookup_table(
 template<class ...args_>
 static void bm_bitset_iter_lookup_table(benchmark::State& state, args_&&... args)
 {
-	const auto args_tuple = std::make_tuple(std::move(args)...);
+	const auto args_tuple = std::make_tuple(std::forward<args_>(args)...);
 	const double bit_set_density = k_bit_set_densities[std::get<0>(args_tuple)];
 	const writer_cost_t writer_cost = std::get<1>(args_tuple);
 
