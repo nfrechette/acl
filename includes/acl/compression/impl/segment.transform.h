@@ -33,6 +33,7 @@
 #include "acl/compression/impl/clip_context.h"
 #include "acl/compression/impl/compression_stats.h"
 
+#include <algorithm>
 #include <cstdint>
 
 ACL_IMPL_FILE_PRAGMA_PUSH
@@ -44,23 +45,56 @@ namespace acl
 	namespace acl_impl
 	{
 		//////////////////////////////////////////////////////////////////////////
-		// This algorithm is simple in nature. Its primary aim is to avoid having
-		// the last segment being partial if multiple segments are present.
-		// The extra samples from the last segment will be redistributed evenly
-		// starting with the first segment.
-		// As such, in order to quickly find which segment contains a particular sample
-		// you can simply divide the number of samples by the number of segments to get
-		// the floored value of number of samples per segment. This guarantees an accurate estimate.
-		// You can then query the segment start index by dividing the desired sample index
-		// with the floored value. If the sample isn't in the current segment, it will live in one of its neighbors.
-		// TODO: Can we provide a tighter guarantee?
+		// Computes the number of segments for a clip with more than max_num_samples samples.
+		// Picks the segment count closest to num_samples / ideal_num_samples while keeping
+		// every segment at or below max_num_samples and preserving the decompression lookup
+		// invariant: (num_samples % num_segments) <= 2 * (num_samples / num_segments).
+		// See decompression.transform.h for the segment lookup loop.
+		//////////////////////////////////////////////////////////////////////////
+		inline uint32_t compute_num_segments(uint32_t num_samples, uint32_t ideal_num_samples, uint32_t max_num_samples)
+		{
+			ACL_ASSERT(num_samples > max_num_samples, "Expected num_samples > max_num_samples");
+			ACL_ASSERT(ideal_num_samples >= 8U && ideal_num_samples <= max_num_samples, "Invalid segment settings");
+
+			// Smallest segment count that keeps every segment at or below max_num_samples (always >= 2)
+			const uint32_t min_num_segments = ((num_samples - 1U) / max_num_samples) + 1U;
+			const uint32_t nearest_num_segments = (num_samples + (ideal_num_samples / 2U)) / ideal_num_samples;
+			uint32_t num_segments = std::max<uint32_t>(min_num_segments, nearest_num_segments);
+
+			// Keep the decompression lookup invariant: remainder <= 2 * (num_samples / num_segments)
+			const uint32_t approx_num_samples = num_samples / num_segments;
+			const uint32_t remainder = num_samples % num_segments;
+			if (remainder > 2U * approx_num_samples)
+			{
+				const uint32_t floored_num_segments = num_samples / ideal_num_samples;
+				if (floored_num_segments >= min_num_segments && (num_samples % floored_num_segments) <= 2U * (num_samples / floored_num_segments))
+				{
+					num_segments = floored_num_segments;
+				}
+				else
+				{
+					// Fall back to the largest segment count with the same floored segment size;
+					// its remainder is strictly less than approx_num_samples.
+					num_segments = num_samples / approx_num_samples;
+				}
+			}
+
+			ACL_ASSERT(num_segments >= 2U, "Expected at least 2 segments");
+			ACL_ASSERT(((num_samples + num_segments - 1U) / num_segments) <= max_num_samples, "Segment exceeds max_num_samples");
+			ACL_ASSERT((num_samples % num_segments) <= 2U * (num_samples / num_segments), "Decompression segment lookup invariant violated");
+			return num_segments;
+		}
+
+		//////////////////////////////////////////////////////////////////////////
+		// Splits num_samples evenly across segments of size base or base + 1, with the
+		// larger segments first. To find the segment of a sample during decompression,
+		// divide num_samples by num_segments to get the floored segment size, then divide
+		// the sample index by that value and search the 4-entry window around it.
 		//
-		// If the number of samples is lesser than or equal to the max number of samples, we have a single
-		// segment (or none). No segmenting is performed.
+		// If num_samples is less than or equal to max_num_samples, the clip stays a single
+		// segment and this function returns nullptr.
 		//
-		// This function returns the number of samples per segment, the number of estimated segments
-		// which have might have had samples, and the number of samples used. Use the estimated value to free
-		// the allocated buffer.
+		// Use out_num_estimated_segments to free the returned buffer.
 		//////////////////////////////////////////////////////////////////////////
 		inline uint32_t* split_samples_per_segment(iallocator& allocator, uint32_t num_samples, const compression_segmenting_settings& settings, uint32_t& out_num_estimated_segments, uint32_t& out_num_segments)
 		{
@@ -71,58 +105,15 @@ namespace acl
 				return nullptr;
 			}
 
-			// Estimate how many segments we need if each one had the ideal amount
-			const uint32_t num_estimated_segments = (num_samples + settings.ideal_num_samples - 1) / settings.ideal_num_samples;
+			const uint32_t num_segments = compute_num_segments(num_samples, settings.ideal_num_samples, settings.max_num_samples);
+			uint32_t* num_samples_per_segment = allocate_type_array<uint32_t>(allocator, num_segments);
 
-			// This is the highest number of samples we can contain if each segment has the ideal amount
-			const uint32_t max_num_samples = num_estimated_segments * settings.ideal_num_samples;
+			const uint32_t base_num_samples = num_samples / num_segments;
+			const uint32_t num_extra_samples = num_samples % num_segments;
+			for (uint32_t segment_index = 0; segment_index < num_segments; ++segment_index)
+				num_samples_per_segment[segment_index] = base_num_samples + (segment_index < num_extra_samples ? 1U : 0U);
 
-			// Allocate our buffer and initialize it with the ideal number of samples per segment
-			uint32_t* num_samples_per_segment = allocate_type_array<uint32_t>(allocator, num_estimated_segments);
-			std::fill(num_samples_per_segment, num_samples_per_segment + num_estimated_segments, settings.ideal_num_samples);
-
-			const uint32_t last_segment_index = num_estimated_segments - 1;
-
-			// Number of segments might change if we re-balance below
-			uint32_t num_segments = num_estimated_segments;
-
-			// Calculate how many samples our last segment actually contains
-			const uint32_t num_last_segment_samples = settings.ideal_num_samples - (max_num_samples - num_samples);
-			ACL_ASSERT(num_last_segment_samples != 0, "Last segment should never be empty");
-
-			// Update our last segment with its true value
-			num_samples_per_segment[last_segment_index] = num_last_segment_samples;
-
-			// How much slack is allowed within a segment if we exceed the ideal number of samples
-			const uint32_t slack_per_segment = settings.max_num_samples - settings.ideal_num_samples;
-
-			// How much slack we have if we exclude the last segment
-			const uint32_t total_slack_present = last_segment_index * slack_per_segment;
-
-			// Check if we need to re-balance the last segment
-			// We'll re-balance the last segment by spreading it over the ones preceding it if enough slack is present.
-			if (total_slack_present >= num_last_segment_samples)
-			{
-				// Enough segments to distribute the leftover samples of the last segment
-				while (num_samples_per_segment[last_segment_index] != 0)
-				{
-					for (uint32_t segment_index = 0; segment_index < last_segment_index; ++segment_index)
-					{
-						if (num_samples_per_segment[last_segment_index] == 0)
-							break;	// No more samples to distribute, we are done
-
-						num_samples_per_segment[segment_index]++;
-						num_samples_per_segment[last_segment_index]--;
-					}
-				}
-
-				// Last segment is no longer needed, we re-balanced its samples into the other segments
-				num_segments--;
-			}
-
-			ACL_ASSERT(num_segments != 1, "Expected a number of segments greater than 1.");
-
-			out_num_estimated_segments = num_estimated_segments;
+			out_num_estimated_segments = num_segments;
 			out_num_segments = num_segments;
 			return num_samples_per_segment;
 		}
