@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Transform tracks
+
+*  Improve segment balance in transform compression: `split_samples_per_segment` now picks the nearest segment count to `ideal_num_samples` instead of a merge of the last segment, while it keeps every segment at or below `max_num_samples` and preserves the decompression lookup bound. Clips whose sample count is a multiple of `ideal_num_samples` now split cleanly (for example, 48 samples into 3 segments of 16 samples instead of 2 segments of 24 samples)
+*  Select the ideal segment length per clip from `{10, 12, 16, 20, 24}` before quantization by a comparison of the fixed per-segment metadata cost against the estimated animated bit cost from segment ranges and rigid shell error tolerances. The compressed binary format does not change
+
 ### Platforms and build
 
 *  Add MinGW-w64 to `make.py` with `-compiler mingw`: the GCC or Clang of the MinGW environment in the `PATH` compiles the code, with the Ninja generator. CI builds and tests MinGW-w64 GCC (x86, x64) and Clang (x64) in MSYS2

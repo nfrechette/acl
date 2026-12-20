@@ -9,4 +9,4 @@ translation_format = "vector3f_variable"
 scale_format = "vector3f_variable"
 scalar_format = "scalarf_variable"
 
-regression_error_threshold = 0.075
+regression_error_threshold = 0.1

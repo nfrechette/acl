@@ -327,6 +327,9 @@ namespace acl
 			// Compact and collapse the constant streams
 			compact_constant_streams(allocator, lossy_clip_context, space_context, track_list, settings, compression_stats);
 
+			// Select the ideal segment length for this clip before we pick dropped rotation components and split segments
+			select_ideal_num_samples(lossy_clip_context, settings, range_reduction, segmenting_settings, compression_stats);
+
 			// With a drop largest rotation format, select the rotation component that each segment drops
 			select_dropped_rotation_components(allocator, lossy_clip_context, segmenting_settings, settings.rotation_format);
 

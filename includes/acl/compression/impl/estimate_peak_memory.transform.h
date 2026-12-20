@@ -40,6 +40,7 @@
 #include "acl/compression/transform_space.h"
 #include "acl/compression/impl/bit_rate_policies.transform.h"
 #include "acl/compression/impl/rigid_shell_utils.h"
+#include "acl/compression/impl/segment.transform.h"
 #include "acl/compression/impl/segment_context.h"
 #include "acl/compression/impl/topology_metadata.h"
 #include "acl/compression/impl/track_bit_rate_database.h"
@@ -153,38 +154,27 @@ namespace acl
 		{
 			uint32_t num_segments = 1;
 			uint32_t num_estimated_segments = 0;
-			uint32_t num_first_segment_samples = 0;		// The first segment has the most samples
+			uint32_t base_num_samples = 0;
+			uint32_t num_extra_samples = 0;
+			uint32_t max_segment_samples = 0;
 		};
 
 		inline estimate_segments_t estimate_segments(uint32_t num_samples, const compression_segmenting_settings& settings)
 		{
 			estimate_segments_t result;
-			result.num_first_segment_samples = num_samples;
+			result.base_num_samples = num_samples;
+			result.max_segment_samples = num_samples;
 
 			if (num_samples <= settings.max_num_samples)
 				return result;	// A single segment
 
-			const uint32_t num_estimated_segments = (num_samples + settings.ideal_num_samples - 1) / settings.ideal_num_samples;
-			const uint32_t max_num_samples = num_estimated_segments * settings.ideal_num_samples;
-			const uint32_t num_last_segment_samples = settings.ideal_num_samples - (max_num_samples - num_samples);
-			const uint32_t slack_per_segment = settings.max_num_samples - settings.ideal_num_samples;
-			const uint32_t total_slack_present = (num_estimated_segments - 1) * slack_per_segment;
-
-			result.num_estimated_segments = num_estimated_segments;
-
-			if (total_slack_present >= num_last_segment_samples)
-			{
-				// The other segments receive the samples of the last segment, the first segments receive the most
-				const uint32_t num_receiving_segments = num_estimated_segments - 1;
-				result.num_segments = num_receiving_segments;
-				result.num_first_segment_samples = settings.ideal_num_samples + ((num_last_segment_samples + num_receiving_segments - 1) / num_receiving_segments);
-			}
-			else
-			{
-				result.num_segments = num_estimated_segments;
-				result.num_first_segment_samples = settings.ideal_num_samples;
-			}
-
+			const uint32_t num_segments = compute_num_segments(num_samples, settings.ideal_num_samples, settings.max_num_samples);
+			result.num_segments = num_segments;
+			result.num_estimated_segments = num_segments;
+			result.base_num_samples = num_samples / num_segments;
+			result.num_extra_samples = num_samples % num_segments;
+			// select_ideal_num_samples(..) can pick a longer segment length up to max_num_samples
+			result.max_segment_samples = std::min<uint32_t>(num_samples, settings.max_num_samples);
 			return result;
 		}
 
@@ -295,28 +285,35 @@ namespace acl
 
 			const bool include_contributing_error = settings.enable_database_support || settings.keyframe_stripping.is_enabled() || settings.metadata.include_contributing_error;
 
-			// Without a variable format, compression does not split the clip into segments
+			// Without a variable format, compression does not split the clip into segments.
+			// With a variable format, select_ideal_num_samples(..) can pick down to k_min_segment_length_candidate,
+			// which gives the largest segment count and the largest peak memory.
 			compression_segmenting_settings segmenting_settings;
 			if (!is_any_variable)
 			{
 				segmenting_settings.ideal_num_samples = 0xFFFFFFFF;
 				segmenting_settings.max_num_samples = 0xFFFFFFFF;
 			}
+			else
+			{
+				segmenting_settings.ideal_num_samples = k_min_segment_length_candidate;
+			}
 
 			estimate_segments_t segments = estimate_segments(num_samples, segmenting_settings);
 
 			// The looping optimization can remove the last sample, see 'optimize_looping'
-			// With one sample less, the clip can have fewer segments with more samples, we use the largest values
+			// With one sample less, a single-segment clip can have up to max_num_samples samples
 			if (settings.optimize_loops && desc.looping_policy != sample_looping_policy::wrap && num_samples > 1)
 			{
 				const estimate_segments_t wrap_segments = estimate_segments(num_samples - 1, segmenting_settings);
-				segments.num_segments = std::max<uint32_t>(segments.num_segments, wrap_segments.num_segments);
-				segments.num_estimated_segments = std::max<uint32_t>(segments.num_estimated_segments, wrap_segments.num_estimated_segments);
-				segments.num_first_segment_samples = std::max<uint32_t>(segments.num_first_segment_samples, wrap_segments.num_first_segment_samples);
+				if (wrap_segments.num_segments > segments.num_segments)
+					segments = wrap_segments;
+				else
+					segments.max_segment_samples = std::max<uint32_t>(segments.max_segment_samples, wrap_segments.max_segment_samples);
 			}
 
 			const uint32_t num_segments = segments.num_segments;
-			const uint32_t num_first_segment_samples = segments.num_first_segment_samples;
+			const uint32_t max_segment_samples = segments.max_segment_samples;
 
 			// Without a known depth, the hierarchy is a single chain of transforms
 			const uint32_t max_depth = desc.max_hierarchy_depth == k_unknown_hierarchy_depth ? (num_transforms - 1) : desc.max_hierarchy_depth;
@@ -366,8 +363,9 @@ namespace acl
 				segment_streams_size = 0;
 				segment_streams_size += sizeof(segment_context) * num_segments;
 				segment_streams_size += sizeof(transform_streams) * num_transforms * size_t(num_segments);
-				// The first segment has the most samples
-				segment_streams_size += estimate_transform_streams_size(num_first_segment_samples) * num_transforms * size_t(num_segments);
+				const size_t extra_segment_streams_size = estimate_transform_streams_size(segments.base_num_samples + 1U) * segments.num_extra_samples;
+				const size_t base_segment_streams_size = estimate_transform_streams_size(segments.base_num_samples) * (num_segments - segments.num_extra_samples);
+				segment_streams_size += (extra_segment_streams_size + base_segment_streams_size) * num_transforms;
 			}
 
 			// Phase 2: the split into segments, the lossy clip context and the segments have every sample
@@ -398,11 +396,11 @@ namespace acl
 			quantization_size += contributing_error_size;
 
 			// Without a variable format, the database is not used, see 'get_bit_rate_database_num_samples'
-			const uint32_t num_database_samples = is_any_variable ? num_first_segment_samples : 0;
+			const uint32_t num_database_samples = is_any_variable ? max_segment_samples : 0;
 			quantization_size += track_bit_rate_database::get_required_size(num_transforms, num_database_samples, true);
 
 			// A quantized stream replaces each stream, the old stream lives until the new one is complete
-			quantization_size += 2 * track_stream::get_required_size(num_first_segment_samples, sizeof(rtm::vector4f));
+			quantization_size += 2 * track_stream::get_required_size(max_segment_samples, sizeof(rtm::vector4f));
 
 			if (include_contributing_error)
 				quantization_size += 2 * sizeof(rtm::vqvf) * num_transforms;			// Lossy transforms at the start and the end
@@ -442,7 +440,7 @@ namespace acl
 				{
 					// See 'initialize_v1'
 					quantization_size += 2 * sizeof(rtm::vqvf) * num_transforms;
-					quantization_size += 2 * metric_transform_size * num_transforms * size_t(num_first_segment_samples);
+					quantization_size += 2 * metric_transform_size * num_transforms * size_t(max_segment_samples);
 					quantization_size += 2 * metric_transform_size * num_transforms;
 				}
 			}
