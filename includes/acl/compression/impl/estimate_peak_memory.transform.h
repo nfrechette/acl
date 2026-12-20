@@ -173,7 +173,8 @@ namespace acl
 			result.num_estimated_segments = num_segments;
 			result.base_num_samples = num_samples / num_segments;
 			result.num_extra_samples = num_samples % num_segments;
-			result.max_segment_samples = result.base_num_samples + (result.num_extra_samples > 0U ? 1U : 0U);
+			// select_ideal_num_samples(..) can pick a longer segment length up to max_num_samples
+			result.max_segment_samples = std::min<uint32_t>(num_samples, settings.max_num_samples);
 			return result;
 		}
 
@@ -284,12 +285,18 @@ namespace acl
 
 			const bool include_contributing_error = settings.enable_database_support || settings.keyframe_stripping.is_enabled() || settings.metadata.include_contributing_error;
 
-			// Without a variable format, compression does not split the clip into segments
+			// Without a variable format, compression does not split the clip into segments.
+			// With a variable format, select_ideal_num_samples(..) can pick down to k_min_segment_length_candidate,
+			// which gives the largest segment count and the largest peak memory.
 			compression_segmenting_settings segmenting_settings;
 			if (!is_any_variable)
 			{
 				segmenting_settings.ideal_num_samples = 0xFFFFFFFF;
 				segmenting_settings.max_num_samples = 0xFFFFFFFF;
+			}
+			else
+			{
+				segmenting_settings.ideal_num_samples = k_min_segment_length_candidate;
 			}
 
 			estimate_segments_t segments = estimate_segments(num_samples, segmenting_settings);
