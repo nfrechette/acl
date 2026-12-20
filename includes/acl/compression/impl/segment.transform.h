@@ -282,8 +282,7 @@ namespace acl
 								const rtm::vector4f sample = bone_stream.rotations.get_raw_sample<rtm::vector4f>(sample_offset + sample_index);
 								vmin = rtm::vector_min(vmin, sample);
 								vmax = rtm::vector_max(vmax, sample);
-								if (is_drop_largest)
-									vmin_abs = rtm::vector_min(vmin_abs, rtm::vector_abs(sample));
+								vmin_abs = rtm::vector_min(vmin_abs, rtm::vector_abs(sample));
 							}
 
 							sample_offset += segment_num_samples;
@@ -291,19 +290,19 @@ namespace acl
 							float seg_ext[4];
 							rtm::vector_store(rtm::vector_sub(vmax, vmin), seg_ext);
 
+							float min_abs[4];
+							rtm::vector_store(vmin_abs, min_abs);
+
 							uint32_t dropped_component = 3U;
-							float dropped_min_abs = 1.0F;
 							if (is_drop_largest)
 							{
-								float min_abs[4];
-								rtm::vector_store(vmin_abs, min_abs);
 								for (uint32_t component = 0; component < 3U; ++component)
 								{
 									if (min_abs[component] > min_abs[dropped_component])
 										dropped_component = component;
 								}
-								dropped_min_abs = rtm::scalar_max(min_abs[dropped_component], 0.1F);
 							}
+							const float dropped_min_abs = rtm::scalar_max(min_abs[dropped_component], 0.1F);
 
 							float max_seg_ext = 0.0F;
 							float max_clip_ext = 0.0F;
