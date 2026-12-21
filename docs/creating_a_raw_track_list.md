@@ -138,6 +138,16 @@ Sometimes it is desirable to re-order the bones being outputted or strip them al
 
 *Note that each `output_index` needs to be unique and there can be no gaps. If **20** bones are outputted, the indices must run from **[0 .. 20)**.*
 
+### Stripped tracks that add to the error
+
+A transform track with `output_index` set to `k_invalid_track_index` is a stripped track: the compressed output does not contain it. Compression still uses the track in the error metric. ACL measures the stripped track in object space with its raw local transform and the compressed transforms of its parents. Thus the `shell_distance` and `precision` of a stripped track set the precision of its parents.
+
+You can use a stripped track as an **error-only track** for a transform that the runtime calculates on demand. Examples are sockets, attach points, and bones that an IK system adds. Add the transform to the raw track list with `output_index` set to `k_invalid_track_index`. Set its `parent_index`, `shell_distance`, and `precision`. The compressed data does not store the track, and compression keeps sufficient precision on its parents.
+
+If a stripped track has children in the output, compression combines them with its raw local transform.
+
+*Limitation: ACL measures a stripped track with its raw local transform. The runtime can calculate that local transform from other decompressed tracks, as Unreal Engine does for a virtual bone. In that case, the error at runtime can be larger than the error that ACL measures.*
+
 ## Compressing morph target blend weights
 
 Curves that drive a morph target (aka blend shape) are not ordinary and require special consideration. They ultimately drive an object space mesh deformation and as such we can leverage that information to reduce the memory footprint and simplify the task of choosing a suitable `precision` value.
