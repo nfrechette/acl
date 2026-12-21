@@ -101,7 +101,9 @@ namespace acl
 		/// The track output index. When writing out the compressed data stream, this index
 		/// will be used instead of the track index. This allows custom reordering for things
 		/// like LOD sorting or skeleton remapping. A value of `k_invalid_track_index` will strip the track
-		/// from the compressed data stream. Output indices must be unique and contiguous.
+		/// from the compressed data stream. A stripped track still adds to the error of its parents:
+		/// ACL measures it in object space with its raw local transform and the compressed transforms
+		/// of its parents. Output indices must be unique and contiguous.
 		uint32_t output_index = k_invalid_track_index;
 
 		/// The index of the parent transform track or `k_invalid_track_index` if it has no parent.

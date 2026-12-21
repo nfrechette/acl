@@ -51,6 +51,8 @@ const track_error error = calculate_compression_error(allocator, raw_tracks, con
 const track_error additive_error = calculate_compression_error(allocator, raw_tracks, context, settings, transform_base);
 ```
 
+A stripped transform track still adds to the error of its parents in `calculate_compression_error` and in compression. See [stripped tracks that add to the error](creating_a_raw_track_list.md#stripped-tracks-that-add-to-the-error).
+
 [Pre-processing](pre_processing_raw_tracks.md) uses the same settings: `pre_process_settings_t::transform_runtime_type`, `custom_transform_adapter`, and `transform_metric`. Use the same values for pre-processing and compression.
 
 ## Implementing your own runtime transform type
