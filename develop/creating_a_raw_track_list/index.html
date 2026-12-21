@@ -644,6 +644,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Re-ordering or stripping bones">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#stripped-tracks-that-add-to-the-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stripped tracks that add to the error
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4077,6 +4094,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Re-ordering or stripping bones">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#stripped-tracks-that-add-to-the-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stripped tracks that add to the error
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4223,6 +4257,11 @@
 <h2 id="re-ordering-or-stripping-bones">Re-ordering or stripping bones<a class="headerlink" href="#re-ordering-or-stripping-bones" title="Permanent link">&para;</a></h2>
 <p>Sometimes it is desirable to re-order the bones being outputted or strip them altogether. This could be to facilitate LOD support or various forms of skeleton changes without needing to re-import the clips. This is easily achieved by setting the desired <code>output_index</code> on each <code>track_desc_transformf</code> contained in a <code>track_vqvf</code>, a <code>track_vqsf</code>, or a <code>track_vqf</code>. The default value is the track index. You can use <code>k_invalid_track_index</code> to strip the track from the final compressed output.</p>
 <p><em>Note that each <code>output_index</code> needs to be unique and there can be no gaps. If </em><em>20</em><em> bones are outputted, the indices must run from </em><em>[0 .. 20)</em><em>.</em></p>
+<h3 id="stripped-tracks-that-add-to-the-error">Stripped tracks that add to the error<a class="headerlink" href="#stripped-tracks-that-add-to-the-error" title="Permanent link">&para;</a></h3>
+<p>A transform track with <code>output_index</code> set to <code>k_invalid_track_index</code> is a stripped track: the compressed output does not contain it. Compression still uses the track in the error metric. ACL measures the stripped track in object space with its raw local transform and the compressed transforms of its parents. Thus the <code>shell_distance</code> and <code>precision</code> of a stripped track set the precision of its parents.</p>
+<p>You can use a stripped track as an <strong>error-only track</strong> for a transform that the runtime calculates on demand. Examples are sockets, attach points, and bones that an IK system adds. Add the transform to the raw track list with <code>output_index</code> set to <code>k_invalid_track_index</code>. Set its <code>parent_index</code>, <code>shell_distance</code>, and <code>precision</code>. The compressed data does not store the track, and compression keeps sufficient precision on its parents.</p>
+<p>If a stripped track has children in the output, compression combines them with its raw local transform.</p>
+<p><em>Limitation: ACL measures a stripped track with its raw local transform. The runtime can calculate that local transform from other decompressed tracks, as Unreal Engine does for a virtual bone. In that case, the error at runtime can be larger than the error that ACL measures.</em></p>
 <h2 id="compressing-morph-target-blend-weights">Compressing morph target blend weights<a class="headerlink" href="#compressing-morph-target-blend-weights" title="Permanent link">&para;</a></h2>
 <p>Curves that drive a morph target (aka blend shape) are not ordinary and require special consideration. They ultimately drive an object space mesh deformation and as such we can leverage that information to reduce the memory footprint and simplify the task of choosing a suitable <code>precision</code> value.</p>
 <p>If you have access to the morph target deformation information, you can calculate the largest vertex displacement for a given curve. Once you have that value, use a morph target deformation precision value such as <strong>0.1 mm</strong> and use the maximum vertex displacement to calculate the desired blend weight <code>precision</code> value like this:</p>
