@@ -2427,14 +2427,16 @@ namespace acl
 				// 255: if the track is constant/default for the whole clip
 				const transform_bit_rates bone_bit_rates = context.bit_rate_per_bone[transform_index];
 
-				if (bone_bit_rates.rotation == k_invalid_bit_rate && bone_bit_rates.translation == k_invalid_bit_rate && bone_bit_rates.scale == k_invalid_bit_rate)
+				const bool is_stripped = context.bone_streams[transform_index].is_stripped_from_output();
+				const bool is_all_constant = bone_bit_rates.rotation == k_invalid_bit_rate && bone_bit_rates.translation == k_invalid_bit_rate && bone_bit_rates.scale == k_invalid_bit_rate;
+				if (is_stripped || is_all_constant)
 				{
 #if ACL_IMPL_DEBUG_VARIABLE_QUANTIZATION >= ACL_IMPL_DEBUG_LEVEL_BASIC_INFO
 					const float transform_precision = context.metadata[transform_index].precision;
 					const float error = calculate_max_error_at_bit_rate_local(context, transform_index, error_scan_stop_condition::until_end_of_segment);
-					printf("%8u: Best bit rates: [%3u, %3u, %3u](  0) @ %.4f%s (all constant)\n",
+					printf("%8u: Best bit rates: [%3u, %3u, %3u](  0) @ %.4f%s (%s)\n",
 						transform_index, bone_bit_rates.rotation, bone_bit_rates.translation, bone_bit_rates.scale,
-						error, error < transform_precision ? "" : " (too high)");
+						error, error < transform_precision ? "" : " (too high)", is_stripped ? "stripped" : "all constant");
 #endif
 
 					// Update our cached transforms using our existing bit rate
@@ -2442,7 +2444,7 @@ namespace acl
 					if (segment_needs_scale_clamp)
 						update_cached_transforms_v2(context, policy, transform_index, critical_transform_indices, critical_chain_child_indices, num_critical_transforms, cached_transforms_lossy_clamped, context.transform_has_clamped_scale[transform_index]);
 
-					continue;	// Every track bit rate is constant/default, nothing else to do
+					continue;	// Every track bit rate is constant/default, or the transform is stripped, nothing else to do
 				}
 
 				transform_bit_rates best_bit_rates = bone_bit_rates;

@@ -1105,6 +1105,39 @@ TEST_CASE("the bit rate search uses the raw value of a stripped track", "[compre
 	CHECK(float(compressed_sizes[1]) <= float(compressed_sizes[0]) * 1.05F);
 }
 
+TEST_CASE("the bit rate search skips animated stripped tracks and keeps their raw transforms in ancestor chains", "[compression][transform]")
+{
+	ansi_allocator allocator;
+
+	const float precision = 0.01F;
+	const float noise_angle = 0.05F;
+	const uint32_t none = k_invalid_track_index;
+
+	// Track 0 is an animated stripped root. Its raw transform still combines with tracks 1 and 2.
+	// Track 3 is an animated stripped leaf far from track 2. It must stay in the critical set of its ancestors.
+	const constant_test_transform transforms[] =
+	{
+		{ none, precision, 3.0F, rtm::vqv_set(rtm::quat_from_axis_angle(rtm::vector_set(0.0F, 1.0F, 0.0F), 0.5F), rtm::vector_set(10.0F, 20.0F, 30.0F), rtm::vector_set(1.0F)), noise_angle },
+		{ 0, precision, 3.0F, rtm::vqv_set(rtm::quat_identity(), rtm::vector_set(0.0F, 50.0F, 0.0F), rtm::vector_set(1.0F)), noise_angle },
+		{ 1, precision, 3.0F, rtm::vqv_set(rtm::quat_identity(), rtm::vector_set(0.0F, 30.0F, 0.0F), rtm::vector_set(1.0F)), noise_angle },
+		{ 2, precision, 3.0F, rtm::vqv_set(rtm::quat_identity(), rtm::vector_set(0.0F, 200.0F, 0.0F), rtm::vector_set(1.0F)), noise_angle },
+	};
+
+	track_array_vqvf track_list = make_constant_test_clip(allocator, transforms, 4);
+	track_list[0].get_description().output_index = k_invalid_track_index;
+	track_list[1].get_description().output_index = 0;
+	track_list[2].get_description().output_index = 1;
+	track_list[3].get_description().output_index = k_invalid_track_index;
+
+	const compression_settings settings = get_default_compression_settings();
+	compressed_tracks* tracks = compress(allocator, track_list, settings, nullptr, additive_clip_format8::none);
+
+	const float error = measure_error(allocator, track_list, *tracks, settings, nullptr, additive_clip_format8::none);
+	CHECK(error <= precision);
+
+	allocator.deallocate(tracks, tracks->get_size());
+}
+
 TEST_CASE("small and zero scales do not hide errors between frames or during cross-blends", "[compression][transform]")
 {
 	ansi_allocator allocator;

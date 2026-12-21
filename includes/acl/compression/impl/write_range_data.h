@@ -65,6 +65,9 @@ namespace acl
 			const segment_context& segment = clip.segments[0];
 			for (const transform_streams& bone_stream : segment.const_bone_iterator())
 			{
+				if (bone_stream.is_stripped_from_output())
+					continue;
+
 				if (!bone_stream.is_rotation_constant)
 					range_data_size += rotation_size;
 

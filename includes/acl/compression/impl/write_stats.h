@@ -103,6 +103,9 @@ namespace acl
 
 			for (const transform_streams& bone_stream : segment.const_bone_iterator())
 			{
+				if (bone_stream.is_stripped_from_output())
+					continue;
+
 				const uint8_t rotation_bit_rate = bone_stream.rotations.get_bit_rate();
 				if (rotation_bit_rate != k_invalid_bit_rate)
 					bit_rate_counts[rotation_bit_rate]++;
