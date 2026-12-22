@@ -62,9 +62,11 @@ namespace acl
 				return unpack_vector4_128(ptr);
 			case rotation_format8::quatf_drop_w_full:
 			case rotation_format8::quatf_drop_largest_full:
+			case rotation_format8::quatf_mrp_full:
 				return unpack_vector3_96_unsafe(ptr);
 			case rotation_format8::quatf_drop_w_variable:
 			case rotation_format8::quatf_drop_largest_variable:
+			case rotation_format8::quatf_mrp_variable:
 				ACL_ASSERT(bit_rate != k_invalid_bit_rate, "Invalid bit rate!");
 				if (is_constant_bit_rate(bit_rate))
 				{
@@ -134,6 +136,9 @@ namespace acl
 			case rotation_format8::quatf_drop_largest_variable:
 				// The transform stream of the segment holds the index of the dropped component
 				return quat_restore_dropped_component(quat_normalize_stable(quat_from_positive_w_stable(rotation)), dropped_component);
+			case rotation_format8::quatf_mrp_full:
+			case rotation_format8::quatf_mrp_variable:
+				return quat_from_mrp_stable(rotation);
 			default:
 				ACL_ASSERT(false, "Invalid or unsupported rotation format: " ACL_ASSERT_STRING_FORMAT_SPECIFIER, get_rotation_format_name(format));
 				return rtm::quat_identity();
@@ -250,10 +255,12 @@ namespace acl
 			case rotation_format8::quatf_full:
 			case rotation_format8::quatf_drop_w_full:
 			case rotation_format8::quatf_drop_largest_full:
+			case rotation_format8::quatf_mrp_full:
 				packed_rotation = rotation;
 				break;
 			case rotation_format8::quatf_drop_w_variable:
 			case rotation_format8::quatf_drop_largest_variable:
+			case rotation_format8::quatf_mrp_variable:
 			default:
 				ACL_ASSERT(false, "Invalid or unsupported rotation format: " ACL_ASSERT_STRING_FORMAT_SPECIFIER, get_rotation_format_name(desired_format));
 				packed_rotation = rtm::vector_zero();

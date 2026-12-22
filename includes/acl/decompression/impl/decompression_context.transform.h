@@ -151,7 +151,9 @@ namespace acl
 				+ int32_t(decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_drop_w_full))
 				+ int32_t(decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_drop_w_variable))
 				+ int32_t(decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_drop_largest_full))
-				+ int32_t(decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_drop_largest_variable));
+				+ int32_t(decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_drop_largest_variable))
+				+ int32_t(decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_mrp_full))
+				+ int32_t(decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_mrp_variable));
 		}
 
 		// Returns the statically known rotation format supported if we only support one, otherwise we return the input value
@@ -167,7 +169,9 @@ namespace acl
 					: (decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_drop_w_full) ? rotation_format8::quatf_drop_w_full
 						: (decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_drop_w_variable) ? rotation_format8::quatf_drop_w_variable
 							: (decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_drop_largest_full) ? rotation_format8::quatf_drop_largest_full
-								: rotation_format8::quatf_drop_largest_variable))));
+								: (decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_drop_largest_variable) ? rotation_format8::quatf_drop_largest_variable
+									: (decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_mrp_full) ? rotation_format8::quatf_mrp_full
+										: rotation_format8::quatf_mrp_variable))))));
 		}
 
 		// Returns true if the rotation format stores three components with a variable bit rate and the decompression settings support it
@@ -175,7 +179,16 @@ namespace acl
 		constexpr bool is_rotation_format_variable_supported(rotation_format8 format)
 		{
 			return (format == rotation_format8::quatf_drop_w_variable && decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_drop_w_variable))
-				|| (format == rotation_format8::quatf_drop_largest_variable && decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_drop_largest_variable));
+				|| (format == rotation_format8::quatf_drop_largest_variable && decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_drop_largest_variable))
+				|| (format == rotation_format8::quatf_mrp_variable && decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_mrp_variable));
+		}
+
+		// Returns true if the rotation format uses Modified Rodrigues Parameters and the decompression settings support it
+		template<class decompression_settings_type>
+		constexpr bool is_rotation_format_mrp_supported(rotation_format8 format)
+		{
+			return (format == rotation_format8::quatf_mrp_variable && decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_mrp_variable))
+				|| (format == rotation_format8::quatf_mrp_full && decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_mrp_full));
 		}
 
 		// Returns true if the rotation format is quatf_drop_largest_variable and the decompression settings support it
