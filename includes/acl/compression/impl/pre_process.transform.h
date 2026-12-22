@@ -745,7 +745,7 @@ namespace acl
 
 			const uint32_t num_tracks = track_list.get_num_tracks();
 			const uint32_t num_samples = track_list.get_num_samples_per_track();
-			const float sample_rate = track_list.get_sample_rate();
+			const double sample_rate = track_list.get_sample_rate();
 
 			out_track_list.set_name(track_list.get_name());
 			out_track_list.set_looping_policy(track_list.get_looping_policy());

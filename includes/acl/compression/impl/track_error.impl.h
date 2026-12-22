@@ -41,6 +41,7 @@
 #include "acl/compression/impl/transform_space_context.h"
 #include "acl/decompression/decompress.h"
 
+#include <rtm/scalard.h>
 #include <rtm/scalarf.h>
 #include <rtm/vector4f.h>
 
@@ -114,8 +115,8 @@ namespace acl
 			virtual ~ierror_calculation_adapter() = default;
 
 			// Scalar and transforms, mandatory
-			virtual void sample_tracks0(float sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) = 0;
-			virtual void sample_tracks1(float sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) = 0;
+			virtual void sample_tracks0(double sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) = 0;
+			virtual void sample_tracks1(double sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) = 0;
 
 			// Scalar and transforms, optional
 			virtual uint32_t get_output_index(uint32_t track_index) { return track_index; }
@@ -134,7 +135,7 @@ namespace acl
 
 			// Transform only, optional, additive base support
 			virtual bool has_additive_base() const { return false; }
-			virtual void sample_tracks_base(float sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer)
+			virtual void sample_tracks_base(double sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer)
 			{
 				(void)sample_time;
 				(void)rounding_policy;
@@ -157,8 +158,8 @@ namespace acl
 			ierror_calculation_adapter& adapter;
 			uint32_t num_samples = 0;
 			uint32_t num_tracks = 0;
-			float duration = 0.0F;
-			float sample_rate = 0.0F;
+			double duration = 0.0;
+			double sample_rate = 0.0;
 			track_type8 track_type = track_type8::float1f;
 			sample_rounding_policy rounding_policy = sample_rounding_policy::nearest;
 
@@ -182,7 +183,7 @@ namespace acl
 
 			// Optional
 			uint32_t base_num_samples = 0;
-			float base_duration = 0.0F;
+			double base_duration = 0.0;
 		};
 
 		inline track_error calculate_scalar_track_error(iallocator& allocator, const calculate_track_error_args& args)
@@ -198,8 +199,8 @@ namespace acl
 			track_error result;
 			result.error = -1.0F;		// Can never have a negative error, use -1 so the first sample is used
 
-			const float duration = args.duration;
-			const float sample_rate = args.sample_rate;
+			const double duration = args.duration;
+			const double sample_rate = args.sample_rate;
 			const track_type8 track_type = args.track_type;
 			const sample_rounding_policy rounding_policy = args.rounding_policy;
 
@@ -211,7 +212,7 @@ namespace acl
 			// Measure our error
 			for (uint32_t sample_index = 0; sample_index < num_samples; ++sample_index)
 			{
-				const float sample_time = rtm::scalar_min(float(sample_index) / sample_rate, duration);
+				const double sample_time = rtm::scalar_min(double(sample_index) / sample_rate, duration);
 
 				args.adapter.sample_tracks0(sample_time, rounding_policy, tracks_writer0);
 				args.adapter.sample_tracks1(sample_time, rounding_policy, tracks_writer1);
@@ -251,11 +252,11 @@ namespace acl
 			if (num_tracks == 0)
 				return track_error();	// Cannot measure any error
 
-			const float clip_duration = args.duration;
-			const float sample_rate = args.sample_rate;
+			const double clip_duration = args.duration;
+			const double sample_rate = args.sample_rate;
 			const itransform_error_metric& error_metric = *args.error_metric;
 			const uint32_t additive_num_samples = args.base_num_samples;
-			const float additive_duration = args.base_duration;
+			const double additive_duration = args.base_duration;
 			const sample_rounding_policy rounding_policy = args.rounding_policy;
 			const bool has_additive_base = args.adapter.has_additive_base();
 			const rtm::vector4f vq_scale = rtm::vector_set(args.vq_scale);
@@ -351,7 +352,7 @@ namespace acl
 
 			for (uint32_t sample_index = 0; sample_index < num_samples; ++sample_index)
 			{
-				const float sample_time = rtm::scalar_min(float(sample_index) / sample_rate, clip_duration);
+				const double sample_time = rtm::scalar_min(double(sample_index) / sample_rate, clip_duration);
 
 				// Sample our tracks
 				args.adapter.sample_tracks0(sample_time, rounding_policy, tracks_writer0);
@@ -368,7 +369,7 @@ namespace acl
 
 				if (has_additive_base)
 				{
-					const float additive_sample_time = get_base_sample_time(sample_time, clip_duration, additive_num_samples, additive_duration);
+					const double additive_sample_time = get_base_sample_time(sample_time, clip_duration, additive_num_samples, additive_duration);
 					args.adapter.sample_tracks_base(additive_sample_time, rounding_policy, tracks_writer_base);
 
 					// The additive base is a regular pose, its scale is 1.0
@@ -435,7 +436,7 @@ namespace acl
 			track_error result;
 			result.index = ~0U;
 			result.error = -1.0F;
-			result.sample_time = -1.0F;
+			result.sample_time = -1.0;
 			result.keyframe_index = ~0U;
 			return result;
 		}
@@ -467,12 +468,12 @@ namespace acl
 			error_calculation_adapter(const error_calculation_adapter&) = delete;
 			error_calculation_adapter& operator=(const error_calculation_adapter&) = delete;
 
-			virtual void sample_tracks0(float sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
+			virtual void sample_tracks0(double sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
 			{
 				raw_tracks_.sample_tracks(sample_time, rounding_policy, track_writer);
 			}
 
-			virtual void sample_tracks1(float sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
+			virtual void sample_tracks1(double sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
 			{
 				context_.seek(sample_time, rounding_policy);
 				context_.decompress_tracks(track_writer);
@@ -546,12 +547,12 @@ namespace acl
 				tracks_writer1.initialize_with_defaults(raw_tracks_);
 			}
 
-			virtual void sample_tracks0(float sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
+			virtual void sample_tracks0(double sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
 			{
 				raw_tracks_.sample_tracks(sample_time, rounding_policy, track_writer);
 			}
 
-			virtual void sample_tracks1(float sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
+			virtual void sample_tracks1(double sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
 			{
 				context_.seek(sample_time, rounding_policy);
 				context_.decompress_tracks(track_writer);
@@ -657,12 +658,12 @@ namespace acl
 					tracks_writer1.initialize_with_defaults(raw_tracks_);
 				}
 
-				virtual void sample_tracks0(float sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
+				virtual void sample_tracks0(double sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
 				{
 					raw_tracks_.sample_tracks(sample_time, rounding_policy, track_writer);
 				}
 
-				virtual void sample_tracks1(float sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
+				virtual void sample_tracks1(double sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
 				{
 					context_.seek(sample_time, rounding_policy);
 					context_.decompress_tracks(track_writer);
@@ -697,7 +698,7 @@ namespace acl
 				}
 
 				virtual bool has_additive_base() const override { return !additive_base_tracks_.is_empty(); }
-				virtual void sample_tracks_base(float sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
+				virtual void sample_tracks_base(double sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
 				{
 					additive_base_tracks_.sample_tracks(sample_time, rounding_policy, track_writer);
 				}
@@ -775,13 +776,13 @@ namespace acl
 			error_calculation_adapter(const error_calculation_adapter&) = delete;
 			error_calculation_adapter& operator=(const error_calculation_adapter&) = delete;
 
-			virtual void sample_tracks0(float sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
+			virtual void sample_tracks0(double sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
 			{
 				context0_.seek(sample_time, rounding_policy);
 				context0_.decompress_tracks(track_writer);
 			}
 
-			virtual void sample_tracks1(float sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
+			virtual void sample_tracks1(double sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
 			{
 				context1_.seek(sample_time, rounding_policy);
 				context1_.decompress_tracks(track_writer);
@@ -828,12 +829,12 @@ namespace acl
 			error_calculation_adapter(const error_calculation_adapter&) = delete;
 			error_calculation_adapter& operator=(const error_calculation_adapter&) = delete;
 
-			virtual void sample_tracks0(float sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
+			virtual void sample_tracks0(double sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
 			{
 				raw_tracks0_.sample_tracks(sample_time, rounding_policy, track_writer);
 			}
 
-			virtual void sample_tracks1(float sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
+			virtual void sample_tracks1(double sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
 			{
 				raw_tracks1_.sample_tracks(sample_time, rounding_policy, track_writer);
 			}
@@ -885,12 +886,12 @@ namespace acl
 			error_calculation_adapter(const error_calculation_adapter&) = delete;
 			error_calculation_adapter& operator=(const error_calculation_adapter&) = delete;
 
-			virtual void sample_tracks0(float sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
+			virtual void sample_tracks0(double sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
 			{
 				raw_tracks0_.sample_tracks(sample_time, rounding_policy, track_writer);
 			}
 
-			virtual void sample_tracks1(float sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
+			virtual void sample_tracks1(double sample_time, sample_rounding_policy rounding_policy, debug_track_writer& track_writer) override
 			{
 				raw_tracks1_.sample_tracks(sample_time, rounding_policy, track_writer);
 			}

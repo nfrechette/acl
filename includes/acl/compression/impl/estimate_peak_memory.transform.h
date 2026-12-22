@@ -222,7 +222,7 @@ namespace acl
 			const size_t pose_size = rotation_sample_size + vector_sample_size * 2;
 
 			size_t size = 0;
-			size += sizeof(raw_buffer_header) + sizeof(tracks_header) + sizeof(transform_tracks_header);
+			size += sizeof(raw_buffer_header) + sizeof(tracks_header_t) + sizeof(transform_tracks_header);
 			size += sizeof(uint32_t) * (num_segments + 1);							// Segment start indices
 			size += std::max<size_t>(sizeof(segment_header), sizeof(stripped_segment_header_t)) * num_segments;
 			size += sizeof(uint32_t) * ((num_transforms + 15) / 16) * 3;			// Packed sub-track types

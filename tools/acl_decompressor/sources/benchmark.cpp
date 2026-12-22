@@ -34,6 +34,8 @@
 
 #include <benchmark/benchmark.h>
 
+#include <rtm/scalard.h>
+
 #include <sjson/parser.h>
 
 #include <algorithm>
@@ -182,7 +184,7 @@ static void decompress_other_clips(const acl::compressed_tracks& measured_tracks
 	if (k_num_other_clips == 0 || num_other_clip_contexts < 2)
 		return;
 
-	std::uniform_real_distribution<float> sample_time_distribution(0.0F, 1.0F);
+	std::uniform_real_distribution<double> sample_time_distribution(0.0, 1.0);
 
 	for (uint32_t other_index = 0; other_index != k_num_other_clips; ++other_index)
 	{
@@ -195,7 +197,7 @@ static void decompress_other_clips(const acl::compressed_tracks& measured_tracks
 		const acl::compressed_tracks& other_tracks = *s_benchmark_state.all_clips[context_index];
 		acl::decompression_context<benchmark_transform_decompression_settings>& context = s_benchmark_state.other_clip_contexts[context_index];
 
-		const float duration = other_tracks.get_finite_duration(acl::sample_looping_policy::non_looping);
+		const double duration = other_tracks.get_finite_duration(acl::sample_looping_policy::non_looping);
 		context.seek(sample_time_distribution(random_engine) * duration, acl::sample_rounding_policy::none);
 
 		switch (decompression_function)
@@ -455,14 +457,14 @@ void benchmark_decompression(benchmark::State& state)
 		setup_benchmark_state(compressed_tracks);	// We have a new clip, setup everything
 
 	// Use clamp policy as it is the most common
-	const float duration = compressed_tracks.get_finite_duration(acl::sample_looping_policy::non_looping);
+	const double duration = compressed_tracks.get_finite_duration(acl::sample_looping_policy::non_looping);
 
 	constexpr uint32_t k_num_decompression_samples = 100;
-	float sample_times[k_num_decompression_samples];
+	double sample_times[k_num_decompression_samples];
 	for (uint32_t sample_index = 0; sample_index < k_num_decompression_samples; ++sample_index)
 	{
-		const float normalized_sample_time = float(sample_index) / float(k_num_decompression_samples - 1);
-		sample_times[sample_index] = rtm::scalar_clamp(normalized_sample_time, 0.0F, 1.0F) * duration;
+		const double normalized_sample_time = double(sample_index) / double(k_num_decompression_samples - 1);
+		sample_times[sample_index] = rtm::scalar_clamp(normalized_sample_time, 0.0, 1.0) * duration;
 	}
 
 	switch (playback_direction)
@@ -515,7 +517,7 @@ void benchmark_decompression(benchmark::State& state)
 		{
 			// We use the first context to warm things up
 			acl::decompression_context<benchmark_transform_decompression_settings>& context = decompression_contexts[0];
-			context.seek(0.0F, acl::sample_rounding_policy::none);
+			context.seek(0.0, acl::sample_rounding_policy::none);
 
 			switch (decompression_function)
 			{
@@ -546,7 +548,7 @@ void benchmark_decompression(benchmark::State& state)
 
 		const auto start = std::chrono::high_resolution_clock::now();
 
-		const float sample_time = sample_times[current_sample_index];
+		const double sample_time = sample_times[current_sample_index];
 
 		{
 			acl::decompression_context<benchmark_transform_decompression_settings>& context = decompression_contexts[current_context_index];
@@ -595,7 +597,7 @@ void benchmark_decompression(benchmark::State& state)
 				{
 					// We use the first context to warm things up
 					acl::decompression_context<benchmark_transform_decompression_settings>& context = decompression_contexts[0];
-					context.seek(0.0F, acl::sample_rounding_policy::none);
+					context.seek(0.0, acl::sample_rounding_policy::none);
 
 					switch (decompression_function)
 					{

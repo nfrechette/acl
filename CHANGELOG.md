@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Breaking changes and deprecations
+
+*  Use `double` for sample time, duration, and sample rate in the public API (`time_utils`, `interpolation_utils`, `compressed_tracks`, `decompression_context::seek`, `track`, `track_array`, and `track_error::sample_time`) and in the IO clip reader. With `float`, `sample_time * sample_rate` could round below an exact frame time or `duration`. That error delayed constant samples by one frame or prevented access to the last sample. Compute and clamp `sample_time` in `double` in caller code
+*  Add `find_linear_interpolation_alpha(double, ...)` and deprecate the 5-argument `find_linear_interpolation_alpha(float, ...)` overload for removal in v2.4. Note that calls with an integer `sample_index` are ambiguous while both overloads exist
+*  In `find_linear_interpolation_samples_with_sample_rate` and `find_linear_interpolation_samples_with_duration`, advance `sample_index0` when `float(alpha) == 1.0F`. With `sample_looping_policy::wrap`, wrap to sample `0` at `duration`. With `sample_looping_policy::clamp`, clamp to the last sample. Thus `sample_rounding_policy::floor` and `sample_looping_policy::wrap` also select exact frame times and `duration`. Remove the ULP heuristic from `find_constant_interpolation_alpha`
+*  Fail `compress_track_list` when `num_samples` is `UINT32_MAX` to prevent overflow when `sample_index0` advances
+*  Set the compressed data version to `v02_03_99_0`. Keep `tracks_header` at 24 bytes. Encode `sample_rate` as a 48-bit rational (`uint32_t / uint16_t`). Denominator `0` stores an IEEE 754 `float` fallback in the numerator. Remove `algorithm_type8` from the new header and move `track_type8` into `misc_packed` bits `[21, 29)`. Cache `double sample_rate` in both decompression contexts (64 bytes for scalar, 128 bytes for transform). ACL 2.3 still decompresses `v02_00_00` to `v02_02_00` clips
+
 ### Transform tracks
 
 *  Improve segment balance in transform compression: `split_samples_per_segment` now picks the nearest segment count to `ideal_num_samples` instead of a merge of the last segment, while it keeps every segment at or below `max_num_samples` and preserves the decompression lookup bound. Clips whose sample count is a multiple of `ideal_num_samples` now split cleanly (for example, 48 samples into 3 segments of 16 samples instead of 2 segments of 24 samples)

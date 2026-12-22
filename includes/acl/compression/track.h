@@ -131,7 +131,7 @@ namespace acl
 
 		/// Returns the track sample rate.
 		/// A track has its sampled uniformly distributed in time at a fixed rate (e.g. 30 samples per second).
-		ACL_NO_DISCARD float get_sample_rate() const { return m_sample_rate; }
+		ACL_NO_DISCARD double get_sample_rate() const { return m_sample_rate; }
 
 		/// Returns the track name.
 		ACL_NO_DISCARD const string& get_name() const { return m_name; }
@@ -181,7 +181,7 @@ namespace acl
 		track(track_type8 type, track_category8 category, track_interpolator_t interpolator) noexcept;
 
 		/// Internal constructor.
-		track(iallocator* allocator, uint8_t* data, uint32_t num_samples, uint32_t stride, size_t data_size, float sample_rate, track_type8 type, track_category8 category, track_interpolator_t interpolator, uint8_t sample_size) noexcept;
+		track(iallocator* allocator, uint8_t* data, uint32_t num_samples, uint32_t stride, size_t data_size, double sample_rate, track_type8 type, track_category8 category, track_interpolator_t interpolator, uint8_t sample_size) noexcept;
 
 		/// Internal helper.
 		void get_copy_impl(iallocator& allocator, track& out_track) const;
@@ -196,7 +196,7 @@ namespace acl
 		uint32_t				m_stride;			///< The stride in bytes in between samples as layed out in memory
 		size_t					m_data_size;		///< The total size of the buffer used by the samples
 
-		float					m_sample_rate;		///< The track sample rate
+		double					m_sample_rate;		///< The track sample rate
 
 		track_interpolator_t 	m_interpolator;		///< The track interpolator
 		track_type8				m_type;				///< The track type
@@ -317,16 +317,16 @@ namespace acl
 		/// \{
 
 		/// Creates a track that copies the data and owns the memory.
-		ACL_NO_DISCARD static track_typed<track_type_, track_interpolator_> make_copy(const desc_type& desc, iallocator& allocator, const sample_type* data, uint32_t num_samples, float sample_rate, uint32_t stride = sizeof(sample_type));
+		ACL_NO_DISCARD static track_typed<track_type_, track_interpolator_> make_copy(const desc_type& desc, iallocator& allocator, const sample_type* data, uint32_t num_samples, double sample_rate, uint32_t stride = sizeof(sample_type));
 
 		/// Creates a track and preallocates but does not initialize the memory that it owns.
-		ACL_NO_DISCARD static track_typed<track_type_, track_interpolator_> make_reserve(const desc_type& desc, iallocator& allocator, uint32_t num_samples, float sample_rate);
+		ACL_NO_DISCARD static track_typed<track_type_, track_interpolator_> make_reserve(const desc_type& desc, iallocator& allocator, uint32_t num_samples, double sample_rate);
 
 		/// Creates a track and takes ownership of the already allocated memory.
-		ACL_NO_DISCARD static track_typed<track_type_, track_interpolator_> make_owner(const desc_type& desc, iallocator& allocator, sample_type* data, uint32_t num_samples, float sample_rate, uint32_t stride = sizeof(sample_type));
+		ACL_NO_DISCARD static track_typed<track_type_, track_interpolator_> make_owner(const desc_type& desc, iallocator& allocator, sample_type* data, uint32_t num_samples, double sample_rate, uint32_t stride = sizeof(sample_type));
 
 		/// Creates a track that just references the data without owning it.
-		ACL_NO_DISCARD static track_typed<track_type_, track_interpolator_> make_ref(const desc_type& desc, sample_type* data, uint32_t num_samples, float sample_rate, uint32_t stride = sizeof(sample_type));
+		ACL_NO_DISCARD static track_typed<track_type_, track_interpolator_> make_ref(const desc_type& desc, sample_type* data, uint32_t num_samples, double sample_rate, uint32_t stride = sizeof(sample_type));
 		/// \}
 
 	private:
@@ -335,7 +335,7 @@ namespace acl
 		track_typed& operator=(const track_typed&) = delete;
 
 		/// Internal constructor.
-		track_typed(iallocator* allocator, uint8_t* data, uint32_t num_samples, uint32_t stride, size_t data_size, float sample_rate, const desc_type& desc) noexcept;
+		track_typed(iallocator* allocator, uint8_t* data, uint32_t num_samples, uint32_t stride, size_t data_size, double sample_rate, const desc_type& desc) noexcept;
 	};
 
 	/// Casts an untyped track into the desired track type while asserting for safety.

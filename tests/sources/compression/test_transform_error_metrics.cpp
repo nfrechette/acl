@@ -215,7 +215,7 @@ TEST_CASE("compression with the default error metric", "[compression][error_metr
 	ansi_allocator allocator;
 
 	const uint32_t num_samples = 20;
-	const float sample_rate = 30.0F;
+	const double sample_rate = 30.0;
 
 	track_array_vqvf track_list(allocator, k_num_transforms);
 	track_array_vqvf base_track_list(allocator, k_num_transforms);

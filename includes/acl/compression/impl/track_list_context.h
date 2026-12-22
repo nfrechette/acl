@@ -86,8 +86,8 @@ namespace acl
 			uint32_t num_tracks = 0;
 			uint32_t num_output_tracks = 0;
 			uint32_t num_samples = 0;
-			float sample_rate = 0.0F;
-			float duration = 0.0F;
+			double sample_rate = 0.0;
+			double duration = 0.0;
 
 			sample_looping_policy looping_policy = sample_looping_policy::non_looping;
 
@@ -205,7 +205,7 @@ namespace acl
 		{
 			const uint32_t num_tracks = ref_track_list.get_num_tracks();
 			const uint32_t num_samples = ref_track_list.get_num_samples_per_track();
-			const float sample_rate = ref_track_list.get_sample_rate();
+			const double sample_rate = ref_track_list.get_sample_rate();
 			bool are_samples_valid = true;
 
 			track_array out_track_list(allocator, num_tracks);

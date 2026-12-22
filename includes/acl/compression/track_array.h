@@ -102,17 +102,17 @@ namespace acl
 		ACL_NO_DISCARD track_category8 get_track_category() const { return m_allocator != nullptr && m_num_tracks != 0 ? m_tracks->get_category() : track_category8::scalarf; }
 
 		/// Returns the sample rate for tracks in this array.
-		ACL_NO_DISCARD float get_sample_rate() const { return m_allocator != nullptr && m_num_tracks != 0 ? m_tracks->get_sample_rate() : 0.0F; }
+		ACL_NO_DISCARD double get_sample_rate() const { return m_allocator != nullptr && m_num_tracks != 0 ? m_tracks->get_sample_rate() : 0.0; }
 
 		/// Returns the duration for tracks in this array.
 		/// Note that the duration depends on the looping policy.
 		/// See `sample_looping_policy` for details.
-		ACL_NO_DISCARD float get_duration() const;
+		ACL_NO_DISCARD double get_duration() const;
 
 		/// Returns the finite duration for tracks in this array.
 		/// Note that the duration depends on the looping policy.
 		/// See `sample_looping_policy` for details.
-		ACL_NO_DISCARD float get_finite_duration() const;
+		ACL_NO_DISCARD double get_finite_duration() const;
 
 		/// Returns the track name.
 		ACL_NO_DISCARD const string& get_name() const { return m_name; }
@@ -204,13 +204,13 @@ namespace acl
 		/// desired rounding policy. Track samples are written out using the `track_writer` provided.
 		/// The sample_time value must be within [0, clip duration] inclusive otherwise it will be clamped.
 		template<class track_writer_type>
-		void sample_tracks(float sample_time, sample_rounding_policy rounding_policy, track_writer_type& writer) const;
+		void sample_tracks(double sample_time, sample_rounding_policy rounding_policy, track_writer_type& writer) const;
 
 		/// Sample a single track within this array at the specified sample time and
 		/// desired rounding policy. The track sample is written out using the `track_writer` provided.
 		/// The sample_time value must be within [0, clip duration] inclusive otherwise it will be clamped.
 		template<class track_writer_type>
-		void sample_track(uint32_t track_index, float sample_time, sample_rounding_policy rounding_policy, track_writer_type& writer) const;
+		void sample_track(uint32_t track_index, double sample_time, sample_rounding_policy rounding_policy, track_writer_type& writer) const;
 
 		/// Returns the raw size for this track array. Note that this differs from the actual
 		/// memory used by an instance of this class. It is meant for comparison against

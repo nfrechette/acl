@@ -55,8 +55,8 @@ namespace acl
 			// Clip wide metadata
 			uint32_t get_num_transforms() const { return 0; }
 			uint32_t get_num_samples() const { return 0; }
-			float get_sample_rate() const { return 0.0F; }
-			float get_duration() const { return 0.0F; }
+			double get_sample_rate() const { return 0.0; }
+			double get_duration() const { return 0.0; }
 			bool has_scale() const { return false; }
 			bool has_additive_base() const { return false; }
 			additive_clip_format8 get_additive_format() const { return additive_clip_format8::none; }
@@ -84,8 +84,8 @@ namespace acl
 			// Segment wide metadata
 			uint32_t get_num_transforms() const { return 0; }
 			uint32_t get_num_samples() const { return 0; }
-			float get_sample_rate() const { return 0.0F; }
-			float get_duration() const { return 0.0F; }
+			double get_sample_rate() const { return 0.0; }
+			double get_duration() const { return 0.0; }
 			uint32_t get_start_offset() const { return 0; }
 		};
 
@@ -107,8 +107,8 @@ namespace acl
 			// Clip wide metadata
 			uint32_t get_num_transforms() const { return context.num_bones; }
 			uint32_t get_num_samples() const { return context.num_samples; }
-			float get_sample_rate() const { return context.sample_rate; }
-			float get_duration() const { return context.duration; }
+			double get_sample_rate() const { return context.sample_rate; }
+			double get_duration() const { return context.duration; }
 			bool has_scale() const { return context.has_scale; }
 			bool has_additive_base() const { return context.has_additive_base; }
 			additive_clip_format8 get_additive_format() const { return context.additive_format; }
@@ -214,8 +214,8 @@ namespace acl
 			// Clip wide metadata
 			uint32_t get_num_transforms() const { return track_list->get_num_tracks(); }
 			uint32_t get_num_samples() const { return track_list->get_num_samples_per_track(); }
-			float get_sample_rate() const { return track_list->get_sample_rate(); }
-			float get_duration() const { return track_list->get_finite_duration(); }
+			double get_sample_rate() const { return track_list->get_sample_rate(); }
+			double get_duration() const { return track_list->get_finite_duration(); }
 			bool has_scale() const { return true; }
 			bool has_additive_base() const { return additive_format != additive_clip_format8::none; }
 			additive_clip_format8 get_additive_format() const { return additive_format; }

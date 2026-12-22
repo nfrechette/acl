@@ -91,7 +91,7 @@ namespace acl
 		/// This allows us to interpolate from the last sample back to the first
 		/// sample when looping and wrapping during playback.
 		/// See `sample_looping_policy` for details.
-		ACL_NO_DISCARD float get_duration(sample_looping_policy looping_policy = sample_looping_policy::as_compressed) const;
+		ACL_NO_DISCARD double get_duration(sample_looping_policy looping_policy = sample_looping_policy::as_compressed) const;
 
 		/// Returns the finite duration of each track.
 		/// Note that when wrap policy is used, an extra repeating
@@ -100,10 +100,10 @@ namespace acl
 		/// This allows us to interpolate from the last sample back to the first
 		/// sample when looping and wrapping during playback.
 		/// See `sample_looping_policy` for details.
-		ACL_NO_DISCARD float get_finite_duration(sample_looping_policy looping_policy = sample_looping_policy::as_compressed) const;
+		ACL_NO_DISCARD double get_finite_duration(sample_looping_policy looping_policy = sample_looping_policy::as_compressed) const;
 
 		/// Returns the sample rate used by each track.
-		ACL_NO_DISCARD float get_sample_rate() const;
+		ACL_NO_DISCARD double get_sample_rate() const;
 
 		/// Returns whether or not this clip is split into a compressed database instance.
 		/// Only supported with vqv transform tracks.

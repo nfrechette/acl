@@ -34,6 +34,8 @@
 #include "acl/core/track_types.h"
 #include "acl/core/impl/bit_cast.impl.h"
 
+#include <rtm/scalard.h>
+
 #include <cstdint>
 
 ACL_IMPL_FILE_PRAGMA_PUSH
@@ -48,7 +50,7 @@ namespace acl
 		, m_num_samples(0)
 		, m_stride(0)
 		, m_data_size(0)
-		, m_sample_rate(0.0F)
+		, m_sample_rate(0.0)
 		, m_interpolator(track_interpolator_t::linear)
 		, m_type(track_type8::float1f)
 		, m_category(track_category8::scalarf)
@@ -175,7 +177,7 @@ namespace acl
 		if (m_num_samples == 0xFFFFFFFFU)
 			return error_result("Too many samples");
 
-		if (m_sample_rate <= 0.0F || !rtm::scalar_is_finite(m_sample_rate))
+		if (m_sample_rate <= 0.0 || !rtm::scalar_is_finite(m_sample_rate))
 			return error_result("Invalid sample rate");
 
 		switch (m_category)
@@ -194,7 +196,7 @@ namespace acl
 		, m_num_samples(0)
 		, m_stride(0)
 		, m_data_size(0)
-		, m_sample_rate(0.0F)
+		, m_sample_rate(0.0)
 		, m_interpolator(interpolator)
 		, m_type(type)
 		, m_category(category)
@@ -203,7 +205,7 @@ namespace acl
 		, m_name()
 	{}
 
-	inline track::track(iallocator* allocator, uint8_t* data, uint32_t num_samples, uint32_t stride, size_t data_size, float sample_rate, track_type8 type, track_category8 category, track_interpolator_t interpolator, uint8_t sample_size) noexcept
+	inline track::track(iallocator* allocator, uint8_t* data, uint32_t num_samples, uint32_t stride, size_t data_size, double sample_rate, track_type8 type, track_category8 category, track_interpolator_t interpolator, uint8_t sample_size) noexcept
 		: m_allocator(allocator)
 		, m_data(data)
 		, m_num_samples(num_samples)
@@ -309,7 +311,7 @@ namespace acl
 	}
 
 	template<track_type8 track_type_, track_interpolator_t track_interpolator_>
-	inline track_typed<track_type_, track_interpolator_> track_typed<track_type_, track_interpolator_>::make_copy(const typename track_typed<track_type_, track_interpolator_>::desc_type& desc, iallocator& allocator, const sample_type* data, uint32_t num_samples, float sample_rate, uint32_t stride)
+	inline track_typed<track_type_, track_interpolator_> track_typed<track_type_, track_interpolator_>::make_copy(const typename track_typed<track_type_, track_interpolator_>::desc_type& desc, iallocator& allocator, const sample_type* data, uint32_t num_samples, double sample_rate, uint32_t stride)
 	{
 		const size_t num_samples_ = num_samples;
 		const size_t data_size = num_samples_ * sizeof(sample_type);
@@ -325,7 +327,7 @@ namespace acl
 	}
 
 	template<track_type8 track_type_, track_interpolator_t track_interpolator_>
-	inline track_typed<track_type_, track_interpolator_> track_typed<track_type_, track_interpolator_>::make_reserve(const typename track_typed<track_type_, track_interpolator_>::desc_type& desc, iallocator& allocator, uint32_t num_samples, float sample_rate)
+	inline track_typed<track_type_, track_interpolator_> track_typed<track_type_, track_interpolator_>::make_reserve(const typename track_typed<track_type_, track_interpolator_>::desc_type& desc, iallocator& allocator, uint32_t num_samples, double sample_rate)
 	{
 		const size_t data_size = size_t(num_samples) * sizeof(sample_type);
 		const size_t data_alignment = alignof(sample_type);
@@ -334,21 +336,21 @@ namespace acl
 	}
 
 	template<track_type8 track_type_, track_interpolator_t track_interpolator_>
-	inline track_typed<track_type_, track_interpolator_> track_typed<track_type_, track_interpolator_>::make_owner(const typename track_typed<track_type_, track_interpolator_>::desc_type& desc, iallocator& allocator, sample_type* data, uint32_t num_samples, float sample_rate, uint32_t stride)
+	inline track_typed<track_type_, track_interpolator_> track_typed<track_type_, track_interpolator_>::make_owner(const typename track_typed<track_type_, track_interpolator_>::desc_type& desc, iallocator& allocator, sample_type* data, uint32_t num_samples, double sample_rate, uint32_t stride)
 	{
 		const size_t data_size = size_t(num_samples) * stride;
 		return track_typed<track_type_, track_interpolator_>(&allocator, acl_impl::bit_cast<uint8_t*>(data), num_samples, stride, data_size, sample_rate, desc);
 	}
 
 	template<track_type8 track_type_, track_interpolator_t track_interpolator_>
-	inline track_typed<track_type_, track_interpolator_> track_typed<track_type_, track_interpolator_>::make_ref(const typename track_typed<track_type_, track_interpolator_>::desc_type& desc, sample_type* data, uint32_t num_samples, float sample_rate, uint32_t stride)
+	inline track_typed<track_type_, track_interpolator_> track_typed<track_type_, track_interpolator_>::make_ref(const typename track_typed<track_type_, track_interpolator_>::desc_type& desc, sample_type* data, uint32_t num_samples, double sample_rate, uint32_t stride)
 	{
 		const size_t data_size = size_t(num_samples) * stride;
 		return track_typed<track_type_, track_interpolator_>(nullptr, acl_impl::bit_cast<uint8_t*>(data), num_samples, stride, data_size, sample_rate, desc);
 	}
 
 	template<track_type8 track_type_, track_interpolator_t track_interpolator_>
-	inline track_typed<track_type_, track_interpolator_>::track_typed(iallocator* allocator, uint8_t* data, uint32_t num_samples, uint32_t stride, size_t data_size, float sample_rate, const typename track_typed<track_type_, track_interpolator_>::desc_type& desc) noexcept
+	inline track_typed<track_type_, track_interpolator_>::track_typed(iallocator* allocator, uint8_t* data, uint32_t num_samples, uint32_t stride, size_t data_size, double sample_rate, const typename track_typed<track_type_, track_interpolator_>::desc_type& desc) noexcept
 		: track(allocator, data, num_samples, stride, data_size, sample_rate, type, category, interpolator, sizeof(sample_type))
 	{
 		m_desc = track_desc_untyped(desc);

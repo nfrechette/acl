@@ -54,7 +54,7 @@ namespace
 	// 100 samples give more than one segment
 	constexpr uint32_t k_num_transforms = 40;
 	constexpr uint32_t k_num_samples = 100;
-	constexpr float k_sample_rate = 30.0F;
+	constexpr double k_sample_rate = 30.0;
 
 	track_desc_transformf make_desc(uint32_t transform_index, float default_scale)
 	{
@@ -250,7 +250,7 @@ namespace
 		const uint32_t num_sample_times = k_num_samples * 2;
 		for (uint32_t sample_time_index = 0; sample_time_index < num_sample_times; ++sample_time_index)
 		{
-			const float sample_time = float(sample_time_index) / (k_sample_rate * 2.0F);
+			const double sample_time = double(sample_time_index) / (k_sample_rate * 2.0);
 
 			for (const sample_rounding_policy rounding_policy : rounding_policies)
 			{

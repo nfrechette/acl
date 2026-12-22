@@ -65,39 +65,39 @@ namespace acl
 			uint32_t db_hash = 0;												//  12 |  20
 
 			// Only used when the wrap loop policy isn't supported
-			float clip_duration = 0.0F;											//  16 |  24
+			double clip_duration = 0.0;											//  16 |  24
 
-			rotation_format8 rotation_format = rotation_format8::quatf_full;	//  20 |  28
-			vector_format8 translation_format = vector_format8::vector3f_full;	//  21 |  29
-			vector_format8 scale_format = vector_format8::vector3f_full;		//  22 |  30
-
-			uint8_t has_scale = 0;												//  23 |  31
-			uint8_t has_segments = 0;											//  24 |  32
-
-			uint8_t looping_policy = 0;											//  25 |  33
-
-			uint8_t padding0[15] = { 0 };										//  26 |  34
+			// Cached sample rate to avoid dividing the rational header on each seek
+			double sample_rate = 0.0;											//  24 |  32
 
 			// Seeking related data
-			uint8_t requested_rounding_policy = 0;								//  41 |  49
-			uint8_t effective_rounding_policy = 0;								//  42 |  50
-			uint8_t uses_single_segment = 0;									//  43 |  51
+			double sample_time = 0.0;											//  32 |  40
 
-			float sample_time = 0.0F;											//  44 |  52
+			rotation_format8 rotation_format = rotation_format8::quatf_full;	//  40 |  48
+			vector_format8 translation_format = vector_format8::vector3f_full;	//  41 |  49
+			vector_format8 scale_format = vector_format8::vector3f_full;		//  42 |  50
+
+			uint8_t has_scale = 0;												//  43 |  51
+			uint8_t has_segments = 0;											//  44 |  52
+
+			uint8_t looping_policy = 0;											//  45 |  53
+			uint8_t requested_rounding_policy = 0;								//  46 |  54
+			uint8_t effective_rounding_policy = 0;								//  47 |  55
+			uint8_t uses_single_segment = 0;									//  48 |  56
+
+			uint8_t padding0[sizeof(void*) == 4 ? 35 : 3] = { 0 };				//  49 |  57
+
+			float interpolation_alpha = 0.0F;									//  84 |  60
 
 			// Offsets in bytes relative to the 'tracks' pointer
-			ptr_offset32<segment_header> segment_offsets[2];					//  48 |  56
+			ptr_offset32<segment_header> segment_offsets[2];					//  88 |  64
 
-			const uint8_t* format_per_track_data[2] = { nullptr };				//  56 |  64
-			const uint8_t* segment_range_data[2] = { nullptr };					//  64 |  80
-			const uint8_t* animated_track_data[2] = { nullptr };				//  72 |  96
+			const uint8_t* format_per_track_data[2] = { nullptr };				//  96 |  72
+			const uint8_t* segment_range_data[2] = { nullptr };					// 104 |  88
+			const uint8_t* animated_track_data[2] = { nullptr };				// 112 | 104
 
 			// Offsets in bits relative to the 'animated_track_data' pointers
-			uint32_t key_frame_bit_offsets[2] = { 0 };							//  80 | 112
-
-			float interpolation_alpha = 0.0F;									//  88 | 120
-
-			uint8_t padding1[sizeof(void*) == 4 ? 36 : 4] = { 0 };				//  92 | 124
+			uint32_t key_frame_bit_offsets[2] = { 0 };							// 120 | 120
 
 			//														Total size:	   128 | 128
 

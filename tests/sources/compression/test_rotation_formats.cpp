@@ -69,7 +69,7 @@ TEST_CASE("drop largest rotation format names and helpers", "[core][formats]")
 namespace
 {
 	constexpr uint32_t k_num_samples = 64;		// More than one segment
-	constexpr float k_sample_rate = 30.0F;
+	constexpr double k_sample_rate = 30.0;
 	constexpr float k_precision = 0.01F;
 
 	struct rotation_test_track
@@ -143,7 +143,7 @@ namespace
 		acl_impl::debug_track_writer writer(allocator, track_type8::vqvf, num_tracks);
 		for (uint32_t sample_index = 0; sample_index < k_num_samples; ++sample_index)
 		{
-			context.seek(float(sample_index) / k_sample_rate, sample_rounding_policy::nearest);
+			context.seek(double(sample_index) / k_sample_rate, sample_rounding_policy::nearest);
 
 			if (per_track)
 			{

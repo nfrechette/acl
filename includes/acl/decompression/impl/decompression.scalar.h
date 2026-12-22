@@ -35,6 +35,7 @@
 #include "acl/math/scalar_packing.h"
 #include "acl/math/vector4_packing.h"
 
+#include <rtm/scalard.h>
 #include <rtm/scalarf.h>
 #include <rtm/vector4f.h>
 
@@ -65,20 +66,28 @@ namespace acl
 			// Cached hash of the bound compressed track instance
 			uint32_t tracks_hash = 0;										//   4 |   8
 
+			uint8_t looping_policy = 0;										//   8 |  12
+			uint8_t rounding_policy = 0;									//   9 |  13
+
+			uint8_t padding0[sizeof(void*) == 4 ? 6 : 2] = { 0 };			//  10 |  14
+
 			// Only used when the wrap loop policy isn't supported
-			float duration = 0.0F;											//   8 |  12
+			double duration = 0.0;											//  16 |  16
+
+			// Cached sample rate to avoid dividing the rational header on each seek
+			double sample_rate = 0.0;										//  24 |  24
 
 			// Seeking related data
-			float interpolation_alpha = 0.0F;								//  12 |  16
-			float constant_interpolation_alpha = 0.0F;						//  16 |  20
-			float sample_time = 0.0F;										//  20 |  24
+			double sample_time = 0.0;										//  32 |  32
 
-			uint32_t key_frame_bit_offsets[2] = { 0 };						//  24 |  28	// Variable quantization
+			uint32_t key_frame_bit_offsets[2] = { 0 };						//  40 |  40	// Variable quantization
 
-			uint8_t looping_policy = 0;										//  32 |  36
-			uint8_t rounding_policy = 0;									//  33 |  37
+			float interpolation_alpha = 0.0F;								//  48 |  48
+			float constant_interpolation_alpha = 0.0F;						//  52 |  52
 
-			uint8_t padding_tail[sizeof(void*) == 4 ? 30 : 26] = { 0 };		//  34 |  38
+			uint8_t padding_tail[8] = { 0 };								//  56 |  56
+
+			//													Total size:	    64 |  64
 
 			//////////////////////////////////////////////////////////////////////////
 
@@ -109,7 +118,7 @@ namespace acl
 			{
 				if (!decompression_settings_type::are_extended_samples_supported())
 				{
-					const acl_impl::tracks_header& header = acl_impl::get_tracks_header(tracks);
+					const acl_impl::tracks_header_t& header = acl_impl::get_tracks_header(tracks);
 
 					const bool has_extended_samples = header.get_has_extended_samples();
 					ACL_ASSERT(!has_extended_samples, "Compressed tracks contain extended samples but support is disabled in the decompression context");
@@ -120,7 +129,8 @@ namespace acl
 
 			context.tracks = &tracks;
 			context.tracks_hash = tracks.get_hash();
-			context.sample_time = -1.0F;
+			context.sample_rate = tracks.get_sample_rate();
+			context.sample_time = -1.0;
 
 			if (decompression_settings_type::is_wrapping_supported())
 			{
@@ -149,7 +159,7 @@ namespace acl
 			context.tracks = &tracks;
 
 			// Reset the sample time to force seek() to be called again.
-			context.sample_time = -1.0F;
+			context.sample_time = -1.0;
 
 			return true;
 		}
@@ -195,15 +205,16 @@ namespace acl
 		}
 
 		template<class decompression_settings_type>
-		inline void seek_v0(persistent_scalar_decompression_context_v0& context, float sample_time, sample_rounding_policy rounding_policy)
+		inline void seek_v0(persistent_scalar_decompression_context_v0& context, double sample_time, sample_rounding_policy rounding_policy)
 		{
-			const acl_impl::tracks_header& header = acl_impl::get_tracks_header(*context.tracks);
-			if (header.num_samples == 0)
+			const acl_impl::tracks_header_t& header = acl_impl::get_tracks_header(*context.tracks);
+			const uint32_t num_samples = header.get_num_samples();
+			if (num_samples == 0)
 				return;	// Empty track list
 
 			// Clamp for safety, the caller should normally handle this but in practice, it often isn't the case
 			if (decompression_settings_type::clamp_sample_time())
-				sample_time = rtm::scalar_clamp(sample_time, 0.0F, context.duration);
+				sample_time = rtm::scalar_clamp(sample_time, 0.0, context.duration);
 
 			if (context.sample_time == sample_time && context.get_rounding_policy() == rounding_policy)
 				return;
@@ -215,10 +226,10 @@ namespace acl
 
 			uint32_t key_frame0;
 			uint32_t key_frame1;
-			find_linear_interpolation_samples_with_sample_rate(header.num_samples, header.sample_rate, sample_time, rounding_policy, looping_policy_, key_frame0, key_frame1, context.interpolation_alpha);
+			find_linear_interpolation_samples_with_sample_rate(num_samples, context.sample_rate, sample_time, rounding_policy, looping_policy_, key_frame0, key_frame1, context.interpolation_alpha);
 
 			if (decompression_settings_type::are_extended_samples_supported() && header.get_has_extended_samples())
-				context.constant_interpolation_alpha = acl_impl::find_constant_interpolation_alpha(sample_time, header.sample_rate, key_frame0, context.interpolation_alpha, rounding_policy);
+				context.constant_interpolation_alpha = acl_impl::find_constant_interpolation_alpha(context.interpolation_alpha, rounding_policy);
 
 			context.rounding_policy = static_cast<uint8_t>(rounding_policy);
 
@@ -245,9 +256,9 @@ namespace acl
 		// The track index is the output index of the track.
 		inline sample_interpolator_t get_compressed_sample_interpolator(const compressed_tracks& tracks, uint32_t track_index, uint32_t sample_index)
 		{
-			const tracks_header& header = get_tracks_header(tracks);
-			ACL_ASSERT(track_index < header.num_tracks, "Invalid track index");
-			ACL_ASSERT(sample_index < header.num_samples, "Invalid sample index");
+			const tracks_header_t& header = get_tracks_header(tracks);
+			ACL_ASSERT(track_index < header.get_num_tracks(), "Invalid track index");
+			ACL_ASSERT(sample_index < header.get_num_samples(), "Invalid sample index");
 
 			const scalar_tracks_header& scalars_header = get_scalar_tracks_header(tracks);
 			const track_metadata* per_track_metadata = scalars_header.get_track_metadata();
@@ -262,7 +273,7 @@ namespace acl
 
 			// Each sample stores its interpolator before its value, find where the track starts in the frame
 			const uint8_t* num_bits_at_bit_rate = tracks.get_version() == compressed_tracks_version16::v02_00_00 ? k_bit_rate_num_bits_v0 : k_bit_rate_num_bits;
-			const uint32_t num_element_components = get_track_num_sample_elements(header.track_type);
+			const uint32_t num_element_components = get_track_num_sample_elements(header.get_track_type());
 
 			uint32_t track_bit_offset = 0;
 			for (uint32_t scan_track_index = 0; scan_track_index < track_index; ++scan_track_index)
@@ -282,13 +293,13 @@ namespace acl
 		template<class decompression_settings_type, class track_writer_type>
 		inline void decompress_tracks_v0(const persistent_scalar_decompression_context_v0& context, track_writer_type& writer)
 		{
-			const acl_impl::tracks_header& header = acl_impl::get_tracks_header(*context.tracks);
-			const uint32_t num_tracks = header.num_tracks;
+			const acl_impl::tracks_header_t& header = acl_impl::get_tracks_header(*context.tracks);
+			const uint32_t num_tracks = header.get_num_tracks();
 			if (num_tracks == 0)
 				return;	// Empty track list
 
-			ACL_ASSERT(context.sample_time >= 0.0f, "Context not set to a valid sample time");
-			if (context.sample_time < 0.0F)
+			ACL_ASSERT(context.sample_time >= 0.0, "Context not set to a valid sample time");
+			if (context.sample_time < 0.0)
 				return;	// Invalid sample time, we didn't seek yet
 
 			// Due to the SIMD operations, we sometimes overflow in the SIMD lanes not used.
@@ -342,7 +353,7 @@ namespace acl
 			uint32_t track_bit_offset0 = context.key_frame_bit_offsets[0];
 			uint32_t track_bit_offset1 = context.key_frame_bit_offsets[1];
 
-			const track_type8 track_type = header.track_type;
+			const track_type8 track_type = header.get_track_type();
 
 			const compressed_tracks_version16 version = context.get_version();
 			const uint8_t* num_bits_at_bit_rate = version == compressed_tracks_version16::v02_00_00 ? k_bit_rate_num_bits_v0 : k_bit_rate_num_bits;
@@ -627,16 +638,17 @@ namespace acl
 		template<class decompression_settings_type, class track_writer_type>
 		inline void decompress_track_v0(const persistent_scalar_decompression_context_v0& context, uint32_t track_index, track_writer_type& writer)
 		{
-			const tracks_header& header = get_tracks_header(*context.tracks);
-			if (header.num_tracks == 0)
+			const tracks_header_t& header = get_tracks_header(*context.tracks);
+			const uint32_t num_tracks = header.get_num_tracks();
+			if (num_tracks == 0)
 				return;	// Empty track list
 
-			ACL_ASSERT(context.sample_time >= 0.0f, "Context not set to a valid sample time");
-			if (context.sample_time < 0.0F)
+			ACL_ASSERT(context.sample_time >= 0.0, "Context not set to a valid sample time");
+			if (context.sample_time < 0.0)
 				return;	// Invalid sample time, we didn't seek yet
 
-			ACL_ASSERT(track_index < header.num_tracks, "Invalid track index");
-			if (track_index >= header.num_tracks)
+			ACL_ASSERT(track_index < num_tracks, "Invalid track index");
+			if (track_index >= num_tracks)
 				return;	// Invalid track index
 
 			// Due to the SIMD operations, we sometimes overflow in the SIMD lanes not used.
@@ -674,7 +686,7 @@ namespace acl
 			const float* constant_values = scalars_header.get_track_constant_values();
 			const float* range_values = scalars_header.get_track_range_values();
 
-			const track_type8 track_type = header.track_type;
+			const track_type8 track_type = header.get_track_type();
 			const uint32_t num_element_components = get_track_num_sample_elements(track_type);
 			uint32_t track_bit_offset = 0;
 

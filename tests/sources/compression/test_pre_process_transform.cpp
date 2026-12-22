@@ -44,7 +44,7 @@ namespace
 {
 	constexpr uint32_t k_num_transforms = 4;
 	constexpr uint32_t k_num_samples = 10;
-	constexpr float k_sample_rate = 30.0F;
+	constexpr double k_sample_rate = 30.0;
 
 	track_desc_transformf make_desc(uint32_t transform_index)
 	{

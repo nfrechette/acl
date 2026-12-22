@@ -1341,9 +1341,9 @@ static int safe_main_impl(int argc, char* argv[])
 
 #if DEBUG_MEGA_LARGE_CLIP
 	track_array_vqvf new_transforms(allocator, transform_tracks.get_num_tracks());
-	float new_sample_rate = 19200.0F;
+	double new_sample_rate = 19200.0;
 	uint32_t new_num_samples = calculate_num_samples(transform_tracks.get_duration(), new_sample_rate, sample_looping_policy::clamp);
-	float new_duration = calculate_finite_duration(new_num_samples, new_sample_rate);
+	double new_duration = calculate_finite_duration(new_num_samples, new_sample_rate);
 	acl_impl::debug_track_writer dummy_writer(allocator, track_type8::vqvf, transform_tracks.get_num_tracks());
 
 	for (uint32_t track_index = 0; track_index < transform_tracks.get_num_tracks(); ++track_index)
@@ -1354,7 +1354,7 @@ static int safe_main_impl(int argc, char* argv[])
 
 	for (uint32_t sample_index = 0; sample_index < new_num_samples; ++sample_index)
 	{
-		const float sample_time = rtm::scalar_min(float(sample_index) / new_sample_rate, new_duration);
+		const double sample_time = rtm::scalar_min(double(sample_index) / new_sample_rate, new_duration);
 
 		transform_tracks.sample_tracks(sample_time, sample_rounding_policy::none, dummy_writer);
 

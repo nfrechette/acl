@@ -49,6 +49,7 @@
 #include "acl/math/vector4_packing.h"
 
 #include <rtm/types.h>
+#include <rtm/scalard.h>
 #include <rtm/scalarf.h>
 #include <rtm/vector4f.h>
 
@@ -141,7 +142,7 @@ namespace acl
 		/// Seeks within the compressed tracks to a particular point in time with the
 		/// desired rounding policy.
 		/// The sample_time value must be within [0, clip duration] inclusive otherwise it will be clamped.
-		void seek(float sample_time, sample_rounding_policy rounding_policy);
+		void seek(double sample_time, sample_rounding_policy rounding_policy);
 
 		/// Decompress every track at the current sample time.
 		/// The track_writer_type allows complete control over how the tracks are written out.

@@ -25,7 +25,7 @@
 #include "catch2.impl.h"
 
 #include <acl/core/time_utils.h>
-#include <rtm/scalarf.h>
+#include <rtm/scalard.h>
 
 #include <limits>
 
@@ -34,21 +34,21 @@ using namespace rtm;
 
 TEST_CASE("misc utils", "[core][utils]")
 {
-	CHECK(calculate_num_samples(0.0F, 30.0F) == 0);
-	CHECK(calculate_num_samples(1.0F, 30.0F) == 31);
-	CHECK(calculate_num_samples(1.0F, 24.0F) == 25);
-	CHECK(calculate_num_samples(1.0F / 30.F, 30.0F) == 2);
-	CHECK(calculate_num_samples(std::numeric_limits<float>::infinity(), 30.0F) == 1);
+	CHECK(calculate_num_samples(0.0, 30.0) == 0);
+	CHECK(calculate_num_samples(1.0, 30.0) == 31);
+	CHECK(calculate_num_samples(1.0, 24.0) == 25);
+	CHECK(calculate_num_samples(1.0 / 30.0, 30.0) == 2);
+	CHECK(calculate_num_samples(std::numeric_limits<double>::infinity(), 30.0) == 1);
 
-	CHECK(calculate_duration(0, 30.0F) == 0.0F);
-	CHECK(calculate_duration(1, 30.0F) == std::numeric_limits<float>::infinity());
-	CHECK(calculate_duration(1, 8.0F) == std::numeric_limits<float>::infinity());
-	CHECK(scalar_near_equal(calculate_duration(31, 30.0F), 1.0F, 1.0E-8F));
-	CHECK(scalar_near_equal(calculate_duration(9, 8.0F), 1.0F, 1.0E-8F));
+	CHECK(calculate_duration(0, 30.0) == 0.0);
+	CHECK(calculate_duration(1, 30.0) == std::numeric_limits<double>::infinity());
+	CHECK(calculate_duration(1, 8.0) == std::numeric_limits<double>::infinity());
+	CHECK(scalar_near_equal(calculate_duration(31, 30.0), 1.0, 1.0E-12));
+	CHECK(scalar_near_equal(calculate_duration(9, 8.0), 1.0, 1.0E-12));
 
-	CHECK(calculate_finite_duration(0, 30.0F) == 0.0F);
-	CHECK(calculate_finite_duration(1, 30.0F) == 0.0F);
-	CHECK(calculate_finite_duration(1, 8.0F) == 0.0F);
-	CHECK(scalar_near_equal(calculate_finite_duration(31, 30.0F), 1.0F, 1.0E-8F));
-	CHECK(scalar_near_equal(calculate_finite_duration(9, 8.0F), 1.0F, 1.0E-8F));
+	CHECK(calculate_finite_duration(0, 30.0) == 0.0);
+	CHECK(calculate_finite_duration(1, 30.0) == 0.0);
+	CHECK(calculate_finite_duration(1, 8.0) == 0.0);
+	CHECK(scalar_near_equal(calculate_finite_duration(31, 30.0), 1.0, 1.0E-12));
+	CHECK(scalar_near_equal(calculate_finite_duration(9, 8.0), 1.0, 1.0E-12));
 }

@@ -96,11 +96,11 @@ namespace acl
 			uint32_t get_num_samples_allocated() const { return m_num_samples_allocated; }
 			uint32_t get_num_samples() const { return m_num_samples; }
 			uint32_t get_sample_size() const { return m_sample_size; }
-			float get_sample_rate() const { return m_sample_rate; }
+			double get_sample_rate() const { return m_sample_rate; }
 			animation_track_type8 get_track_type() const { return m_type; }
 			uint8_t get_bit_rate() const { return m_bit_rate; }
 			bool is_bit_rate_variable() const { return m_bit_rate != k_invalid_bit_rate; }
-			float get_finite_duration() const { return calculate_finite_duration(m_num_samples, m_sample_rate); }
+			double get_finite_duration() const { return calculate_finite_duration(m_num_samples, m_sample_rate); }
 
 			uint32_t get_packed_sample_size() const
 			{
@@ -127,13 +127,13 @@ namespace acl
 				, m_num_samples_allocated(0)
 				, m_num_samples(0)
 				, m_sample_size(0)
-				, m_sample_rate(0.0F)
+				, m_sample_rate(0.0)
 				, m_type(type)
 				, m_format(format)
 				, m_bit_rate(0)
 			{}
 
-			track_stream(iallocator& allocator, uint32_t num_samples, uint32_t sample_size, float sample_rate, animation_track_type8 type, track_format8 format, uint8_t bit_rate)
+			track_stream(iallocator& allocator, uint32_t num_samples, uint32_t sample_size, double sample_rate, animation_track_type8 type, track_format8 format, uint8_t bit_rate)
 				: m_allocator(&allocator)
 				, m_samples(bit_cast<uint8_t*>(allocator.allocate(get_required_size(num_samples, sample_size), 16)))
 				, m_num_samples_allocated(num_samples)
@@ -207,7 +207,7 @@ namespace acl
 			uint32_t				m_num_samples_allocated;
 			uint32_t				m_num_samples;
 			uint32_t				m_sample_size;
-			float					m_sample_rate;
+			double					m_sample_rate;
 
 			animation_track_type8	m_type;
 			track_format8			m_format;
@@ -218,7 +218,7 @@ namespace acl
 		{
 		public:
 			rotation_track_stream() noexcept : track_stream(animation_track_type8::rotation, track_format8(rotation_format8::quatf_full)) {}
-			rotation_track_stream(iallocator& allocator, uint32_t num_samples, uint32_t sample_size, float sample_rate, rotation_format8 format, uint8_t bit_rate = k_invalid_bit_rate)
+			rotation_track_stream(iallocator& allocator, uint32_t num_samples, uint32_t sample_size, double sample_rate, rotation_format8 format, uint8_t bit_rate = k_invalid_bit_rate)
 				: track_stream(allocator, num_samples, sample_size, sample_rate, animation_track_type8::rotation, track_format8(format), bit_rate)
 			{}
 			rotation_track_stream(const rotation_track_stream&) = delete;
@@ -276,7 +276,7 @@ namespace acl
 		{
 		public:
 			translation_track_stream() noexcept : track_stream(animation_track_type8::translation, track_format8(vector_format8::vector3f_full)) {}
-			translation_track_stream(iallocator& allocator, uint32_t num_samples, uint32_t sample_size, float sample_rate, vector_format8 format, uint8_t bit_rate = k_invalid_bit_rate)
+			translation_track_stream(iallocator& allocator, uint32_t num_samples, uint32_t sample_size, double sample_rate, vector_format8 format, uint8_t bit_rate = k_invalid_bit_rate)
 				: track_stream(allocator, num_samples, sample_size, sample_rate, animation_track_type8::translation, track_format8(format), bit_rate)
 			{}
 			translation_track_stream(const translation_track_stream&) = delete;
@@ -316,7 +316,7 @@ namespace acl
 		{
 		public:
 			scale_track_stream() noexcept : track_stream(animation_track_type8::scale, track_format8(vector_format8::vector3f_full)) {}
-			scale_track_stream(iallocator& allocator, uint32_t num_samples, uint32_t sample_size, float sample_rate, vector_format8 format, uint8_t bit_rate = k_invalid_bit_rate)
+			scale_track_stream(iallocator& allocator, uint32_t num_samples, uint32_t sample_size, double sample_rate, vector_format8 format, uint8_t bit_rate = k_invalid_bit_rate)
 				: track_stream(allocator, num_samples, sample_size, sample_rate, animation_track_type8::scale, track_format8(format), bit_rate)
 			{}
 			scale_track_stream(const scale_track_stream&) = delete;

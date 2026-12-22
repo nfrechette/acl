@@ -1,5 +1,36 @@
 # Migrating from older releases
 
+## Migrating to ACL 2.3 from 2.2
+
+### Double precision for sample time, duration, and sample rate
+
+ACL 2.3 uses `double` for sample time, duration, and sample rate in the public API:
+
+*  `calculate_num_samples`, `calculate_duration`, and `calculate_finite_duration`
+*  `find_linear_interpolation_samples_with_duration` and `find_linear_interpolation_samples_with_sample_rate` (`out_interpolation_alpha` stays `float`)
+*  `find_linear_interpolation_alpha` (the 5-argument `float` overload is deprecated for removal in v2.4; integer `sample_index` arguments are ambiguous while both overloads exist)
+*  `compressed_tracks::get_sample_rate()`, `get_duration()`, and `get_finite_duration()`
+*  `decompression_context::seek(double sample_time, sample_rounding_policy)`
+*  `track::get_sample_rate()` and the `track_typed::make_*` factories
+*  `track_array::get_sample_rate()`, `get_duration()`, `get_finite_duration()`, `sample_tracks()`, and `sample_track()`
+*  `track_error::sample_time`
+
+Callers that use constant samples or exact frame times must also compute and clamp `sample_time` in `double`. A `float` sample time promoted to `double` keeps its `float` rounding error.
+
+When `float(alpha) == 1.0F`, `find_linear_interpolation_samples_*` advances `sample_index0` before it applies the rounding policy. For `sample_looping_policy::wrap`, it wraps to sample `0`. For `sample_looping_policy::clamp`, it clamps to the last sample.
+
+`compress_track_list` rejects tracks with `UINT32_MAX` samples so `sample_index0` cannot overflow.
+
+### Compressed data format
+
+The compressed data version is now `v02_03_99_0`. `tracks_header` stays at 24 bytes:
+
+*  `sample_rate` is a 48-bit rational (`uint32_t` numerator and `uint16_t` denominator). Denominator `0` indicates that the numerator holds an IEEE 754 `float`.
+*  The `v02_03_99_0` header omits `algorithm_type8` (`compressed_tracks::get_algorithm_type()` returns `algorithm_type8::uniformly_sampled`).
+*  `track_type8` moves into `misc_packed` bits `[21, 29)`.
+
+ACL 2.3 continues to decompress `v02_00_00` through `v02_02_00` clips without conversion.
+
 ## Migrating to ACL 2.2 from 2.1
 
 ### Dependencies

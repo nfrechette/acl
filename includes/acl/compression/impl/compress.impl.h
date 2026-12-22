@@ -42,6 +42,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 ACL_IMPL_FILE_PRAGMA_PUSH
 
@@ -56,6 +57,9 @@ namespace acl
 		error_result result = track_list.is_valid();
 		if (result.any())
 			return result;
+
+		if (track_list.get_num_samples_per_track() == (std::numeric_limits<uint32_t>::max)())
+			return error_result("The number of samples must be less than UINT32_MAX");
 
 		// Disable floating point exceptions during compression because we leverage all SIMD lanes
 		// and we might intentionally divide by zero, etc.
@@ -77,12 +81,18 @@ namespace acl
 		if (result.any())
 			return result;
 
+		if (track_list.get_num_samples_per_track() == (std::numeric_limits<uint32_t>::max)())
+			return error_result("The number of samples must be less than UINT32_MAX");
+
 		if (!track_list.is_empty() && !is_transform_track_type(track_list.get_track_type()))
 			return error_result("Expected transform tracks");
 
 		result = transform_base.is_valid(track_list.get_transform_space());
 		if (result.any())
 			return result;
+
+		if (transform_base.has_base() && transform_base.tracks->get_num_samples_per_track() == (std::numeric_limits<uint32_t>::max)())
+			return error_result("The number of samples in the transform base must be less than UINT32_MAX");
 
 		// Disable floating point exceptions during compression because we leverage all SIMD lanes
 		// and we might intentionally divide by zero, etc.
@@ -99,6 +109,9 @@ namespace acl
 		if (result.any())
 			return result;
 
+		if (track_list.get_num_samples_per_track() == (std::numeric_limits<uint32_t>::max)())
+			return error_result("The number of samples must be less than UINT32_MAX");
+
 		if (!track_list.is_empty() && !is_transform_track_type(track_list.get_track_type()))
 			return error_result("Expected transform tracks");
 
@@ -111,6 +124,9 @@ namespace acl
 			result = additive_base_track_list.is_valid();
 			if (result.any())
 				return result;
+
+			if (additive_base_track_list.get_num_samples_per_track() == (std::numeric_limits<uint32_t>::max)())
+				return error_result("The number of samples in the additive base must be less than UINT32_MAX");
 
 			if (!additive_base_track_list.is_empty() && !is_transform_track_type(additive_base_track_list.get_track_type()))
 				return error_result("Expected transform tracks in the additive base");

@@ -31,7 +31,7 @@
 #include "acl/core/memory_utils.h"
 #include "acl/core/impl/compiler_utils.h"
 
-#include <rtm/scalarf.h>
+#include <rtm/scalard.h>
 
 #include <cstdint>
 #include <limits>
@@ -53,19 +53,19 @@ namespace acl
 	// looping policy is used.
 	// See `sample_looping_policy` for details.
 	//////////////////////////////////////////////////////////////////////////
-	inline uint32_t calculate_num_samples(float duration, float sample_rate)
+	inline uint32_t calculate_num_samples(double duration, double sample_rate)
 	{
-		ACL_ASSERT(duration >= 0.0F, "Invalid duration: %f", duration);
-		if (duration == 0.0F)
+		ACL_ASSERT(duration >= 0.0, "Invalid duration: %f", duration);
+		if (duration == 0.0)
 			return 0;	// No duration whatsoever, we have no samples
 
-		if (duration == std::numeric_limits<float>::infinity())
+		if (duration == std::numeric_limits<double>::infinity())
 			return 1;	// An infinite duration, we have a single sample (static pose)
 
 		// Otherwise we have at least 1 sample
-		ACL_ASSERT(sample_rate > 0.0F, "Invalid sample rate: %f", sample_rate);
+		ACL_ASSERT(sample_rate > 0.0, "Invalid sample rate: %f", sample_rate);
 
-		return safe_static_cast<uint32_t>(rtm::scalar_floor((duration * sample_rate) + 0.5F)) + 1;
+		return safe_static_cast<uint32_t>(rtm::scalar_floor((duration * sample_rate) + 0.5)) + 1;
 	}
 
 	//////////////////////////////////////////////////////////////////////////
@@ -79,17 +79,17 @@ namespace acl
 	// looping policy is used.
 	// See `sample_looping_policy` for details.
 	//////////////////////////////////////////////////////////////////////////
-	inline float calculate_duration(uint32_t num_samples, float sample_rate)
+	inline double calculate_duration(uint32_t num_samples, double sample_rate)
 	{
 		if (num_samples == 0)
-			return 0.0F;	// No samples means we have no duration
+			return 0.0;	// No samples means we have no duration
 
 		if (num_samples == 1)
-			return std::numeric_limits<float>::infinity();	// A single sample means we have an indefinite duration (static pose)
+			return std::numeric_limits<double>::infinity();	// A single sample means we have an indefinite duration (static pose)
 
 		// Otherwise we have some duration
-		ACL_ASSERT(sample_rate > 0.0F, "Invalid sample rate: %f", sample_rate);
-		return float(num_samples - 1) / sample_rate;
+		ACL_ASSERT(sample_rate > 0.0, "Invalid sample rate: %f", sample_rate);
+		return double(num_samples - 1) / sample_rate;
 	}
 
 	//////////////////////////////////////////////////////////////////////////
@@ -99,16 +99,16 @@ namespace acl
 	// looping policy is used.
 	// See `sample_looping_policy` for details.
 	//////////////////////////////////////////////////////////////////////////
-	inline float calculate_finite_duration(uint32_t num_samples, float sample_rate)
+	inline double calculate_finite_duration(uint32_t num_samples, double sample_rate)
 	{
 		// No samples means we have no duration and a single sample means we have an indefinite duration (static pose)
 		// Either way, return a duration of 0.0
 		if (num_samples <= 1)
-			return 0.0F;
+			return 0.0;
 
 		// Otherwise we have some duration
-		ACL_ASSERT(sample_rate > 0.0F, "Invalid sample rate: %f", sample_rate);
-		return float(num_samples - 1) / sample_rate;
+		ACL_ASSERT(sample_rate > 0.0, "Invalid sample rate: %f", sample_rate);
+		return double(num_samples - 1) / sample_rate;
 	}
 
 	ACL_IMPL_VERSION_NAMESPACE_END

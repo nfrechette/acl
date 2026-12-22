@@ -570,13 +570,13 @@ namespace acl
 			uint32_t track_index = k_invalid_track_index;
 
 			uint32_t sample_key = 0;
-			float sample_time = 0.0F;
+			double sample_time = 0.0;
 
 			transform_bit_rates bit_rates;
 		};
 
 		template<class clip_adapter_t, class segment_adapter_t>
-		inline uint32_t get_uniform_sample_key(const clip_adapter_t& clip, const segment_adapter_t& segment, float sample_time)
+		inline uint32_t get_uniform_sample_key(const clip_adapter_t& clip, const segment_adapter_t& segment, double sample_time)
 		{
 			static_assert(std::is_base_of<transform_clip_adapter_t, clip_adapter_t>::value, "Clip adapter must derive from transform_clip_adapter_t");
 			static_assert(std::is_base_of<transform_segment_adapter_t, segment_adapter_t>::value, "Segment adapter must derive from transform_segment_adapter_t");
@@ -592,7 +592,7 @@ namespace acl
 			const sample_looping_policy looping_policy = sample_looping_policy::non_looping;
 
 			const uint32_t clip_num_samples = clip.get_num_samples();
-			const float sample_rate = clip.get_sample_rate();
+			const double sample_rate = clip.get_sample_rate();
 
 			find_linear_interpolation_samples_with_sample_rate(clip_num_samples, sample_rate, sample_time, rounding_policy, looping_policy, key0, key1, interpolation_alpha);
 
@@ -622,7 +622,7 @@ namespace acl
 			return interpolation_alpha == 0.0F ? key0 : key1;
 		}
 
-		inline uint32_t get_uniform_sample_key(const segment_context& segment, float sample_time)
+		inline uint32_t get_uniform_sample_key(const segment_context& segment, double sample_time)
 		{
 			return get_uniform_sample_key(
 				transform_clip_context_adapter_t(*segment.clip),
@@ -665,7 +665,7 @@ namespace acl
 
 		// Samples all transforms at a point in time
 		// Transforms can be raw or quantized
-		inline void sample_streams(const transform_streams* bone_streams, uint32_t num_bones, float sample_time, rtm::vqvf* out_local_pose)
+		inline void sample_streams(const transform_streams* bone_streams, uint32_t num_bones, double sample_time, rtm::vqvf* out_local_pose)
 		{
 			const segment_context* segment_context = bone_streams->segment;
 			const bool has_scale = segment_context->clip->has_scale;

@@ -56,7 +56,7 @@ namespace
 {
 	constexpr uint32_t k_num_transforms = 4;
 	constexpr uint32_t k_num_samples = 20;
-	constexpr float k_sample_rate = 30.0F;
+	constexpr double k_sample_rate = 30.0;
 
 	track_desc_transformf make_desc(uint32_t transform_index)
 	{
@@ -244,7 +244,7 @@ namespace
 		float max_error = 0.0F;
 		for (uint32_t sample_index = 0; sample_index < k_num_samples; ++sample_index)
 		{
-			context.seek(float(sample_index) / k_sample_rate, sample_rounding_policy::nearest);
+			context.seek(double(sample_index) / k_sample_rate, sample_rounding_policy::nearest);
 
 			pose_writer writer;
 			context.decompress_tracks(writer);
@@ -340,7 +340,7 @@ namespace
 		float max_error = 0.0F;
 		for (uint32_t sample_index = 0; sample_index < k_num_samples; ++sample_index)
 		{
-			context.seek(float(sample_index) / k_sample_rate, sample_rounding_policy::nearest);
+			context.seek(double(sample_index) / k_sample_rate, sample_rounding_policy::nearest);
 
 			pose_writer writer;
 			context.decompress_tracks(writer);
@@ -374,7 +374,7 @@ namespace
 		float max_error = 0.0F;
 		for (uint32_t sample_index = 0; sample_index < k_num_samples; ++sample_index)
 		{
-			context.seek(float(sample_index) / k_sample_rate, sample_rounding_policy::nearest);
+			context.seek(double(sample_index) / k_sample_rate, sample_rounding_policy::nearest);
 
 			pose_writer writer;
 			context.decompress_tracks(writer);

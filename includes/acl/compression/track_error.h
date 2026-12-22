@@ -61,7 +61,7 @@ namespace acl
 		float error = 0.0F;
 
 		/// The sample time that has the worst error.
-		float sample_time = 0.0F;
+		double sample_time = 0.0;
 
 		/// The keyframe index that has the worst error.
 		uint32_t keyframe_index = 0;

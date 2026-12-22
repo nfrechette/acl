@@ -239,13 +239,13 @@ namespace acl
 
 		uint32_t m_version								= 0;
 		uint32_t m_num_samples							= 0;
-		float m_sample_rate								= 0.0F;
+		double m_sample_rate								= 0.0;
 		sjson::StringView m_clip_name;
 		bool m_is_binary_exact							= false;
 		additive_clip_format8 m_additive_format			= additive_clip_format8::none;
 		sjson::StringView m_additive_base_name;
 		uint32_t m_additive_base_num_samples			= 0;
-		float m_additive_base_sample_rate				= 0.0F;
+		double m_additive_base_sample_rate				= 0.0;
 		transform_space_t m_transform_space				= transform_space_t::local;
 		float m_playback_scale							= 1.0F;
 
@@ -307,8 +307,8 @@ namespace acl
 			if (!m_parser.read("sample_rate", sample_rate))
 				goto error;
 
-			m_sample_rate = static_cast<float>(sample_rate);
-			if (m_sample_rate <= 0.0F)
+			m_sample_rate = sample_rate;
+			if (!(m_sample_rate > 0.0) || !rtm::scalar_is_finite(m_sample_rate))
 			{
 				set_error(clip_reader_error::PositiveValueExpected);
 				return false;
@@ -339,8 +339,8 @@ namespace acl
 				return false;
 			}
 			m_parser.try_read("additive_base_sample_rate", sample_rate, 30.0);
-			m_additive_base_sample_rate = static_cast<float>(sample_rate);
-			if (m_additive_base_sample_rate <= 0.0F)
+			m_additive_base_sample_rate = sample_rate;
+			if (!(m_additive_base_sample_rate > 0.0) || !rtm::scalar_is_finite(m_additive_base_sample_rate))
 			{
 				set_error(clip_reader_error::PositiveValueExpected);
 				return false;
@@ -404,8 +404,8 @@ namespace acl
 			if (!m_parser.read("sample_rate", sample_rate))
 				goto parsing_error;
 
-			m_sample_rate = static_cast<float>(sample_rate);
-			if (m_sample_rate <= 0.0F)
+			m_sample_rate = sample_rate;
+			if (!(m_sample_rate > 0.0) || !rtm::scalar_is_finite(m_sample_rate))
 			{
 				set_error(clip_reader_error::PositiveValueExpected);
 				return false;

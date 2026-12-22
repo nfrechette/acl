@@ -186,7 +186,7 @@ namespace acl
 		}
 
 		template<class decompression_settings_type>
-		inline void seek_v0(persistent_universal_decompression_context& context, float sample_time, sample_rounding_policy rounding_policy)
+		inline void seek_v0(persistent_universal_decompression_context& context, double sample_time, sample_rounding_policy rounding_policy)
 		{
 			ACL_ASSERT(context.is_initialized(), "Context is not initialized");
 

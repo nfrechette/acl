@@ -42,9 +42,8 @@ namespace acl
 {
 	ACL_IMPL_VERSION_NAMESPACE_BEGIN
 
-	/// Calculates the sample indices and the interpolation required to linearly
+	/// Calculates the sample indices and the interpolation alpha required to linearly
 	/// interpolate when the samples are uniform.
-	/// The returned sample indices are clamped and do not loop.
 	/// If the sample rate is available, prefer using find_linear_interpolation_samples_with_sample_rate
 	/// instead. It is faster and more accurate.
 	/// If the wrap looping policy is used:
@@ -53,15 +52,15 @@ namespace acl
 	///     - the duration value must include the repeating first sample
 	void find_linear_interpolation_samples_with_duration(
 		uint32_t num_samples,
-		float duration,
-		float sample_time,
+		double duration,
+		double sample_time,
 		sample_rounding_policy rounding_policy,
 		sample_looping_policy looping_policy,
 		uint32_t& out_sample_index0,
 		uint32_t& out_sample_index1,
 		float& out_interpolation_alpha);
 
-	/// Calculates the sample indices and the interpolation required to linearly
+	/// Calculates the sample indices and the interpolation alpha required to linearly
 	/// interpolate when the samples are uniform.
 	/// The returned sample indices are clamped and do not loop.
 	/// If the sample rate is available, prefer using find_linear_interpolation_samples_with_sample_rate
@@ -69,47 +68,50 @@ namespace acl
 	ACL_DEPRECATED("Specify explicitly the sample_looping_policy, to be removed in v3.0")
 	void find_linear_interpolation_samples_with_duration(
 		uint32_t num_samples,
-		float duration,
-		float sample_time,
+		double duration,
+		double sample_time,
 		sample_rounding_policy rounding_policy,
 		uint32_t& out_sample_index0,
 		uint32_t& out_sample_index1,
 		float& out_interpolation_alpha);
 
-	/// Calculates the sample indices and the interpolation required to linearly
+	/// Calculates the sample indices and the interpolation alpha required to linearly
 	/// interpolate when the samples are uniform.
-	/// The returned sample indices are clamped and do not loop.
 	void find_linear_interpolation_samples_with_sample_rate(
 		uint32_t num_samples,
-		float sample_rate,
-		float sample_time,
+		double sample_rate,
+		double sample_time,
 		sample_rounding_policy rounding_policy,
 		sample_looping_policy looping_policy,
 		uint32_t& out_sample_index0,
 		uint32_t& out_sample_index1,
 		float& out_interpolation_alpha);
 
-	/// Calculates the sample indices and the interpolation required to linearly
+	/// Calculates the sample indices and the interpolation alpha required to linearly
 	/// interpolate when the samples are uniform.
 	/// The returned sample indices are clamped and do not loop.
 	ACL_DEPRECATED("Specify explicitly the sample_looping_policy, to be removed in v3.0")
 	void find_linear_interpolation_samples_with_sample_rate(
 		uint32_t num_samples,
-		float sample_rate,
-		float sample_time,
+		double sample_rate,
+		double sample_time,
 		sample_rounding_policy rounding_policy,
 		uint32_t& out_sample_index0,
 		uint32_t& out_sample_index1,
 		float& out_interpolation_alpha);
 
-	/// Calculates the sample indices and the interpolation required to linearly
-	/// interpolate when the samples are uniform.
-	/// This function does not support looping.
-	ACL_NO_DISCARD float find_linear_interpolation_alpha(float sample_index, uint32_t sample_index0, uint32_t sample_index1, sample_rounding_policy rounding_policy, sample_looping_policy looping_policy);
+	/// Calculates the interpolation alpha required to linearly interpolate
+	/// between `sample_index0` and `sample_index1` when the samples are uniform.
+	ACL_NO_DISCARD float find_linear_interpolation_alpha(double sample_index, uint32_t sample_index0, uint32_t sample_index1, sample_rounding_policy rounding_policy, sample_looping_policy looping_policy);
 
-	/// Calculates the sample indices and the interpolation required to linearly
-	/// interpolate when the samples are uniform.
-	/// This function does not support looping.
+	/// Calculates the interpolation alpha required to linearly interpolate
+	/// between `sample_index0` and `sample_index1` when the samples are uniform.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use the double overload instead, to be removed in v2.4")
+	float find_linear_interpolation_alpha(float sample_index, uint32_t sample_index0, uint32_t sample_index1, sample_rounding_policy rounding_policy, sample_looping_policy looping_policy);
+
+	/// Calculates the interpolation alpha required to linearly interpolate
+	/// between `sample_index0` and `sample_index1` when the samples are uniform.
+	/// This overload does not support looping.
 	ACL_NO_DISCARD ACL_DEPRECATED("Specify explicitly the sample_looping_policy, to be removed in v3.0")
 	float find_linear_interpolation_alpha(float sample_index, uint32_t sample_index0, uint32_t sample_index1, sample_rounding_policy rounding_policy);
 

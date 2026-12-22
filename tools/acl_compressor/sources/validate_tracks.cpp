@@ -35,6 +35,8 @@
 #include "acl/compression/compression_settings.h"
 #include "acl/decompression/decompress.h"
 
+#include <rtm/scalard.h>
+
 using namespace acl;
 
 #if defined(ACL_USE_SJSON) && defined(ACL_HAS_ASSERT_CHECKS)
@@ -46,7 +48,7 @@ static bool RTM_SIMD_CALL are_rotations_equal(rtm::quatf_arg0 lhs, rtm::quatf_ar
 }
 
 template<class debug_track_writer_t>
-void validate_transform_tracks(const acl::acl_impl::debug_track_writer& reference, const debug_track_writer_t& tracks, float sample_time, float quat_error_threshold, float vec3_error_threshold)
+void validate_transform_tracks(const acl::acl_impl::debug_track_writer& reference, const debug_track_writer_t& tracks, double sample_time, float quat_error_threshold, float vec3_error_threshold)
 {
 	const uint32_t num_tracks = reference.num_tracks;
 	for (uint32_t track_index = 0; track_index < num_tracks; ++track_index)
@@ -133,8 +135,8 @@ void validate_accuracy(
 	ACL_ASSERT(error.error < regression_error_threshold, "Error too high for bone %u: %f at time %f (keyframe %u)", error.index, error.error, error.sample_time, error.keyframe_index);
 
 	const uint32_t num_tracks = compressed_tracks_.get_num_tracks();
-	const float duration = compressed_tracks_.get_finite_duration();
-	const float sample_rate = compressed_tracks_.get_sample_rate();
+	const double duration = compressed_tracks_.get_finite_duration();
+	const double sample_rate = compressed_tracks_.get_sample_rate();
 
 	// Calculate the number of samples from the duration to account for the repeating
 	// first frame at the end when wrapping is used
@@ -168,7 +170,7 @@ void validate_accuracy(
 
 	{
 		// Try to decompress something at 0.0, if we have no tracks or samples, it should be handled
-		context.seek(0.0F, rounding_policy);
+		context.seek(0.0, rounding_policy);
 		context.decompress_tracks(track_writer);
 		context.decompress_tracks(track_writer_constant);
 		context.decompress_tracks(track_writer_variable);
@@ -184,29 +186,29 @@ void validate_accuracy(
 			track_writer_clamped.set_all_scales(vq_sentinel_scale);
 
 		// Make sure clamping works properly at the start of the clip
-		context.seek(-0.2F, rounding_policy);
+		context.seek(-0.2, rounding_policy);
 		context.decompress_tracks(track_writer_clamped);
 
-		validate_transform_tracks(track_writer, track_writer_clamped, 0.0F, quat_error_threshold, vec3_error_threshold);
+		validate_transform_tracks(track_writer, track_writer_clamped, 0.0, quat_error_threshold, vec3_error_threshold);
 
 		// Make sure clamping works properly at the end of the clip
-		const float last_sample_time = rtm::scalar_min(float(num_samples - 1) / sample_rate, duration);
+		const double last_sample_time = rtm::scalar_min(double(num_samples - 1) / sample_rate, duration);
 
 		// When using the wrap looping policy, the last sample time will yield the first sample since we completely wrap
 		context.seek(last_sample_time, rounding_policy);
 
 		context.decompress_tracks(track_writer);
 
-		context.seek(last_sample_time + 1.0F, rounding_policy);
+		context.seek(last_sample_time + 1.0, rounding_policy);
 		context.decompress_tracks(track_writer_clamped);
 
 		validate_transform_tracks(track_writer, track_writer_clamped, last_sample_time, quat_error_threshold, vec3_error_threshold);
 
 		// Test a few samples with all rounding modes per track
-		const float sample_times[] = { 0.0F, duration * 0.2F, duration * 0.5F, duration * 0.75F, duration };
+		const double sample_times[] = { 0.0, duration * 0.2, duration * 0.5, duration * 0.75, duration };
 		const sample_rounding_policy rounding_policies[] = { sample_rounding_policy::none, sample_rounding_policy::floor, sample_rounding_policy::ceil, sample_rounding_policy::nearest };
 
-		for (float sample_time : make_iterator(sample_times))
+		for (double sample_time : make_iterator(sample_times))
 		{
 			for (sample_rounding_policy policy : make_iterator(rounding_policies))
 			{
@@ -230,7 +232,7 @@ void validate_accuracy(
 	// Regression test
 	for (uint32_t sample_index = 0; sample_index < num_samples; ++sample_index)
 	{
-		const float sample_time = rtm::scalar_min(float(sample_index) / sample_rate, duration);
+		const double sample_time = rtm::scalar_min(double(sample_index) / sample_rate, duration);
 
 		// We use the nearest sample to accurately measure the loss that happened, if any
 		context.seek(sample_time, rounding_policy);
@@ -294,7 +296,7 @@ void validate_accuracy(
 	}
 }
 
-void RTM_SIMD_CALL validate_scalar_tracks(const track_array& raw_tracks, const acl::acl_impl::debug_track_writer& reference, const acl::acl_impl::debug_track_writer& tracks, rtm::vector4f_arg0 regression_error_thresholdv, float sample_time)
+void RTM_SIMD_CALL validate_scalar_tracks(const track_array& raw_tracks, const acl::acl_impl::debug_track_writer& reference, const acl::acl_impl::debug_track_writer& tracks, rtm::vector4f_arg0 regression_error_thresholdv, double sample_time)
 {
 	const rtm::vector4f zero = rtm::vector_zero();
 
@@ -378,8 +380,8 @@ void validate_accuracy(
 	// We use the nearest sample to accurately measure the loss that happened, if any
 	const sample_rounding_policy rounding_policy = sample_rounding_policy::nearest;
 
-	const float duration = tracks.get_finite_duration();
-	const float sample_rate = tracks.get_sample_rate();
+	const double duration = tracks.get_finite_duration();
+	const double sample_rate = tracks.get_sample_rate();
 	const uint32_t num_tracks = tracks.get_num_tracks();
 	const track_type8 track_type = raw_tracks.get_track_type();
 
@@ -387,7 +389,7 @@ void validate_accuracy(
 	// first frame at the end when wrapping is used
 	const uint32_t num_samples = calculate_num_samples(duration, sample_rate);
 
-	ACL_ASSERT(rtm::scalar_near_equal(duration, raw_tracks.get_finite_duration(), 1.0E-7F), "Duration mismatch");
+	ACL_ASSERT(rtm::scalar_near_equal(duration, raw_tracks.get_finite_duration(), 1.0E-7), "Duration mismatch");
 	ACL_ASSERT(sample_rate == raw_tracks.get_sample_rate(), "Sample rate mismatch");
 	ACL_ASSERT(num_tracks <= raw_tracks.get_num_tracks(), "Num tracks mismatch");
 
@@ -408,7 +410,7 @@ void validate_accuracy(
 
 	{
 		// Try to decompress something at 0.0, if we have no tracks or samples, it should be handled
-		context.seek(0.0F, rounding_policy);
+		context.seek(0.0, rounding_policy);
 		context.decompress_tracks(lossy_tracks_writer);
 	}
 
@@ -418,28 +420,28 @@ void validate_accuracy(
 		debug_track_writer track_writer_clamped(allocator, track_type, num_tracks);
 
 		// Make sure clamping works properly at the start of the clip
-		raw_tracks.sample_tracks(0.0F, rounding_policy, raw_tracks_writer);
+		raw_tracks.sample_tracks(0.0, rounding_policy, raw_tracks_writer);
 
-		context.seek(-0.2F, rounding_policy);
+		context.seek(-0.2, rounding_policy);
 		context.decompress_tracks(track_writer_clamped);
 
-		validate_scalar_tracks(raw_tracks, raw_tracks_writer, track_writer_clamped, regression_error_thresholdv, -0.2F);
+		validate_scalar_tracks(raw_tracks, raw_tracks_writer, track_writer_clamped, regression_error_thresholdv, -0.2);
 
 		// Make sure clamping works properly at the end of the clip when we clamp
-		const float last_sample_time_clamp = rtm::scalar_min(float(num_samples - 1) / sample_rate, duration);
+		const double last_sample_time_clamp = rtm::scalar_min(double(num_samples - 1) / sample_rate, duration);
 
 		raw_tracks.sample_tracks(last_sample_time_clamp, rounding_policy, raw_tracks_writer);
 
-		context.seek(last_sample_time_clamp + 1.0F, rounding_policy);
+		context.seek(last_sample_time_clamp + 1.0, rounding_policy);
 		context.decompress_tracks(track_writer_clamped);
 
-		validate_scalar_tracks(raw_tracks, raw_tracks_writer, track_writer_clamped, regression_error_thresholdv, last_sample_time_clamp + 1.0F);
+		validate_scalar_tracks(raw_tracks, raw_tracks_writer, track_writer_clamped, regression_error_thresholdv, last_sample_time_clamp + 1.0);
 
 		// Test a few samples with all rounding modes per track
-		const float sample_times[] = { 0.0F, duration * 0.2F, duration * 0.5F, duration * 0.75F, duration };
+		const double sample_times[] = { 0.0, duration * 0.2, duration * 0.5, duration * 0.75, duration };
 		const sample_rounding_policy rounding_policies[] = { sample_rounding_policy::none, sample_rounding_policy::floor, sample_rounding_policy::ceil, sample_rounding_policy::nearest };
 
-		for (float sample_time : make_iterator(sample_times))
+		for (double sample_time : make_iterator(sample_times))
 		{
 			for (sample_rounding_policy policy : make_iterator(rounding_policies))
 			{
@@ -460,8 +462,8 @@ void validate_accuracy(
 	const uint32_t num_sample_points = (num_samples * 2) - 1;
 	for (uint32_t sample_point = 0; sample_point < num_sample_points; ++sample_point)
 	{
-		const float sample_index = float(sample_point) * 0.5F;
-		const float sample_time = rtm::scalar_min(sample_index / sample_rate, duration);
+		const double sample_index = double(sample_point) * 0.5;
+		const double sample_time = rtm::scalar_min(sample_index / sample_rate, duration);
 
 		// We use the nearest sample to accurately measure the loss that happened, if any
 		// But only if we land on a sample, otherwise we interpolate
@@ -717,12 +719,12 @@ static void compare_raw_with_compressed(iallocator& allocator, const track_array
 		writer.initialize_with_defaults(raw_tracks);
 
 	const uint32_t num_samples = raw_tracks.get_num_samples_per_track();
-	const float sample_rate = raw_tracks.get_sample_rate();
-	const float duration = raw_tracks.get_finite_duration();
+	const double sample_rate = raw_tracks.get_sample_rate();
+	const double duration = raw_tracks.get_finite_duration();
 
 	for (uint32_t sample_index = 0; sample_index < num_samples; ++sample_index)
 	{
-		const float sample_time = rtm::scalar_min(float(sample_index) / sample_rate, duration);
+		const double sample_time = rtm::scalar_min(double(sample_index) / sample_rate, duration);
 
 		context.seek(sample_time, rounding_policy);
 		context.decompress_tracks(writer);

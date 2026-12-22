@@ -404,7 +404,7 @@ namespace acl
 			uint32_t buffer_size = 0;
 			// Per clip data
 			buffer_size += sizeof(raw_buffer_header);							// Header
-			buffer_size += sizeof(tracks_header);								// Header
+			buffer_size += sizeof(tracks_header_v2_t);							// Header
 			buffer_size += sizeof(transform_tracks_header);						// Header
 
 			const uint32_t clip_header_size = buffer_size;
@@ -499,17 +499,16 @@ namespace acl
 			raw_buffer_header* buffer_header = safe_ptr_cast<raw_buffer_header>(buffer);
 			buffer += sizeof(raw_buffer_header);
 
-			tracks_header* header = safe_ptr_cast<tracks_header>(buffer);
-			buffer += sizeof(tracks_header);
+			tracks_header_v2_t* header = safe_ptr_cast<tracks_header_v2_t>(buffer);
+			buffer += sizeof(tracks_header_v2_t);
 
 			// Write our primary header
 			header->tag = static_cast<uint32_t>(buffer_tag32::compressed_tracks);
 			header->version = compressed_tracks_version16::latest;
-			header->algorithm_type = algorithm_type8::uniformly_sampled;
-			header->track_type = track_type;
+			header->set_track_type(track_type);
 			header->num_tracks = num_output_bones;
 			header->num_samples = num_output_bones != 0 ? lossy_clip_context.num_samples : 0;
-			header->sample_rate = num_output_bones != 0 ? lossy_clip_context.sample_rate : 0.0F;
+			header->set_sample_rate(num_output_bones != 0 ? lossy_clip_context.sample_rate : 0.0);
 			header->set_rotation_format(settings.rotation_format);
 			header->set_translation_format(settings.translation_format);
 			header->set_scale_format(settings.scale_format);

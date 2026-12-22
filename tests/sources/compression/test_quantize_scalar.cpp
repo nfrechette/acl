@@ -43,7 +43,7 @@ using namespace acl::acl_impl;
 namespace
 {
 	constexpr uint32_t k_num_samples = 4;
-	constexpr float k_sample_rate = 4.0F;
+	constexpr double k_sample_rate = 4.0;
 	constexpr float k_precision = 0.0001F;
 	const float k_sample_values[k_num_samples] = { 1.0F, 5.0F, 2.0F, 8.0F };
 
@@ -121,7 +121,7 @@ namespace
 			{
 				INFO("sample index: " << sample_index);
 
-				const float sample_time = float(sample_index) / k_sample_rate;
+				const double sample_time = double(sample_index) / k_sample_rate;
 				context.seek(sample_time, sample_rounding_policy::nearest);
 				context.decompress_tracks(writer);
 

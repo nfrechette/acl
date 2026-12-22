@@ -214,9 +214,9 @@ namespace acl
 			uint32_t num_bones							= 0;	// TODO: Rename num_transforms
 			uint32_t num_samples_allocated				= 0;
 			uint32_t num_samples						= 0;
-			float sample_rate							= 0.0F;
+			double sample_rate							= 0.0;
 
-			float duration								= 0.0F;
+			double duration								= 0.0;
 
 			sample_looping_policy looping_policy		= sample_looping_policy::non_looping;
 			additive_clip_format8 additive_format		= additive_clip_format8::none;

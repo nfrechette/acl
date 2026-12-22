@@ -49,7 +49,7 @@ namespace
 {
 	constexpr uint32_t k_num_transforms = 4;
 	constexpr uint32_t k_num_samples = 20;
-	constexpr float k_sample_rate = 30.0F;
+	constexpr double k_sample_rate = 30.0;
 
 	track_desc_transformf make_desc(uint32_t transform_index)
 	{
@@ -182,13 +182,18 @@ namespace
 			const uint8_t* vq_buffer = acl_impl::bit_cast<const uint8_t*>(vq_compressed);
 			const uint8_t* vqv_buffer = acl_impl::bit_cast<const uint8_t*>(vqv_compressed);
 
-			const size_t track_type_offset = size_t(acl_impl::bit_cast<const uint8_t*>(&acl_impl::get_tracks_header(*vq_compressed).track_type) - vq_buffer);
+			const size_t misc_packed_offset = sizeof(acl_impl::raw_buffer_header) + offsetof(acl_impl::tracks_header_v2_t, misc_packed);
+			uint32_t vq_misc = 0U;
+			uint32_t vqv_misc = 0U;
+			std::memcpy(&vq_misc, vq_buffer + misc_packed_offset, sizeof(vq_misc));
+			std::memcpy(&vqv_misc, vqv_buffer + misc_packed_offset, sizeof(vqv_misc));
+			CHECK((vq_misc & ~(0xFFU << 21U)) == (vqv_misc & ~(0xFFU << 21U)));
 
 			// The raw buffer header holds the size and the hash, we skip it
 			uint32_t num_different_bytes = 0;
 			for (uint32_t offset = uint32_t(sizeof(acl_impl::raw_buffer_header)); offset < size; ++offset)
 			{
-				if (offset == track_type_offset)
+				if (offset >= misc_packed_offset && offset < misc_packed_offset + sizeof(uint32_t))
 					continue;
 
 				if (vq_buffer[offset] != vqv_buffer[offset])
@@ -208,7 +213,7 @@ namespace
 
 		for (uint32_t sample_index = 0; sample_index < k_num_samples; ++sample_index)
 		{
-			const float sample_time = float(sample_index) / k_sample_rate;
+			const double sample_time = double(sample_index) / k_sample_rate;
 
 			vq_context.seek(sample_time, sample_rounding_policy::nearest);
 			vq_context.decompress_tracks(vq_writer);

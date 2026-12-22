@@ -41,7 +41,7 @@ namespace
 {
 	constexpr uint32_t k_num_tracks = 3;
 	constexpr uint32_t k_num_samples = 4;
-	constexpr float k_sample_rate = 30.0F;
+	constexpr double k_sample_rate = 30.0;
 	constexpr float k_precision = 0.01F;
 
 	// Track 0 is animated. Its last sample is near its first sample.

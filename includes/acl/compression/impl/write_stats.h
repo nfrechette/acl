@@ -37,6 +37,8 @@
 #include "acl/compression/impl/compression_stats.h"
 #include "acl/compression/impl/transform_space_context.h"
 
+#include <rtm/scalard.h>
+
 #include <sjson/writer.h>
 
 #include <chrono>
@@ -61,9 +63,9 @@ namespace acl
 			writer["num_samples"] = segment.num_samples;
 			writer["first_sample_index"] = segment.clip_sample_offset;
 
-			const float sample_rate = segment.clip->sample_rate;
-			const float clip_duration = calculate_finite_duration(segment.clip->num_samples, sample_rate);
-			const float segment_start_time = rtm::scalar_min(float(segment.clip_sample_offset) / sample_rate, clip_duration);
+			const double sample_rate = segment.clip->sample_rate;
+			const double clip_duration = calculate_finite_duration(segment.clip->num_samples, sample_rate);
+			const double segment_start_time = rtm::scalar_min(double(segment.clip_sample_offset) / sample_rate, clip_duration);
 
 			writer["segment_start_time"] = segment_start_time;
 
@@ -169,8 +171,8 @@ namespace acl
 				self_transform_indices[transform_index] = transform_index;
 			}
 
-			const float sample_rate = raw_clip_context.sample_rate;
-			const float ref_duration = calculate_finite_duration(raw_clip_context.num_samples, sample_rate);
+			const double sample_rate = raw_clip_context.sample_rate;
+			const double ref_duration = calculate_finite_duration(raw_clip_context.num_samples, sample_rate);
 
 			itransform_error_metric::apply_additive_to_base_args apply_additive_to_base_args_raw;
 			apply_additive_to_base_args_raw.dirty_transform_indices = self_transform_indices;
@@ -214,7 +216,7 @@ namespace acl
 			{
 				for (uint32_t sample_index = 0; sample_index < segment.num_samples; ++sample_index)
 				{
-					const float sample_time = rtm::scalar_min(float(segment.clip_sample_offset + sample_index) / sample_rate, ref_duration);
+					const double sample_time = rtm::scalar_min(double(segment.clip_sample_offset + sample_index) / sample_rate, ref_duration);
 
 					sample_streams(raw_clip_context.segments[0].bone_streams, num_bones, sample_time, raw_local_pose);
 					sample_streams(segment.bone_streams, num_bones, sample_time, lossy_local_pose);
@@ -577,7 +579,7 @@ namespace acl
 				writer["num_constant_tracks"] = num_constant_tracks;
 				writer["num_animated_tracks"] = num_animated_tracks;
 
-				const uint32_t clip_header_size = sizeof(raw_buffer_header) + sizeof(tracks_header) + sizeof(transform_tracks_header);
+				const uint32_t clip_header_size = sizeof(raw_buffer_header) + sizeof(tracks_header_t) + sizeof(transform_tracks_header);
 				const uint32_t clip_metadata_common_size = calculate_clip_metadata_common_size(clip, compressed_clip);
 				const uint32_t clip_metadata_rotation_constant_size = get_packed_rotation_size(get_highest_variant_precision(get_rotation_variant(settings.rotation_format))) * num_constant_rotation_tracks;
 				const uint32_t clip_metadata_translation_constant_size = get_packed_vector_size(vector_format8::vector3f_full) * num_constant_translation_tracks;

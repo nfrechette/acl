@@ -102,12 +102,13 @@ namespace acl
 				for (uint32_t list_index = 0; list_index < num_compressed_tracks_; ++list_index)
 				{
 					const compressed_tracks* tracks = compressed_tracks_list_[list_index];
-					const tracks_header& header = get_tracks_header(*tracks);
+					const tracks_header_t& header = get_tracks_header(*tracks);
 					const transform_tracks_header& transform_header = get_transform_tracks_header(*tracks);
 					const optional_metadata_header& metadata_header = get_optional_metadata_header(*tracks);
 
 					clip_contributing_error_t& clip_error = contributing_error_per_clip[list_index];
-					clip_error.num_frames = header.num_samples;
+					const uint32_t num_samples = header.get_num_samples();
+					clip_error.num_frames = num_samples;
 
 					if (tracks->get_version() >= compressed_tracks_version16::v02_01_99_2)
 					{
@@ -116,7 +117,7 @@ namespace acl
 					else
 					{
 						// Allocate and populate
-						keyframe_stripping_metadata_t* keyframe_metadata = allocate_type_array<keyframe_stripping_metadata_t>(allocator_, header.num_samples);
+						keyframe_stripping_metadata_t* keyframe_metadata = allocate_type_array<keyframe_stripping_metadata_t>(allocator_, num_samples);
 
 						const bool has_multiple_segments = transform_header.has_multiple_segments();
 						const uint32_t* segment_start_indices = has_multiple_segments ? transform_header.get_segment_start_indices() : nullptr;
@@ -130,9 +131,9 @@ namespace acl
 
 							uint32_t num_segment_frames;
 							if (num_segments == 1)
-								num_segment_frames = header.num_samples;	// Only one segment, it has every frame
+								num_segment_frames = num_samples;	// Only one segment, it has every frame
 							else if (segment_index + 1 == num_segments)
-								num_segment_frames = header.num_samples - segment_start_indices[segment_index];	// Last segment has the remaining frames
+								num_segment_frames = num_samples - segment_start_indices[segment_index];	// Last segment has the remaining frames
 							else
 								num_segment_frames = segment_start_indices[segment_index + 1] - segment_start_indices[segment_index];
 
@@ -150,10 +151,10 @@ namespace acl
 						// Sort by contributing error
 						// It isn't fully accurate but the original sort order has been lost and we cannot recover it
 						auto sort_predicate = [](const keyframe_stripping_metadata_t& lhs, const keyframe_stripping_metadata_t& rhs) { return lhs.stripping_error < rhs.stripping_error; };
-						std::sort(keyframe_metadata, keyframe_metadata + header.num_samples, sort_predicate);
+						std::sort(keyframe_metadata, keyframe_metadata + num_samples, sort_predicate);
 
 						// Populate our stripping order
-						for (uint32_t clip_keyframe_index = 0; clip_keyframe_index < header.num_samples; ++clip_keyframe_index)
+						for (uint32_t clip_keyframe_index = 0; clip_keyframe_index < num_samples; ++clip_keyframe_index)
 							keyframe_metadata[clip_keyframe_index].stripping_index = clip_keyframe_index;
 					}
 				}
@@ -202,9 +203,9 @@ namespace acl
 			{
 				const compressed_tracks* tracks = compressed_tracks_list[list_index];
 
-				const tracks_header& header = get_tracks_header(*tracks);
+				const tracks_header_t& header = get_tracks_header(*tracks);
 
-				num_frames += header.num_samples;
+				num_frames += header.get_num_samples();
 			}
 
 			return num_frames;
@@ -218,7 +219,7 @@ namespace acl
 			{
 				const compressed_tracks* tracks = compressed_tracks_list[list_index];
 
-				const tracks_header& header = get_tracks_header(*tracks);
+				const tracks_header_t& header = get_tracks_header(*tracks);
 				const transform_tracks_header& transform_header = get_transform_tracks_header(*tracks);
 
 				// A frame is movable if it isn't the first or last frame of a segment
@@ -226,8 +227,9 @@ namespace acl
 				// We know that the only way to get a segment with 1 frame is if the whole clip contains
 				// a single frame and thus has one segment
 				// If we have 0 or 1 frame, none are movable
-				if (header.num_samples >= 2)
-					num_movable_frames += header.num_samples - (transform_header.num_segments * 2);
+				const uint32_t num_samples = header.get_num_samples();
+				if (num_samples >= 2)
+					num_movable_frames += num_samples - (transform_header.num_segments * 2);
 			}
 
 			return num_movable_frames;
@@ -260,7 +262,7 @@ namespace acl
 				for (uint32_t list_index = 0; list_index < context.num_compressed_tracks; ++list_index)
 				{
 					const compressed_tracks* tracks = context.compressed_tracks_list[list_index];
-					const tracks_header& header = get_tracks_header(*tracks);
+					const tracks_header_t& header = get_tracks_header(*tracks);
 					const transform_tracks_header& transforms_header = get_transform_tracks_header(*tracks);
 					const bool has_multiple_segments = transforms_header.has_multiple_segments();
 					const uint32_t* segment_start_indices = has_multiple_segments ? transforms_header.get_segment_start_indices() : nullptr;
@@ -464,7 +466,7 @@ namespace acl
 			return sample_indices;
 		}
 
-		inline void rewrite_segment_headers(const database_tier_mapping& tier_mapping, uint32_t tracks_index, const tracks_header& input_header, const transform_tracks_header& input_transforms_header, const segment_header* headers, uint32_t segment_data_base_offset, stripped_segment_header_t* out_headers)
+		inline void rewrite_segment_headers(const database_tier_mapping& tier_mapping, uint32_t tracks_index, const tracks_header_t& input_header, const transform_tracks_header& input_transforms_header, const segment_header* headers, uint32_t segment_data_base_offset, stripped_segment_header_t* out_headers)
 		{
 			const bitset_description desc = bitset_description::make_from_num_bits<32>();
 
@@ -507,7 +509,7 @@ namespace acl
 		}
 
 		inline void rewrite_segment_data(const database_tier_mapping& tier_mapping, uint32_t tracks_index,
-			const tracks_header& input_header, const transform_tracks_header& input_transforms_header, const segment_header* input_headers,
+			const tracks_header_t& input_header, const transform_tracks_header& input_transforms_header, const segment_header* input_headers,
 			transform_tracks_header& output_transforms_header, const stripped_segment_header_t* output_headers)
 		{
 			for (uint32_t segment_index = 0; segment_index < input_transforms_header.num_segments; ++segment_index)
@@ -564,7 +566,7 @@ namespace acl
 			{
 				const compressed_tracks* input_tracks = context.compressed_tracks_list[list_index];
 
-				const tracks_header& input_header = get_tracks_header(*input_tracks);
+				const tracks_header_t& input_header = get_tracks_header(*input_tracks);
 				const transform_tracks_header& input_transforms_header = get_transform_tracks_header(*input_tracks);
 				const segment_header* input_segment_headers = input_transforms_header.get_segment_headers();
 				const optional_metadata_header& input_metadata_header = get_optional_metadata_header(*input_tracks);
@@ -576,7 +578,7 @@ namespace acl
 				// For each sub-track type, we round up to simplify bookkeeping
 				// For example, if we have 3 tracks made up of rotation/translation we'll have one entry for each with unused padding
 				// All rotation types come first, followed by all translation types, and with scale types at the end when present
-				const uint32_t num_sub_track_entries = ((input_header.num_tracks + k_num_sub_tracks_per_packed_entry - 1) / k_num_sub_tracks_per_packed_entry) * num_sub_tracks_per_bone;
+				const uint32_t num_sub_track_entries = ((input_header.get_num_tracks() + k_num_sub_tracks_per_packed_entry - 1) / k_num_sub_tracks_per_packed_entry) * num_sub_tracks_per_bone;
 				const uint32_t packed_sub_track_buffer_size = num_sub_track_entries * sizeof(packed_sub_track_types);
 
 				// Adding an extra index at the end to delimit things, the index is always invalid: 0xFFFFFFFF
@@ -594,7 +596,7 @@ namespace acl
 
 				// Per clip data
 				buffer_size += sizeof(raw_buffer_header);							// Header
-				buffer_size += sizeof(tracks_header);								// Header
+				buffer_size += sizeof(tracks_header_t);								// Header
 				buffer_size += sizeof(transform_tracks_header);						// Header
 
 				buffer_size = align_to(buffer_size, 4);								// Align segment start indices
@@ -646,7 +648,7 @@ namespace acl
 					buffer_size += animated_data_size;						// Animated track data
 				}
 
-				const uint32_t num_stripped_keyframes = input_header.num_samples - num_remaining_keyframes;
+				const uint32_t num_stripped_keyframes = input_header.get_num_samples() - num_remaining_keyframes;
 
 				// Optional metadata
 				const uint32_t metadata_start_offset = align_to(buffer_size, 4);
@@ -688,11 +690,11 @@ namespace acl
 				raw_buffer_header* buffer_header = safe_ptr_cast<raw_buffer_header>(buffer);
 				buffer += sizeof(raw_buffer_header);
 
-				tracks_header* header = safe_ptr_cast<tracks_header>(buffer);
-				buffer += sizeof(tracks_header);
+				tracks_header_t* header = safe_ptr_cast<tracks_header_t>(buffer);
+				buffer += sizeof(tracks_header_t);
 
 				// Copy our header and update the parts that change
-				std::memcpy(header, &input_header, sizeof(tracks_header));
+				std::memcpy(header, &input_header, sizeof(tracks_header_t));
 
 				header->set_has_database(true);
 				header->set_has_stripped_keyframes(num_stripped_keyframes != 0);
@@ -1285,7 +1287,7 @@ namespace acl
 			if (tracks->has_stripped_keyframes())
 				return error_result("Compressed track instance has keyframes stripped");
 
-			const tracks_header& header = get_tracks_header(*tracks);
+			const tracks_header_t& header = get_tracks_header(*tracks);
 			if (!header.get_has_metadata())
 				return error_result("Compressed track instance does not contain any metadata");
 

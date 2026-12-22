@@ -45,7 +45,7 @@ using namespace acl;
 
 namespace
 {
-	constexpr float k_sample_rate = 30.0F;
+	constexpr double k_sample_rate = 30.0;
 
 	// An allocator that measures the peak of the sum of the live allocation sizes
 	// The peak does not include the allocations that were live when 'reset_peak' was called
@@ -97,7 +97,7 @@ namespace
 	// Each sub-track of each transform is animated, this gives the largest peak memory usage
 	rtm::vqvf get_sample(uint32_t transform_index, uint32_t sample_index)
 	{
-		const float time = float(sample_index) / k_sample_rate;
+		const float time = static_cast<float>(double(sample_index) / k_sample_rate);
 		const float offset = float(transform_index) * 0.37F;
 		const rtm::quatf rotation = rtm::quat_from_euler(std::sin(time + offset), 0.5F * std::cos(time * 1.3F + offset), 0.2F + 0.1F * time);
 		const rtm::vector4f translation = rtm::vector_set(1.0F + std::sin(time * 2.0F + offset), offset * time, 2.0F * std::cos(time + offset));

@@ -102,7 +102,7 @@ namespace acl
 
 			uint32_t buffer_size = 0;
 			buffer_size += sizeof(raw_buffer_header);								// Header
-			buffer_size += sizeof(tracks_header);									// Header
+			buffer_size += sizeof(tracks_header_v2_t);								// Header
 			buffer_size += sizeof(scalar_tracks_header);							// Header
 			ACL_ASSERT(is_aligned_to(buffer_size, alignof(track_metadata)), "Invalid alignment");
 			buffer_size += per_track_metadata_size;									// Per track metadata
@@ -146,17 +146,16 @@ namespace acl
 			raw_buffer_header* buffer_header = safe_ptr_cast<raw_buffer_header>(buffer);
 			buffer += sizeof(raw_buffer_header);
 
-			tracks_header* header = safe_ptr_cast<tracks_header>(buffer);
-			buffer += sizeof(tracks_header);
+			tracks_header_v2_t* header = safe_ptr_cast<tracks_header_v2_t>(buffer);
+			buffer += sizeof(tracks_header_v2_t);
 
 			// Write our primary header
 			header->tag = static_cast<uint32_t>(buffer_tag32::compressed_tracks);
 			header->version = compressed_tracks_version16::latest;
-			header->algorithm_type = algorithm_type8::uniformly_sampled;
-			header->track_type = track_list.get_track_type();
+			header->set_track_type(track_list.get_track_type());
 			header->num_tracks = context.num_output_tracks;
 			header->num_samples = context.num_output_tracks != 0 ? context.num_samples : 0;
-			header->sample_rate = context.num_output_tracks != 0 ? context.sample_rate : 0.0F;
+			header->set_sample_rate(context.num_output_tracks != 0 ? context.sample_rate : 0.0);
 			header->set_has_extended_samples(context.has_extended_samples());
 			header->set_is_wrap_optimized(context.looping_policy == sample_looping_policy::wrap);
 			header->set_has_metadata(metadata_size != 0);

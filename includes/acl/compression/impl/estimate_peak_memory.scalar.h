@@ -98,7 +98,7 @@ namespace acl
 
 			// The compressed tracks, a sample uses at most 32 bits for each component
 			// Each sample can also store its interpolator
-			size += sizeof(raw_buffer_header) + sizeof(tracks_header) + sizeof(scalar_tracks_header);
+			size += sizeof(raw_buffer_header) + sizeof(tracks_header_t) + sizeof(scalar_tracks_header);
 			size += sizeof(track_metadata) * num_tracks;
 			size += sizeof(rtm::vector4f) * num_tracks;									// Constant values
 			size += sizeof(rtm::vector4f) * 2 * num_tracks;								// Range values

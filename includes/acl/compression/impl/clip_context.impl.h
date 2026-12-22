@@ -94,7 +94,7 @@ namespace acl
 
 			const uint32_t num_transforms = track_list.get_num_tracks();
 			const uint32_t num_samples = track_list.get_num_samples_per_track();
-			const float sample_rate = track_list.get_sample_rate();
+			const double sample_rate = track_list.get_sample_rate();
 			const sample_looping_policy looping_policy = track_list.get_looping_policy();
 
 			// Create a single segment with the whole clip

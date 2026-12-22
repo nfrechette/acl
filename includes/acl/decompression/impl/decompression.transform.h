@@ -56,6 +56,7 @@
 #include "acl/math/vector4f.h"
 
 #include <rtm/quatf.h>
+#include <rtm/scalard.h>
 #include <rtm/scalarf.h>
 #include <rtm/vector4f.h>
 
@@ -509,7 +510,7 @@ namespace acl
 			using translation_adapter = acl_impl::translation_decompression_settings_adapter<decompression_settings_type>;
 			using scale_adapter = acl_impl::scale_decompression_settings_adapter<decompression_settings_type>;
 
-			const tracks_header& header = get_tracks_header(tracks);
+			const tracks_header_t& header = get_tracks_header(tracks);
 			const transform_tracks_header& transform_header = get_transform_tracks_header(tracks);
 
 			const rotation_format8 packed_rotation_format = header.get_rotation_format();
@@ -530,7 +531,8 @@ namespace acl
 			context.db = db;
 			context.tracks_hash = tracks.get_hash();
 			context.db_hash = db != nullptr ? db->db_hash : 0;
-			context.sample_time = -1.0F;
+			context.sample_rate = tracks.get_sample_rate();
+			context.sample_time = -1.0;
 			context.rotation_format = rotation_format;
 			context.translation_format = translation_format;
 			context.scale_format = scale_format;
@@ -571,7 +573,7 @@ namespace acl
 			// Reset the sample time to force seek() to be called again.
 			// The context otherwise contains pointers within the tracks and database instances
 			// that are populated during seek.
-			context.sample_time = -1.0F;
+			context.sample_time = -1.0;
 
 			return true;
 		}
@@ -626,16 +628,16 @@ namespace acl
 		}
 
 		template<class decompression_settings_type>
-		inline void seek_v0(persistent_transform_decompression_context_v0& context, float sample_time, sample_rounding_policy rounding_policy)
+		inline void seek_v0(persistent_transform_decompression_context_v0& context, double sample_time, sample_rounding_policy rounding_policy)
 		{
 			const compressed_tracks* tracks = context.tracks;
-			const tracks_header& header = get_tracks_header(*tracks);
-			if (header.num_tracks == 0)
+			const tracks_header_t& header = get_tracks_header(*tracks);
+			if (header.get_num_tracks() == 0)
 				return;	// Empty track list
 
 			// Clamp for safety, the caller should normally handle this but in practice, it often isn't the case
 			if (decompression_settings_type::clamp_sample_time())
-				sample_time = rtm::scalar_clamp(sample_time, 0.0F, context.clip_duration);
+				sample_time = rtm::scalar_clamp(sample_time, 0.0, context.clip_duration);
 
 			const uint8_t requested_rounding_policy = static_cast<uint8_t>(rounding_policy);
 			if (context.sample_time == sample_time && context.requested_rounding_policy == requested_rounding_policy)
@@ -658,9 +660,10 @@ namespace acl
 			// If the wrap looping policy isn't supported, use our statically known value
 			const sample_looping_policy looping_policy_ = decompression_settings_type::is_wrapping_supported() ? static_cast<sample_looping_policy>(context.looping_policy) : sample_looping_policy::clamp;
 
+			const uint32_t num_samples = header.get_num_samples();
 			uint32_t clip_key_frame0;
 			uint32_t clip_key_frame1;
-			find_linear_interpolation_samples_with_sample_rate(header.num_samples, header.sample_rate, sample_time, rounding_policy, looping_policy_, clip_key_frame0, clip_key_frame1, context.interpolation_alpha);
+			find_linear_interpolation_samples_with_sample_rate(num_samples, context.sample_rate, sample_time, rounding_policy, looping_policy_, clip_key_frame0, clip_key_frame1, context.interpolation_alpha);
 
 			// When per-track support is disabled in the decompression settings, the effective rounding policy
 			// is ignored as we always interpolate using the alpha from the rounding policy
@@ -703,7 +706,7 @@ namespace acl
 					uint32_t sample_indices0 = segment_tier0_header0->sample_indices;
 
 					// Calculate our clip relative sample index, we'll remap it later relative to the samples we'll use
-					const float sample_index = context.interpolation_alpha + float(clip_key_frame0);
+					const double sample_index = double(context.interpolation_alpha) + double(clip_key_frame0);
 
 					// When we load our sample indices and offsets from the database, there can be another thread writing
 					// to those memory locations at the same time (e.g. streaming in/out).
@@ -814,7 +817,7 @@ namespace acl
 				const uint32_t* segment_start_indices = transform_header.get_segment_start_indices();
 
 				// See segment_streams(..) for implementation details. This implementation is directly tied to it.
-				const uint32_t approx_num_samples_per_segment = header.num_samples / num_segments;	// TODO: Store in header?
+				const uint32_t approx_num_samples_per_segment = num_samples / num_segments;	// TODO: Store in header?
 				const uint32_t approx_segment_index = clip_key_frame0 / approx_num_samples_per_segment;
 
 				uint32_t segment_index0 = 0;
@@ -858,7 +861,7 @@ namespace acl
 					uint32_t sample_indices1 = segment_tier0_header1->sample_indices;
 
 					// Calculate our clip relative sample index, we'll remap it later relative to the samples we'll use
-					const float sample_index = context.interpolation_alpha + float(clip_key_frame0);
+					const double sample_index = double(context.interpolation_alpha) + double(clip_key_frame0);
 
 					// When we load our sample indices and offsets from the database, there can be another thread writing
 					// to those memory locations at the same time (e.g. streaming in/out).
@@ -1026,13 +1029,13 @@ namespace acl
 		inline void decompress_tracks_v0(const persistent_transform_decompression_context_v0& context, track_writer_type& writer)
 		{
 			const compressed_tracks* tracks = context.tracks;
-			const tracks_header& header = get_tracks_header(*tracks);
-			const uint32_t num_tracks = header.num_tracks;
+			const tracks_header_t& header = get_tracks_header(*tracks);
+			const uint32_t num_tracks = header.get_num_tracks();
 			if (num_tracks == 0)
 				return;	// Empty track list
 
-			ACL_ASSERT(context.sample_time >= 0.0f, "Context not set to a valid sample time");
-			if (context.sample_time < 0.0F)
+			ACL_ASSERT(context.sample_time >= 0.0, "Context not set to a valid sample time");
+			if (context.sample_time < 0.0)
 				return;	// Invalid sample time, we didn't seek yet
 
 			// Due to the SIMD operations, we sometimes overflow in the SIMD lanes not used.
@@ -1047,7 +1050,7 @@ namespace acl
 			const rtm::vector4f default_scale = rtm::vector_set(float(header.get_default_scale()));
 			const uint32_t has_scale = context.has_scale;
 			// A VQ track has no scale, we do not write it
-			const bool is_vq = header.track_type == track_type8::vqf;
+			const bool is_vq = header.get_track_type() == track_type8::vqf;
 			// A VQS track has a uniform scale, we write it with 'write_scale(uint32_t, rtm::scalarf_arg0)' when the writer has it
 			const bool is_uniform_scale = decompression_settings_type::is_track_type_supported(track_type8::vqsf) && has_uniform_scale(header);
 
@@ -1347,13 +1350,13 @@ namespace acl
 		inline void decompress_track_v0(const persistent_transform_decompression_context_v0& context, uint32_t track_index, track_writer_type& writer)
 		{
 			const compressed_tracks* tracks = context.tracks;
-			const tracks_header& tracks_header_ = get_tracks_header(*tracks);
-			const uint32_t num_tracks = tracks_header_.num_tracks;
+			const tracks_header_t& tracks_header_ = get_tracks_header(*tracks);
+			const uint32_t num_tracks = tracks_header_.get_num_tracks();
 			if (num_tracks == 0)
 				return;	// Empty track list
 
-			ACL_ASSERT(context.sample_time >= 0.0f, "Context not set to a valid sample time");
-			if (context.sample_time < 0.0F)
+			ACL_ASSERT(context.sample_time >= 0.0, "Context not set to a valid sample time");
+			if (context.sample_time < 0.0)
 				return;	// Invalid sample time, we didn't seek yet
 
 			ACL_ASSERT(track_index < num_tracks, "Invalid track index");
@@ -1391,7 +1394,7 @@ namespace acl
 			const uint32_t has_scale = context.has_scale;
 
 			// A VQ track has no scale, we do not write it
-			const bool write_default_scale = default_scale_mode != default_sub_track_mode::skipped && tracks_header_.track_type != track_type8::vqf;
+			const bool write_default_scale = default_scale_mode != default_sub_track_mode::skipped && tracks_header_.get_track_type() != track_type8::vqf;
 
 			// A VQS track has a uniform scale, we write it with 'write_scale(uint32_t, rtm::scalarf_arg0)' when the writer has it
 			const bool is_uniform_scale = decompression_settings_type::is_track_type_supported(track_type8::vqsf) && has_uniform_scale(tracks_header_);

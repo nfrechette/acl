@@ -39,24 +39,24 @@ namespace acl
 	namespace acl_impl
 	{
 		// Hide these implementations, they shouldn't be needed in user-space
-		inline const tracks_header& get_tracks_header(const compressed_tracks& tracks)
+		inline const tracks_header_t& get_tracks_header(const compressed_tracks& tracks)
 		{
-			return *bit_cast<const tracks_header*>(bit_cast<const uint8_t*>(&tracks) + sizeof(raw_buffer_header));
+			return *bit_cast<const tracks_header_t*>(bit_cast<const uint8_t*>(&tracks) + sizeof(raw_buffer_header));
 		}
 
 		inline const scalar_tracks_header& get_scalar_tracks_header(const compressed_tracks& tracks)
 		{
-			return *bit_cast<const scalar_tracks_header*>(bit_cast<const uint8_t*>(&tracks) + sizeof(raw_buffer_header) + sizeof(tracks_header));
+			return *bit_cast<const scalar_tracks_header*>(bit_cast<const uint8_t*>(&tracks) + sizeof(raw_buffer_header) + sizeof(tracks_header_t));
 		}
 
 		inline transform_tracks_header& get_transform_tracks_header(compressed_tracks& tracks)
 		{
-			return *bit_cast<transform_tracks_header*>(bit_cast<uint8_t*>(&tracks) + sizeof(raw_buffer_header) + sizeof(tracks_header));
+			return *bit_cast<transform_tracks_header*>(bit_cast<uint8_t*>(&tracks) + sizeof(raw_buffer_header) + sizeof(tracks_header_t));
 		}
 
 		inline const transform_tracks_header& get_transform_tracks_header(const compressed_tracks& tracks)
 		{
-			return *bit_cast<const transform_tracks_header*>(bit_cast<const uint8_t*>(&tracks) + sizeof(raw_buffer_header) + sizeof(tracks_header));
+			return *bit_cast<const transform_tracks_header*>(bit_cast<const uint8_t*>(&tracks) + sizeof(raw_buffer_header) + sizeof(tracks_header_t));
 		}
 
 		inline const optional_metadata_header& get_optional_metadata_header(const compressed_tracks& tracks)
@@ -65,21 +65,21 @@ namespace acl
 		}
 	}
 
-	inline algorithm_type8 compressed_tracks::get_algorithm_type() const { return acl_impl::get_tracks_header(*this).algorithm_type; }
+	inline algorithm_type8 compressed_tracks::get_algorithm_type() const { return acl_impl::get_tracks_header(*this).get_algorithm_type(); }
 
 	inline buffer_tag32 compressed_tracks::get_tag() const { return static_cast<buffer_tag32>(acl_impl::get_tracks_header(*this).tag); }
 
 	inline compressed_tracks_version16 compressed_tracks::get_version() const { return acl_impl::get_tracks_header(*this).version; }
 
-	inline uint32_t compressed_tracks::get_num_tracks() const { return acl_impl::get_tracks_header(*this).num_tracks; }
+	inline uint32_t compressed_tracks::get_num_tracks() const { return acl_impl::get_tracks_header(*this).get_num_tracks(); }
 
-	inline uint32_t compressed_tracks::get_num_samples_per_track() const { return acl_impl::get_tracks_header(*this).num_samples; }
+	inline uint32_t compressed_tracks::get_num_samples_per_track() const { return acl_impl::get_tracks_header(*this).get_num_samples(); }
 
-	inline track_type8 compressed_tracks::get_track_type() const { return acl_impl::get_tracks_header(*this).track_type; }
+	inline track_type8 compressed_tracks::get_track_type() const { return acl_impl::get_tracks_header(*this).get_track_type(); }
 
-	inline float compressed_tracks::get_duration(sample_looping_policy looping_policy) const
+	inline double compressed_tracks::get_duration(sample_looping_policy looping_policy) const
 	{
-		const acl_impl::tracks_header& header = acl_impl::get_tracks_header(*this);
+		const acl_impl::tracks_header_t& header = acl_impl::get_tracks_header(*this);
 
 		if (looping_policy == sample_looping_policy::as_compressed)
 		{
@@ -92,16 +92,16 @@ namespace acl
 		}
 
 		// When we wrap, we artificially insert a repeating first sample at the end of non-empty clips
-		uint32_t num_samples = header.num_samples;
+		uint32_t num_samples = header.get_num_samples();
 		if (looping_policy == sample_looping_policy::wrap && num_samples != 0)
 			num_samples++;
 
-		return calculate_duration(num_samples, header.sample_rate);
+		return calculate_duration(num_samples, header.get_sample_rate());
 	}
 
-	inline float compressed_tracks::get_finite_duration(sample_looping_policy looping_policy) const
+	inline double compressed_tracks::get_finite_duration(sample_looping_policy looping_policy) const
 	{
-		const acl_impl::tracks_header& header = acl_impl::get_tracks_header(*this);
+		const acl_impl::tracks_header_t& header = acl_impl::get_tracks_header(*this);
 
 		if (looping_policy == sample_looping_policy::as_compressed)
 		{
@@ -114,14 +114,14 @@ namespace acl
 		}
 
 		// When we wrap, we artificially insert a repeating first sample at the end of non-empty clips
-		uint32_t num_samples = header.num_samples;
+		uint32_t num_samples = header.get_num_samples();
 		if (looping_policy == sample_looping_policy::wrap && num_samples != 0)
 			num_samples++;
 
-		return calculate_finite_duration(num_samples, header.sample_rate);
+		return calculate_finite_duration(num_samples, header.get_sample_rate());
 	}
 
-	inline float compressed_tracks::get_sample_rate() const { return acl_impl::get_tracks_header(*this).sample_rate; }
+	inline double compressed_tracks::get_sample_rate() const { return acl_impl::get_tracks_header(*this).get_sample_rate(); }
 
 	inline bool compressed_tracks::has_database() const { return acl_impl::get_tracks_header(*this).get_has_database(); }
 
@@ -131,15 +131,15 @@ namespace acl
 
 	inline bool compressed_tracks::has_extended_samples() const
 	{
-		const acl_impl::tracks_header& header = acl_impl::get_tracks_header(*this);
-		return !acl_impl::is_transform_track_type(header.track_type) && header.get_has_extended_samples();
+		const acl_impl::tracks_header_t& header = acl_impl::get_tracks_header(*this);
+		return !acl_impl::is_transform_track_type(header.get_track_type()) && header.get_has_extended_samples();
 	}
 
 	inline int32_t compressed_tracks::get_default_scale() const { return acl_impl::get_tracks_header(*this).get_default_scale(); }
 
 	inline sample_looping_policy compressed_tracks::get_looping_policy() const
 	{
-		const acl_impl::tracks_header& header = acl_impl::get_tracks_header(*this);
+		const acl_impl::tracks_header_t& header = acl_impl::get_tracks_header(*this);
 		if (header.version <= compressed_tracks_version16::v02_00_00)
 			return sample_looping_policy::clamp;	// Older versions used clamp
 
@@ -148,7 +148,7 @@ namespace acl
 
 	inline const char* compressed_tracks::get_name() const
 	{
-		const acl_impl::tracks_header& header = acl_impl::get_tracks_header(*this);
+		const acl_impl::tracks_header_t& header = acl_impl::get_tracks_header(*this);
 		if (!header.get_has_metadata())
 			return "";	// No metadata is stored
 
@@ -161,12 +161,12 @@ namespace acl
 
 	inline const char* compressed_tracks::get_track_name(uint32_t track_index) const
 	{
-		const acl_impl::tracks_header& header = acl_impl::get_tracks_header(*this);
+		const acl_impl::tracks_header_t& header = acl_impl::get_tracks_header(*this);
 		if (!header.get_has_metadata())
 			return "";	// No metadata is stored
 
-		ACL_ASSERT(track_index < header.num_tracks, "Invalid track index");
-		if (track_index >= header.num_tracks)
+		ACL_ASSERT(track_index < header.get_num_tracks(), "Invalid track index");
+		if (track_index >= header.get_num_tracks())
 			return "";	// Invalid track index
 
 		const acl_impl::optional_metadata_header& metadata_header = acl_impl::get_optional_metadata_header(*this);
@@ -180,12 +180,12 @@ namespace acl
 
 	inline uint32_t compressed_tracks::get_parent_track_index(uint32_t track_index) const
 	{
-		const acl_impl::tracks_header& header = acl_impl::get_tracks_header(*this);
+		const acl_impl::tracks_header_t& header = acl_impl::get_tracks_header(*this);
 		if (!header.get_has_metadata())
 			return k_invalid_track_index;	// No metadata is stored
 
-		ACL_ASSERT(track_index < header.num_tracks, "Invalid track index");
-		if (track_index >= header.num_tracks)
+		ACL_ASSERT(track_index < header.get_num_tracks(), "Invalid track index");
+		if (track_index >= header.get_num_tracks())
 			return k_invalid_track_index;	// Invalid track index
 
 		const acl_impl::optional_metadata_header& metadata_header = acl_impl::get_optional_metadata_header(*this);
@@ -198,12 +198,12 @@ namespace acl
 
 	inline bool compressed_tracks::get_track_description(uint32_t track_index, track_desc_scalarf& out_description) const
 	{
-		const acl_impl::tracks_header& header = acl_impl::get_tracks_header(*this);
+		const acl_impl::tracks_header_t& header = acl_impl::get_tracks_header(*this);
 		if (!header.get_has_metadata())
 			return false;	// No metadata is stored
 
-		ACL_ASSERT(track_index < header.num_tracks, "Invalid track index");
-		if (track_index >= header.num_tracks)
+		ACL_ASSERT(track_index < header.get_num_tracks(), "Invalid track index");
+		if (track_index >= header.get_num_tracks())
 			return false;	// Invalid track index
 
 		const acl_impl::optional_metadata_header& metadata_header = acl_impl::get_optional_metadata_header(*this);
@@ -221,12 +221,12 @@ namespace acl
 
 	inline bool compressed_tracks::get_track_description(uint32_t track_index, track_desc_transformf& out_description) const
 	{
-		const acl_impl::tracks_header& header = acl_impl::get_tracks_header(*this);
+		const acl_impl::tracks_header_t& header = acl_impl::get_tracks_header(*this);
 		if (!header.get_has_metadata())
 			return false;	// No metadata is stored
 
-		ACL_ASSERT(track_index < header.num_tracks, "Invalid track index");
-		if (track_index >= header.num_tracks)
+		ACL_ASSERT(track_index < header.get_num_tracks(), "Invalid track index");
+		if (track_index >= header.get_num_tracks())
 			return false;	// Invalid track index
 
 		const acl_impl::optional_metadata_header& metadata_header = acl_impl::get_optional_metadata_header(*this);
@@ -286,15 +286,15 @@ namespace acl
 		if (!is_aligned_to(this, alignof(compressed_tracks)))
 			return error_result("Invalid alignment");
 
-		const acl_impl::tracks_header& header = acl_impl::get_tracks_header(*this);
+		const acl_impl::tracks_header_t& header = acl_impl::get_tracks_header(*this);
 		if (header.tag != static_cast<uint32_t>(buffer_tag32::compressed_tracks))
 			return error_result("Invalid tag");
 
-		if (!is_valid_algorithm_type(header.algorithm_type))
-			return error_result("Invalid algorithm type");
-
 		if (header.version < compressed_tracks_version16::first || header.version > compressed_tracks_version16::latest)
 			return error_result("Invalid algorithm version");
+
+		if (header.is_legacy_header() && !is_valid_algorithm_type(header.get_algorithm_type()))
+			return error_result("Invalid algorithm type");
 
 		if (check_hash)
 		{

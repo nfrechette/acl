@@ -35,6 +35,7 @@
 #include "acl/math/quatf.h"
 
 #include <rtm/quatf.h>
+#include <rtm/scalard.h>
 #include <rtm/scalarf.h>
 #include <rtm/vector4f.h>
 
@@ -102,10 +103,10 @@ namespace acl
 		return m_tracks[index];
 	}
 
-	inline float track_array::get_duration() const
+	inline double track_array::get_duration() const
 	{
 		if (m_allocator == nullptr || m_num_tracks == 0)
-			return 0.0F;
+			return 0.0;
 
 		// When we wrap, we artificially insert a repeating first sample at the end of non-empty clips
 		uint32_t num_samples = m_tracks->get_num_samples();
@@ -115,10 +116,10 @@ namespace acl
 		return calculate_duration(num_samples, m_tracks->get_sample_rate());
 	}
 
-	inline float track_array::get_finite_duration() const
+	inline double track_array::get_finite_duration() const
 	{
 		if (m_allocator == nullptr || m_num_tracks == 0)
-			return 0.0F;
+			return 0.0;
 
 		// When we wrap, we artificially insert a repeating first sample at the end of non-empty clips
 		uint32_t num_samples = m_tracks->get_num_samples();
@@ -148,7 +149,7 @@ namespace acl
 
 		const track_type8 type = get_track_type();
 		const uint32_t num_samples = get_num_samples_per_track();
-		const float sample_rate = get_sample_rate();
+		const double sample_rate = get_sample_rate();
 
 		for (uint32_t track_index = 0; track_index < m_num_tracks; ++track_index)
 		{
@@ -559,17 +560,17 @@ namespace acl
 	}
 
 	template<class track_writer_type>
-	inline void track_array::sample_tracks(float sample_time, sample_rounding_policy rounding_policy, track_writer_type& writer) const
+	inline void track_array::sample_tracks(double sample_time, sample_rounding_policy rounding_policy, track_writer_type& writer) const
 	{
 		static_assert(std::is_base_of<track_writer, track_writer_type>::value, "track_writer_type must derive from track_writer");
 		ACL_ASSERT(is_valid().empty(), "Invalid track array");
 
 		const uint32_t num_samples = get_num_samples_per_track();
-		const float sample_rate = get_sample_rate();
+		const double sample_rate = get_sample_rate();
 
 		// Clamp for safety, the caller should normally handle this but in practice, it often isn't the case
-		const float duration = get_finite_duration();
-		sample_time = rtm::scalar_clamp(sample_time, 0.0F, duration);
+		const double duration = get_finite_duration();
+		sample_time = rtm::scalar_clamp(sample_time, 0.0, duration);
 
 		uint32_t key_frame0;
 		uint32_t key_frame1;
@@ -595,7 +596,7 @@ namespace acl
 			acl_impl::sample_tracks_linear(*this, key_frame0, key_frame1, interpolation_alpha_per_policy, rounding_policy, writer);
 		else
 		{
-			const float constant_none_alpha = acl_impl::find_constant_interpolation_alpha(sample_time, sample_rate, key_frame0, interpolation_alpha, sample_rounding_policy::none);
+			const float constant_none_alpha = acl_impl::find_constant_interpolation_alpha(interpolation_alpha, sample_rounding_policy::none);
 			const float constant_alpha_per_policy[k_num_sample_rounding_policies] =
 			{
 				constant_none_alpha,	// none
@@ -875,7 +876,7 @@ namespace acl
 	}
 
 	template<class track_writer_type>
-	inline void track_array::sample_track(uint32_t track_index, float sample_time, sample_rounding_policy rounding_policy, track_writer_type& writer) const
+	inline void track_array::sample_track(uint32_t track_index, double sample_time, sample_rounding_policy rounding_policy, track_writer_type& writer) const
 	{
 		static_assert(std::is_base_of<track_writer, track_writer_type>::value, "track_writer_type must derive from track_writer");
 		ACL_ASSERT(is_valid().empty(), "Invalid track array");
@@ -883,11 +884,11 @@ namespace acl
 
 		const track& track_ = m_tracks[track_index];
 		const uint32_t num_samples = get_num_samples_per_track();
-		const float sample_rate = get_sample_rate();
+		const double sample_rate = get_sample_rate();
 
 		// Clamp for safety, the caller should normally handle this but in practice, it often isn't the case
-		const float duration = get_finite_duration();
-		sample_time = rtm::scalar_clamp(sample_time, 0.0F, duration);
+		const double duration = get_finite_duration();
+		sample_time = rtm::scalar_clamp(sample_time, 0.0, duration);
 
 		const sample_rounding_policy rounding_policy_ = writer.get_rounding_policy(rounding_policy, track_index);
 		ACL_ASSERT(rounding_policy_ != sample_rounding_policy::per_track, "track_writer::get_rounding_policy() cannot return per_track");
@@ -901,7 +902,7 @@ namespace acl
 			acl_impl::sample_track_linear(track_, key_frame0, key_frame1, interpolation_alpha, rounding_policy_, track_index, writer);
 		else
 		{
-			const float constant_interpolation_alpha = acl_impl::find_constant_interpolation_alpha(sample_time, sample_rate, key_frame0, interpolation_alpha, rounding_policy_);
+			const float constant_interpolation_alpha = acl_impl::find_constant_interpolation_alpha(interpolation_alpha, rounding_policy_);
 			acl_impl::sample_track_extended(track_, key_frame0, key_frame1, interpolation_alpha, constant_interpolation_alpha, track_index, writer);
 		}
 	}

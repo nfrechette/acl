@@ -192,11 +192,11 @@ namespace acl
 
 			void set_segment(const transform_streams* bone_streams, uint32_t num_transforms, uint32_t num_samples_per_track);
 
-			void sample(const single_track_query& query, float sample_time, rtm::vqvf* out_transforms, uint32_t num_transforms);
-			rtm::vqvf sample(const single_track_query& query, float sample_time);
+			void sample(const single_track_query& query, double sample_time, rtm::vqvf* out_transforms, uint32_t num_transforms);
+			rtm::vqvf sample(const single_track_query& query, double sample_time);
 
-			void sample(const hierarchical_track_query& query, float sample_time, rtm::vqvf* out_transforms, uint32_t num_transforms);
-			void sample(const every_track_query& query, float sample_time, rtm::vqvf* out_transforms, uint32_t num_transforms);
+			void sample(const hierarchical_track_query& query, double sample_time, rtm::vqvf* out_transforms, uint32_t num_transforms);
+			void sample(const every_track_query& query, double sample_time, rtm::vqvf* out_transforms, uint32_t num_transforms);
 
 			size_t get_allocated_size() const;
 
@@ -875,7 +875,7 @@ namespace acl
 			return scale;
 		}
 
-		inline void track_bit_rate_database::sample(const single_track_query& query, float sample_time, rtm::vqvf* out_local_pose, uint32_t num_transforms)
+		inline void track_bit_rate_database::sample(const single_track_query& query, double sample_time, rtm::vqvf* out_local_pose, uint32_t num_transforms)
 		{
 			ACL_ASSERT(query.m_database == this, "Query has not been built for this database");
 			ACL_ASSERT(out_local_pose != nullptr, "Cannot write to null output local pose");
@@ -899,7 +899,7 @@ namespace acl
 			out_local_pose[query.m_track_index] = rtm::vqv_set(rotation, translation, scale);
 		}
 
-		inline rtm::vqvf track_bit_rate_database::sample(const single_track_query& query, float sample_time)
+		inline rtm::vqvf track_bit_rate_database::sample(const single_track_query& query, double sample_time)
 		{
 			ACL_ASSERT(query.m_database == this, "Query has not been built for this database");
 
@@ -920,7 +920,7 @@ namespace acl
 			return rtm::vqv_set(rotation, translation, scale);
 		}
 
-		inline void track_bit_rate_database::sample(const hierarchical_track_query& query, float sample_time, rtm::vqvf* out_local_pose, uint32_t num_transforms)
+		inline void track_bit_rate_database::sample(const hierarchical_track_query& query, double sample_time, rtm::vqvf* out_local_pose, uint32_t num_transforms)
 		{
 			ACL_ASSERT(out_local_pose != nullptr, "Cannot write to null output local pose");
 			ACL_ASSERT(num_transforms > 0, "Cannot write to empty output local pose");
@@ -952,7 +952,7 @@ namespace acl
 			}
 		}
 
-		inline void track_bit_rate_database::sample(const every_track_query& query, float sample_time, rtm::vqvf* out_local_pose, uint32_t num_transforms)
+		inline void track_bit_rate_database::sample(const every_track_query& query, double sample_time, rtm::vqvf* out_local_pose, uint32_t num_transforms)
 		{
 			ACL_ASSERT(out_local_pose != nullptr, "Cannot write to null output local pose");
 			ACL_ASSERT(num_transforms > 0, "Cannot write to empty output local pose");

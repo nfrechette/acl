@@ -33,9 +33,16 @@
 #include "acl/core/track_formats.h"
 #include "acl/core/track_types.h"
 #include "acl/core/impl/atomic.impl.h"
+#include "acl/core/impl/bit_cast.impl.h"
 #include "acl/core/impl/compiler_utils.h"
 
+#include <rtm/scalard.h>
+
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <limits>
 
 ACL_IMPL_FILE_PRAGMA_PUSH
 
@@ -57,8 +64,201 @@ namespace acl
 			uint32_t		hash;
 		};
 
-		// Header for 'compressed_tracks'
-		struct tracks_header
+		inline uint32_t float_to_u32_bits(float value)
+		{
+			uint32_t bits;
+			std::memcpy(&bits, &value, sizeof(bits));
+			return bits;
+		}
+
+		inline float u32_bits_to_float(uint32_t bits)
+		{
+			float value;
+			std::memcpy(&value, &bits, sizeof(value));
+			return value;
+		}
+
+		// Converts a double sample rate to a 48-bit rational (uint32_t / uint16_t).
+		// Uses den == 0 as a sentinel that stores an IEEE 754 float in num.
+		// This fallback runs for zero, negative, non-finite, or out-of-range rates,
+		// and when the float value is closer than the best rational approximation.
+		inline void encode_sample_rate_rational(double sample_rate, uint32_t& out_num, uint16_t& out_den)
+		{
+			if (sample_rate <= 0.0 || !rtm::scalar_is_finite(sample_rate))
+			{
+				out_num = float_to_u32_bits(float(sample_rate));
+				out_den = 0;
+				return;
+			}
+
+			constexpr uint64_t k_max_num = 0xFFFFFFFFULL;
+			constexpr uint64_t k_max_den = 0xFFFFULL;
+
+			if (sample_rate > double(k_max_num) || sample_rate < (1.0 / double(k_max_den)))
+			{
+				out_num = float_to_u32_bits(float(sample_rate));
+				out_den = 0;
+				return;
+			}
+
+			const double floored = rtm::scalar_floor(sample_rate);
+			if (floored == sample_rate)
+			{
+				out_num = static_cast<uint32_t>(floored);
+				out_den = 1;
+				return;
+			}
+
+			// Continued fraction convergents bounded by k_max_num and k_max_den.
+			uint64_t p0 = 0;
+			uint64_t q0 = 1;
+			uint64_t p1 = 1;
+			uint64_t q1 = 0;
+			double remainder = sample_rate;
+
+			uint64_t best_p = 0;
+			uint64_t best_q = 0;
+			double best_err = std::numeric_limits<double>::infinity();
+
+			for (uint32_t iter = 0; iter < 64; ++iter)
+			{
+				const double a_f = rtm::scalar_floor(remainder);
+				if (a_f > double(k_max_num))
+					break;
+
+				const uint64_t a = static_cast<uint64_t>(a_f);
+
+				uint64_t k = a;
+				bool capped = false;
+				if (p1 != 0 && (p0 > k_max_num || k > (k_max_num - p0) / p1))
+				{
+					k = p0 <= k_max_num ? (k_max_num - p0) / p1 : 0;
+					capped = true;
+				}
+				if (q1 != 0 && (q0 > k_max_den || k > (k_max_den - q0) / q1))
+				{
+					k = q0 <= k_max_den ? (k_max_den - q0) / q1 : 0;
+					capped = true;
+				}
+
+				if (k == 0)
+				{
+					if (iter != 0 || capped)
+						break;
+
+					// sample_rate < 1.0: record the leading zero term and advance.
+					p0 = p1;
+					q0 = q1;
+					p1 = 0;
+					q1 = 1;
+				}
+				else
+				{
+					const uint64_t p2 = k * p1 + p0;
+					const uint64_t q2 = k * q1 + q0;
+					const double approx = double(p2) / double(q2);
+					const double err = std::abs(approx - sample_rate);
+					if (err < best_err)
+					{
+						best_err = err;
+						best_p = p2;
+						best_q = q2;
+						if (err == 0.0)
+							break;
+					}
+
+					if (capped)
+						break;
+
+					p0 = p1;
+					q0 = q1;
+					p1 = p2;
+					q1 = q2;
+				}
+
+				const double frac = remainder - a_f;
+				if (frac == 0.0)
+					break;
+
+				remainder = 1.0 / frac;
+			}
+
+			const double float_err = std::abs(double(float(sample_rate)) - sample_rate);
+			if (best_q != 0 && best_err <= float_err)
+			{
+				out_num = static_cast<uint32_t>(best_p);
+				out_den = static_cast<uint16_t>(best_q);
+			}
+			else
+			{
+				out_num = float_to_u32_bits(float(sample_rate));
+				out_den = 0;
+			}
+		}
+
+		// Miscellaneous packed values shared by tracks_header_v1_t and tracks_header_v2_t.
+		//
+		// Scalar tracks use it like this (listed from LSB):
+		// Bits [0, 21): unused (21 bits; bits [0, 29) unused in v2.0 - v2.2)
+		// Bits [21, 29): track_type8 (8 bits, v2.3+ only)
+		// Bit 29: has extended samples? True when a track does not use the linear sample interpolation mode. See sample_interpolation_mode_t for details.
+		// Bit 30: is wrap optimized? See sample_looping_policy for details.
+		// Bit 31: has metadata?
+		//
+		// Transform tracks use it like this (listed from LSB):
+		// Bit 0: has scale?
+		// Bit 1: default scale: 0,0,0 or 1,1,1 (bool/bit)
+		// Bit 2: scale format
+		// Bit 3: translation format
+		// Bits [4, 8): rotation format (4 bits)
+		// Bit 8: has database?
+		// Bit 9: has trivial default values? Non-trivial default values indicate that extra data beyond the clip will be needed at decompression (e.g. bind pose)
+		// Bit 10: has stripped keyframes?
+		// Bits [11, 21): unused (10 bits; bits [11, 30) unused in v2.0 - v2.2)
+		// Bits [21, 29): track_type8 (8 bits, v2.3+ only)
+		// Bit 29: unused on transform tracks
+		// Bit 30: is wrap optimized? See sample_looping_policy for details.
+		// Bit 31: has metadata?
+		struct tracks_header_misc_t
+		{
+			uint32_t value;
+
+			// Transform only
+			bool get_has_scale() const { return (value & 1U) != 0U; }
+			void set_has_scale(bool has_scale) { value = (value & ~1U) | static_cast<uint32_t>(has_scale); }
+			int32_t get_default_scale() const { return static_cast<int32_t>((value >> 1U) & 1U); }
+			void set_default_scale(uint32_t scale) { ACL_ASSERT(scale == 0U || scale == 1U, "Invalid default scale"); value = (value & ~(1U << 1U)) | (scale << 1U); }
+			vector_format8 get_scale_format() const { return static_cast<vector_format8>((value >> 2U) & 1U); }
+			void set_scale_format(vector_format8 format) { value = (value & ~(1U << 2U)) | (static_cast<uint32_t>(format) << 2U); }
+			vector_format8 get_translation_format() const { return static_cast<vector_format8>((value >> 3U) & 1U); }
+			void set_translation_format(vector_format8 format) { value = (value & ~(1U << 3U)) | (static_cast<uint32_t>(format) << 3U); }
+			rotation_format8 get_rotation_format() const { return static_cast<rotation_format8>((value >> 4U) & 15U); }
+			void set_rotation_format(rotation_format8 format) { value = (value & ~(15U << 4U)) | (static_cast<uint32_t>(format) << 4U); }
+			bool get_has_database() const { return (value & (1U << 8U)) != 0U; }
+			void set_has_database(bool has_database) { value = (value & ~(1U << 8U)) | (static_cast<uint32_t>(has_database) << 8U); }
+			bool get_has_trivial_default_values() const { return (value & (1U << 9U)) != 0U; }
+			void set_has_trivial_default_values(bool has_trivial_default_values) { value = (value & ~(1U << 9U)) | (static_cast<uint32_t>(has_trivial_default_values) << 9U); }
+			bool get_has_stripped_keyframes() const { return (value & (1U << 10U)) != 0U; }
+			void set_has_stripped_keyframes(bool has_stripped_keyframes) { value = (value & ~(1U << 10U)) | (static_cast<uint32_t>(has_stripped_keyframes) << 10U); }
+
+			// v2.3+ only
+			track_type8 get_track_type_v2() const { return static_cast<track_type8>((value >> 21U) & 0xFFU); }
+			void set_track_type_v2(track_type8 track_type) { value = (value & ~(0xFFU << 21U)) | (static_cast<uint32_t>(track_type) << 21U); }
+
+			// Scalar only
+			bool get_has_extended_samples() const { return (value & (1U << 29U)) != 0U; }
+			void set_has_extended_samples(bool has_extended_samples) { value = (value & ~(1U << 29U)) | (static_cast<uint32_t>(has_extended_samples) << 29U); }
+
+			// Common
+			bool get_is_wrap_optimized() const { return (value & (1U << 30U)) != 0U; }
+			void set_is_wrap_optimized(bool is_wrap_optimized) { value = (value & ~(1U << 30U)) | (static_cast<uint32_t>(is_wrap_optimized) << 30U); }
+			bool get_has_metadata() const { return (value >> 31U) != 0U; }
+			void set_has_metadata(bool has_metadata) { value = (value & ~(1U << 31U)) | (static_cast<uint32_t>(has_metadata) << 31U); }
+		};
+
+		// Header for 'compressed_tracks' (v2.0 - v2.2)
+		// Keep this struct at 24 bytes (32 bytes with raw_buffer_header) on all platforms.
+		struct tracks_header_v1_t
 		{
 			// Serialization tag used to distinguish raw buffer types.
 			uint32_t						tag;
@@ -66,79 +266,204 @@ namespace acl
 			// Serialization version used to compress the tracks.
 			compressed_tracks_version16		version;
 
-			// Algorithm type used to compress the tracks.
+			// Compression algorithm used to compress the tracks.
 			algorithm_type8					algorithm_type;
 
-			// Type of the tracks contained in this compressed stream.
+			// Type of tracks stored.
 			track_type8						track_type;
 
-			// The total number of tracks.
+			// Number of tracks stored.
 			uint32_t						num_tracks;
 
-			// The total number of samples per track.
+			// Number of samples per track.
 			uint32_t						num_samples;
 
-			// The sample rate our tracks use.
-			float							sample_rate;					// TODO: Store duration as float instead?
+			// Sample rate of the track list in Hz.
+			float							sample_rate;
 
-			// Miscellaneous packed values
-			uint32_t						misc_packed;
+			// Miscellaneous packed values.
+			tracks_header_misc_t			misc_packed;
 
-			//////////////////////////////////////////////////////////////////////////
-			// Accessors for 'misc_packed'
+			track_type8 get_track_type() const { return track_type; }
+			double get_sample_rate() const { return double(sample_rate); }
 
-			// Scalar tracks use it like this (listed from LSB):
-			// Bits [0, 29): unused (29 bits)
-			// Bit 29: has extended samples? True when a track does not use the linear sample interpolation mode. See sample_interpolation_mode_t for details.
-			// Bit 30: is wrap optimized? See sample_looping_policy for details.
-			// Bit 31: has metadata?
+			vector_format8 get_scale_format() const { ACL_ASSERT(is_transform_track_type(track_type), "Transform tracks only"); return misc_packed.get_scale_format(); }
+		};
 
-			// Transform tracks use it like this (listed from LSB):
-			// Bit 0: has scale?
-			// Bit 1: default scale: 0,0,0 or 1,1,1 (bool/bit)
-			// Bit 2: scale format
-			// Bit 3: translation format
-			// Bits [4, 8): rotation format (4 bits)
-			// Bit 8: has database?
-			// Bit 9: has trivial default values? Non-trivial default values indicate that extra data beyond the clip will be needed at decompression (e.g. bind pose)
-			// Bit 10: has stripped keyframes?
-			// Bits [11, 30): unused (19 bits)
-			// Bit 30: is wrap optimized? See sample_looping_policy for details.
-			// Bit 31: has metadata?
+		// Header for 'compressed_tracks' (v2.3+)
+		// Keep this struct at 24 bytes (32 bytes with raw_buffer_header) on all platforms.
+		struct tracks_header_v2_t
+		{
+			// Serialization tag used to distinguish raw buffer types.
+			uint32_t						tag;
+
+			// Serialization version used to compress the tracks.
+			compressed_tracks_version16		version;
+
+			// Denominator of the rational sample rate. When 0, sample_rate_num holds an IEEE 754 float.
+			uint16_t						sample_rate_den;
+
+			// Numerator of the rational sample rate (or IEEE 754 float bits when sample_rate_den == 0).
+			uint32_t						sample_rate_num;
+
+			// Number of tracks stored.
+			uint32_t						num_tracks;
+
+			// Number of samples per track.
+			uint32_t						num_samples;
+
+			// Miscellaneous packed values.
+			tracks_header_misc_t			misc_packed;
+
+			track_type8 get_track_type() const { return misc_packed.get_track_type_v2(); }
+			void set_track_type(track_type8 track_type) { misc_packed.set_track_type_v2(track_type); }
+
+			double get_sample_rate() const
+			{
+				return sample_rate_den != 0U
+					? double(sample_rate_num) / double(sample_rate_den)
+					: double(u32_bits_to_float(sample_rate_num));
+			}
+
+			void set_sample_rate(double sample_rate)
+			{
+				encode_sample_rate_rational(sample_rate, sample_rate_num, sample_rate_den);
+			}
 
 			// Transform only
-			bool get_has_scale() const { ACL_ASSERT(is_transform_track_type(track_type), "Transform tracks only"); return (misc_packed & 1) != 0; }
-			void set_has_scale(bool has_scale) { ACL_ASSERT(is_transform_track_type(track_type), "Transform tracks only"); misc_packed = (misc_packed & ~1) | static_cast<uint32_t>(has_scale); }
-			int32_t get_default_scale() const { ACL_ASSERT(is_transform_track_type(track_type), "Transform tracks only"); return static_cast<int32_t>((misc_packed >> 1) & 1); }
-			void set_default_scale(uint32_t scale) { ACL_ASSERT(is_transform_track_type(track_type), "Transform tracks only"); ACL_ASSERT(scale == 0 || scale == 1, "Invalid default scale"); misc_packed = (misc_packed & ~(1 << 1)) | (scale << 1); }
-			vector_format8 get_scale_format() const { ACL_ASSERT(is_transform_track_type(track_type), "Transform tracks only"); return static_cast<vector_format8>((misc_packed >> 2) & 1); }
-			void set_scale_format(vector_format8 format) { ACL_ASSERT(is_transform_track_type(track_type), "Transform tracks only"); misc_packed = (misc_packed & ~(1 << 2)) | (static_cast<uint32_t>(format) << 2); }
-			vector_format8 get_translation_format() const { ACL_ASSERT(is_transform_track_type(track_type), "Transform tracks only"); return static_cast<vector_format8>((misc_packed >> 3) & 1); }
-			void set_translation_format(vector_format8 format) { ACL_ASSERT(is_transform_track_type(track_type), "Transform tracks only"); misc_packed = (misc_packed & ~(1 << 3)) | (static_cast<uint32_t>(format) << 3); }
-			rotation_format8 get_rotation_format() const { ACL_ASSERT(is_transform_track_type(track_type), "Transform tracks only"); return static_cast<rotation_format8>((misc_packed >> 4) & 15); }
-			void set_rotation_format(rotation_format8 format) { ACL_ASSERT(is_transform_track_type(track_type), "Transform tracks only"); misc_packed = (misc_packed & ~(15 << 4)) | (static_cast<uint32_t>(format) << 4); }
-			bool get_has_database() const { ACL_ASSERT(is_transform_track_type(track_type), "Transform tracks only"); return (misc_packed & (1 << 8)) != 0; }
-			void set_has_database(bool has_database) { ACL_ASSERT(is_transform_track_type(track_type), "Transform tracks only"); misc_packed = (misc_packed & ~(1 << 8)) | (static_cast<uint32_t>(has_database) << 8); }
-			bool get_has_trivial_default_values() const { ACL_ASSERT(is_transform_track_type(track_type), "Transform tracks only"); return (misc_packed & (1 << 9)) != 0; }
-			void set_has_trivial_default_values(bool has_trivial_default_values) { ACL_ASSERT(is_transform_track_type(track_type), "Transform tracks only"); misc_packed = (misc_packed & ~(1 << 9)) | (static_cast<uint32_t>(has_trivial_default_values) << 9); }
-			bool get_has_stripped_keyframes() const { ACL_ASSERT(is_transform_track_type(track_type), "Transform tracks only"); return (misc_packed & (1 << 10)) != 0; }
-			void set_has_stripped_keyframes(bool has_stripped_keyframes) { ACL_ASSERT(is_transform_track_type(track_type), "Transform tracks only"); misc_packed = (misc_packed & ~(1 << 10)) | (static_cast<uint32_t>(has_stripped_keyframes) << 10); }
+			bool get_has_scale() const { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); return misc_packed.get_has_scale(); }
+			void set_has_scale(bool has_scale) { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); misc_packed.set_has_scale(has_scale); }
+			int32_t get_default_scale() const { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); return misc_packed.get_default_scale(); }
+			void set_default_scale(uint32_t scale) { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); misc_packed.set_default_scale(scale); }
+			vector_format8 get_scale_format() const { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); return misc_packed.get_scale_format(); }
+			void set_scale_format(vector_format8 format) { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); misc_packed.set_scale_format(format); }
+			vector_format8 get_translation_format() const { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); return misc_packed.get_translation_format(); }
+			void set_translation_format(vector_format8 format) { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); misc_packed.set_translation_format(format); }
+			rotation_format8 get_rotation_format() const { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); return misc_packed.get_rotation_format(); }
+			void set_rotation_format(rotation_format8 format) { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); misc_packed.set_rotation_format(format); }
+			bool get_has_database() const { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); return misc_packed.get_has_database(); }
+			void set_has_database(bool has_database) { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); misc_packed.set_has_database(has_database); }
+			bool get_has_trivial_default_values() const { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); return misc_packed.get_has_trivial_default_values(); }
+			void set_has_trivial_default_values(bool has_trivial_default_values) { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); misc_packed.set_has_trivial_default_values(has_trivial_default_values); }
+			bool get_has_stripped_keyframes() const { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); return misc_packed.get_has_stripped_keyframes(); }
+			void set_has_stripped_keyframes(bool has_stripped_keyframes) { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); misc_packed.set_has_stripped_keyframes(has_stripped_keyframes); }
 
 			// Scalar only
-			bool get_has_extended_samples() const { return (misc_packed & (1 << 29)) != 0; }
-			void set_has_extended_samples(bool has_extended_samples) { misc_packed = (misc_packed & ~(1 << 29)) | (static_cast<uint8_t>(has_extended_samples) << 29); }
+			bool get_has_extended_samples() const { return misc_packed.get_has_extended_samples(); }
+			void set_has_extended_samples(bool has_extended_samples) { misc_packed.set_has_extended_samples(has_extended_samples); }
 
 			// Common
-			bool get_is_wrap_optimized() const { return (misc_packed & (1 << 30)) != 0; }
-			void set_is_wrap_optimized(bool is_wrap_optimized) { misc_packed = (misc_packed & ~(1 << 30)) | (static_cast<uint32_t>(is_wrap_optimized) << 30); }
-			bool get_has_metadata() const { return (misc_packed >> 31) != 0; }
-			void set_has_metadata(bool has_metadata) { misc_packed = (misc_packed & ~(1 << 31)) | (static_cast<uint32_t>(has_metadata) << 31); }
+			bool get_is_wrap_optimized() const { return misc_packed.get_is_wrap_optimized(); }
+			void set_is_wrap_optimized(bool is_wrap_optimized) { misc_packed.set_is_wrap_optimized(is_wrap_optimized); }
+			bool get_has_metadata() const { return misc_packed.get_has_metadata(); }
+			void set_has_metadata(bool has_metadata) { misc_packed.set_has_metadata(has_metadata); }
 		};
+
+		// Version-neutral header view for 'compressed_tracks' (v2.0+).
+		// Dispatches version-dependent fields to tracks_header_v1_t or tracks_header_v2_t via bit_cast.
+		// Keep this struct at 24 bytes (32 bytes with raw_buffer_header) on all platforms.
+		struct tracks_header_t
+		{
+			// Serialization tag used to distinguish raw buffer types.
+			uint32_t						tag;
+
+			// Serialization version used to compress the tracks.
+			compressed_tracks_version16		version;
+
+			// Version-specific payload (bytes [6, 20)).
+			uint8_t							payload[14];
+
+			// Miscellaneous packed values (bytes [20, 24)).
+			tracks_header_misc_t			misc_packed;
+
+			bool is_legacy_header() const { return version <= compressed_tracks_version16::v02_02_00; }
+
+			const tracks_header_v1_t& as_v1() const
+			{
+				ACL_ASSERT(is_legacy_header(), "Use as_v1 only with v2.0 - v2.2 headers");
+				return *bit_cast<const tracks_header_v1_t*>(this);
+			}
+
+			const tracks_header_v2_t& as_v2() const
+			{
+				ACL_ASSERT(!is_legacy_header(), "Use as_v2 only with v2.3+ headers");
+				return *bit_cast<const tracks_header_v2_t*>(this);
+			}
+
+			algorithm_type8 get_algorithm_type() const
+			{
+				if (is_legacy_header())
+					return as_v1().algorithm_type;
+
+				return algorithm_type8::uniformly_sampled;
+			}
+
+			track_type8 get_track_type() const
+			{
+				if (is_legacy_header())
+					return as_v1().track_type;
+
+				return misc_packed.get_track_type_v2();
+			}
+
+			uint32_t get_num_tracks() const { return is_legacy_header() ? as_v1().num_tracks : as_v2().num_tracks; }
+			uint32_t get_num_samples() const { return is_legacy_header() ? as_v1().num_samples : as_v2().num_samples; }
+			double get_sample_rate() const { return is_legacy_header() ? as_v1().get_sample_rate() : as_v2().get_sample_rate(); }
+
+			// Transform only
+			bool get_has_scale() const { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); return misc_packed.get_has_scale(); }
+			void set_has_scale(bool has_scale) { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); misc_packed.set_has_scale(has_scale); }
+			int32_t get_default_scale() const { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); return misc_packed.get_default_scale(); }
+			void set_default_scale(uint32_t scale) { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); misc_packed.set_default_scale(scale); }
+			vector_format8 get_scale_format() const { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); return misc_packed.get_scale_format(); }
+			void set_scale_format(vector_format8 format) { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); misc_packed.set_scale_format(format); }
+			vector_format8 get_translation_format() const { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); return misc_packed.get_translation_format(); }
+			void set_translation_format(vector_format8 format) { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); misc_packed.set_translation_format(format); }
+			rotation_format8 get_rotation_format() const { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); return misc_packed.get_rotation_format(); }
+			void set_rotation_format(rotation_format8 format) { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); misc_packed.set_rotation_format(format); }
+			bool get_has_database() const { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); return misc_packed.get_has_database(); }
+			void set_has_database(bool has_database) { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); misc_packed.set_has_database(has_database); }
+			bool get_has_trivial_default_values() const { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); return misc_packed.get_has_trivial_default_values(); }
+			void set_has_trivial_default_values(bool has_trivial_default_values) { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); misc_packed.set_has_trivial_default_values(has_trivial_default_values); }
+			bool get_has_stripped_keyframes() const { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); return misc_packed.get_has_stripped_keyframes(); }
+			void set_has_stripped_keyframes(bool has_stripped_keyframes) { ACL_ASSERT(is_transform_track_type(get_track_type()), "Transform tracks only"); misc_packed.set_has_stripped_keyframes(has_stripped_keyframes); }
+
+			// Scalar only
+			bool get_has_extended_samples() const { return misc_packed.get_has_extended_samples(); }
+			void set_has_extended_samples(bool has_extended_samples) { misc_packed.set_has_extended_samples(has_extended_samples); }
+
+			// Common
+			bool get_is_wrap_optimized() const { return misc_packed.get_is_wrap_optimized(); }
+			void set_is_wrap_optimized(bool is_wrap_optimized) { misc_packed.set_is_wrap_optimized(is_wrap_optimized); }
+			bool get_has_metadata() const { return misc_packed.get_has_metadata(); }
+			void set_has_metadata(bool has_metadata) { misc_packed.set_has_metadata(has_metadata); }
+		};
+
+		static_assert(sizeof(tracks_header_misc_t) == 4, "Unexpected tracks_header_misc_t size");
+		static_assert(sizeof(tracks_header_v1_t) == 24, "Unexpected tracks_header_v1_t size");
+		static_assert(sizeof(tracks_header_v2_t) == 24, "Unexpected tracks_header_v2_t size");
+		static_assert(sizeof(tracks_header_t) == 24, "Unexpected tracks_header_t size");
+		static_assert(offsetof(tracks_header_v1_t, version) == 4, "Unexpected v1 version offset");
+		static_assert(offsetof(tracks_header_v2_t, version) == 4, "Unexpected v2 version offset");
+		static_assert(offsetof(tracks_header_t, version) == 4, "Unexpected version offset");
+		static_assert(offsetof(tracks_header_v1_t, algorithm_type) == 6, "Unexpected v1 algorithm_type offset");
+		static_assert(offsetof(tracks_header_v1_t, track_type) == 7, "Unexpected v1 track_type offset");
+		static_assert(offsetof(tracks_header_v1_t, num_tracks) == 8, "Unexpected v1 num_tracks offset");
+		static_assert(offsetof(tracks_header_v1_t, num_samples) == 12, "Unexpected v1 num_samples offset");
+		static_assert(offsetof(tracks_header_v1_t, sample_rate) == 16, "Unexpected v1 sample_rate offset");
+		static_assert(offsetof(tracks_header_v1_t, misc_packed) == 20, "Unexpected v1 misc_packed offset");
+		static_assert(offsetof(tracks_header_v2_t, sample_rate_den) == 6, "Unexpected v2 sample_rate_den offset");
+		static_assert(offsetof(tracks_header_v2_t, sample_rate_num) == 8, "Unexpected v2 sample_rate_num offset");
+		static_assert(offsetof(tracks_header_v2_t, num_tracks) == 12, "Unexpected v2 num_tracks offset");
+		static_assert(offsetof(tracks_header_v2_t, num_samples) == 16, "Unexpected v2 num_samples offset");
+		static_assert(offsetof(tracks_header_v2_t, misc_packed) == 20, "Unexpected v2 misc_packed offset");
+		static_assert(offsetof(tracks_header_t, misc_packed) == 20, "Unexpected misc_packed offset");
 
 		//////////////////////////////////////////////////////////////////////////
 		// Returns true if the scale sub-tracks store a single component (a uniform scale).
 		// VQS clips (vqsf) have a uniform scale. Decompression writes it with 'write_scale(uint32_t, rtm::scalarf_arg0)'.
-		constexpr bool has_uniform_scale(const tracks_header& header) { return header.track_type == track_type8::vqsf; }
+		template<class tracks_header_type>
+		inline bool has_uniform_scale(const tracks_header_type& header) { return header.get_track_type() == track_type8::vqsf; }
 
 		// How the samples of a scalar track interpolate.
 		// These values are serialized, do not change them once assigned.
@@ -333,7 +658,8 @@ namespace acl
 			// Returns the size in bytes of the range data of a segment.
 			// Each variable sub-track has 6 bytes: min.xyz and extent.xyz on 8 bits each.
 			// A uniform scale (vqsf) has 2 bytes: min.x and extent.x.
-			uint32_t						get_segment_range_data_size(const tracks_header& header_) const
+			template<class tracks_header_type>
+			uint32_t						get_segment_range_data_size(const tracks_header_type& header_) const
 			{
 				if (!has_multiple_segments())
 					return 0;
@@ -345,8 +671,8 @@ namespace acl
 				return k_segment_range_reduction_num_bytes_per_component * num_range_components;
 			}
 
-			template<class segment_header_type>
-			void							get_segment_data(const tracks_header& header_, const segment_header_type& header, uint8_t*& out_format_per_track_data, uint8_t*& out_range_data, uint8_t*& out_animated_data)
+			template<class tracks_header_type, class segment_header_type>
+			void							get_segment_data(const tracks_header_type& header_, const segment_header_type& header, uint8_t*& out_format_per_track_data, uint8_t*& out_range_data, uint8_t*& out_animated_data)
 			{
 				uint8_t* segment_data = header.segment_data.add_to(this);
 
@@ -362,8 +688,8 @@ namespace acl
 				out_animated_data = animated_data;
 			}
 
-			template<class segment_header_type>
-			void							get_segment_data(const tracks_header& header_, const segment_header_type& header, const uint8_t*& out_format_per_track_data, const uint8_t*& out_range_data, const uint8_t*& out_animated_data) const
+			template<class tracks_header_type, class segment_header_type>
+			void							get_segment_data(const tracks_header_type& header_, const segment_header_type& header, const uint8_t*& out_format_per_track_data, const uint8_t*& out_range_data, const uint8_t*& out_animated_data) const
 			{
 				const uint8_t* segment_data = header.segment_data.add_to(this);
 

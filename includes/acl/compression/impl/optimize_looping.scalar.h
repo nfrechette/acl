@@ -83,7 +83,7 @@ namespace acl
 			{
 				// Our last sample matches the first, we can wrap
 				const uint32_t num_samples = context.num_samples - 1;
-				const float sample_rate = context.sample_rate;
+				const double sample_rate = context.sample_rate;
 				iallocator& allocator = *context.allocator;
 
 				context.num_samples = num_samples;

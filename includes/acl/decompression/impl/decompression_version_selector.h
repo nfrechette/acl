@@ -76,7 +76,7 @@ namespace acl
 			RTM_FORCE_INLINE static void set_looping_policy(context_type& context, sample_looping_policy policy) { acl_impl::set_looping_policy_v0<decompression_settings_type>(context, policy); }
 
 			template<class decompression_settings_type, class context_type>
-			RTM_FORCE_INLINE static void seek(context_type& context, float sample_time, sample_rounding_policy rounding_policy) { acl_impl::seek_v0<decompression_settings_type>(context, sample_time, rounding_policy); }
+			RTM_FORCE_INLINE static void seek(context_type& context, double sample_time, sample_rounding_policy rounding_policy) { acl_impl::seek_v0<decompression_settings_type>(context, sample_time, rounding_policy); }
 
 			template<class decompression_settings_type, class track_writer_type, class context_type>
 			RTM_FORCE_INLINE static void decompress_tracks(context_type& context, track_writer_type& writer) { acl_impl::decompress_tracks_v0<decompression_settings_type>(context, writer); }
@@ -127,6 +127,14 @@ namespace acl
 		{};
 
 		//////////////////////////////////////////////////////////////////////////
+		// Optimized for ACL 2.3.0
+		//////////////////////////////////////////////////////////////////////////
+		template<>
+		struct decompression_version_selector<compressed_tracks_version16::v02_03_99_0>
+			: decompression_version_selector_v0<compressed_tracks_version16::v02_03_99_0>
+		{};
+
+		//////////////////////////////////////////////////////////////////////////
 		// Not optimized for any particular version.
 		//////////////////////////////////////////////////////////////////////////
 		template<>
@@ -151,6 +159,7 @@ namespace acl
 				case compressed_tracks_version16::v02_02_99_0:
 				case compressed_tracks_version16::v02_02_99_1:
 				case compressed_tracks_version16::v02_02_00:
+				case compressed_tracks_version16::v02_03_99_0:
 					return acl_impl::initialize_v0<decompression_settings_type>(context, tracks, database);
 				case compressed_tracks_version16::none:
 				case compressed_tracks_version16::any:
@@ -173,6 +182,7 @@ namespace acl
 				case compressed_tracks_version16::v02_02_99_0:
 				case compressed_tracks_version16::v02_02_99_1:
 				case compressed_tracks_version16::v02_02_00:
+				case compressed_tracks_version16::v02_03_99_0:
 					return acl_impl::relocated_v0<decompression_settings_type>(context, tracks, database);
 				case compressed_tracks_version16::none:
 				case compressed_tracks_version16::any:
@@ -195,6 +205,7 @@ namespace acl
 				case compressed_tracks_version16::v02_02_99_0:
 				case compressed_tracks_version16::v02_02_99_1:
 				case compressed_tracks_version16::v02_02_00:
+				case compressed_tracks_version16::v02_03_99_0:
 					return acl_impl::is_bound_to_v0<decompression_settings_type>(context, tracks);
 				case compressed_tracks_version16::none:
 				case compressed_tracks_version16::any:
@@ -217,6 +228,7 @@ namespace acl
 				case compressed_tracks_version16::v02_02_99_0:
 				case compressed_tracks_version16::v02_02_99_1:
 				case compressed_tracks_version16::v02_02_00:
+				case compressed_tracks_version16::v02_03_99_0:
 					return acl_impl::is_bound_to_v0<decompression_settings_type>(context, database);
 				case compressed_tracks_version16::none:
 				case compressed_tracks_version16::any:
@@ -239,6 +251,7 @@ namespace acl
 				case compressed_tracks_version16::v02_02_99_0:
 				case compressed_tracks_version16::v02_02_99_1:
 				case compressed_tracks_version16::v02_02_00:
+				case compressed_tracks_version16::v02_03_99_0:
 					acl_impl::set_looping_policy_v0<decompression_settings_type>(context, policy);
 					break;
 				case compressed_tracks_version16::none:
@@ -250,7 +263,7 @@ namespace acl
 			}
 
 			template<class decompression_settings_type, class context_type>
-			static void seek(context_type& context, float sample_time, sample_rounding_policy rounding_policy)
+			static void seek(context_type& context, double sample_time, sample_rounding_policy rounding_policy)
 			{
 				const compressed_tracks_version16 version = context.get_version();
 				switch (version)
@@ -262,6 +275,7 @@ namespace acl
 				case compressed_tracks_version16::v02_02_99_0:
 				case compressed_tracks_version16::v02_02_99_1:
 				case compressed_tracks_version16::v02_02_00:
+				case compressed_tracks_version16::v02_03_99_0:
 					acl_impl::seek_v0<decompression_settings_type>(context, sample_time, rounding_policy);
 					break;
 				case compressed_tracks_version16::none:
@@ -285,6 +299,7 @@ namespace acl
 				case compressed_tracks_version16::v02_02_99_0:
 				case compressed_tracks_version16::v02_02_99_1:
 				case compressed_tracks_version16::v02_02_00:
+				case compressed_tracks_version16::v02_03_99_0:
 					acl_impl::decompress_tracks_v0<decompression_settings_type>(context, writer);
 					break;
 				case compressed_tracks_version16::none:
@@ -308,6 +323,7 @@ namespace acl
 				case compressed_tracks_version16::v02_02_99_0:
 				case compressed_tracks_version16::v02_02_99_1:
 				case compressed_tracks_version16::v02_02_00:
+				case compressed_tracks_version16::v02_03_99_0:
 					acl_impl::decompress_track_v0<decompression_settings_type>(context, track_index, writer);
 					break;
 				case compressed_tracks_version16::none:

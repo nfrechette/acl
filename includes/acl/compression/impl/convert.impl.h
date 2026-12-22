@@ -37,6 +37,8 @@
 #include "acl/core/impl/debug_track_writer.h"
 #include "acl/decompression/decompress.h"
 
+#include <rtm/scalard.h>
+
 #include <cstdint>
 
 ACL_IMPL_FILE_PRAGMA_PUSH
@@ -105,14 +107,14 @@ namespace acl
 		const uint32_t num_tracks = tracks.get_num_tracks();
 		const track_type8 track_type = tracks.get_track_type();
 		const uint32_t num_samples = tracks.get_num_samples_per_track();
-		const float sample_rate = tracks.get_sample_rate();
-		const float duration = tracks.get_finite_duration();
+		const double sample_rate = tracks.get_sample_rate();
+		const double duration = tracks.get_finite_duration();
 
 		track_array result(allocator, num_tracks);
 		result.set_name(string(allocator, tracks.get_name()));
 
 		// Scalar tracks with extended samples become extended raw tracks to retain each sample interpolator
-		const acl_impl::tracks_header& header = acl_impl::get_tracks_header(tracks);
+		const acl_impl::tracks_header_t& header = acl_impl::get_tracks_header(tracks);
 		const bool is_transform = acl_impl::is_transform_track_type(track_type);
 		const bool has_extended_samples = !is_transform && header.get_has_extended_samples();
 
@@ -210,7 +212,7 @@ namespace acl
 
 			for (uint32_t sample_index = 0; sample_index < num_samples; ++sample_index)
 			{
-				const float sample_time = rtm::scalar_min(float(sample_index) / sample_rate, duration);
+				const double sample_time = rtm::scalar_min(double(sample_index) / sample_rate, duration);
 
 				// Round to nearest to land directly on a sample
 				context.seek(sample_time, sample_rounding_policy::nearest);
@@ -273,7 +275,7 @@ namespace acl
 
 			for (uint32_t sample_index = 0; sample_index < num_samples; ++sample_index)
 			{
-				const float sample_time = rtm::scalar_min(float(sample_index) / sample_rate, duration);
+				const double sample_time = rtm::scalar_min(double(sample_index) / sample_rate, duration);
 
 				// Round to nearest to land directly on a sample
 				context.seek(sample_time, sample_rounding_policy::nearest);

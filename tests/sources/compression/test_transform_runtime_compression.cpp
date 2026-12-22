@@ -68,7 +68,7 @@ namespace
 {
 	constexpr uint32_t k_num_transforms = 5;
 	constexpr uint32_t k_num_samples = 40;
-	constexpr float k_sample_rate = 30.0F;
+	constexpr double k_sample_rate = 30.0;
 	constexpr float k_precision = 0.001F;
 
 	enum class scale_kind
@@ -920,7 +920,7 @@ namespace
 		for (uint32_t sample_index = 0; sample_index < k_num_samples; ++sample_index)
 		{
 			writer.initialize_with_defaults(raw_track_list);
-			context.seek(float(sample_index) / k_sample_rate, sample_rounding_policy::nearest);
+			context.seek(double(sample_index) / k_sample_rate, sample_rounding_policy::nearest);
 			context.decompress_tracks(writer);
 
 			for (uint32_t transform_index = 0; transform_index < num_transforms; ++transform_index)
@@ -1155,7 +1155,7 @@ TEST_CASE("small and zero scales do not hide errors between frames or during cro
 
 		const uint32_t num_tracks = raw_tracks.get_num_tracks();
 		const uint32_t num_samples = raw_tracks.get_num_samples_per_track();
-		const float sample_rate = raw_tracks.get_sample_rate();
+		const double sample_rate = raw_tracks.get_sample_rate();
 
 		acl_impl::debug_track_writer lossy_writer(allocator, track_type8::vqvf, num_tracks);
 		rtm::vqvf* raw_local = allocate_type_array<rtm::vqvf>(allocator, num_tracks);
@@ -1169,7 +1169,7 @@ TEST_CASE("small and zero scales do not hide errors between frames or during cro
 			const uint32_t idx0 = step / 2;
 			const uint32_t idx1 = (step % 2 == 0 || idx0 + 1 >= num_samples) ? idx0 : (idx0 + 1);
 			const float alpha = (step % 2 == 0) ? 0.0F : 0.5F;
-			const float sample_time = (float(idx0) + alpha) / sample_rate;
+			const double sample_time = (double(idx0) + double(alpha)) / sample_rate;
 
 			for (uint32_t i = 0; i < num_tracks; ++i)
 			{

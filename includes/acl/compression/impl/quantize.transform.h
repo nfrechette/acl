@@ -50,6 +50,7 @@
 #include "acl/compression/compression_settings.h"
 
 #include <rtm/quatf.h>
+#include <rtm/scalard.h>
 #include <rtm/vector4f.h>
 #include <rtm/mask4f.h>
 
@@ -137,8 +138,8 @@ namespace acl
 
 			uint32_t num_samples = 0;					// Num samples within our segment
 			uint32_t segment_sample_start_index = 0;
-			float sample_rate = 0.0F;
-			float clip_duration = 0.0F;
+			double sample_rate = 0.0;
+			double clip_duration = 0.0;
 			bool has_scale = false;
 			bool has_additive_base = false;
 			bool needs_conversion = false;
@@ -446,7 +447,7 @@ namespace acl
 
 			const uint32_t num_samples = raw_stream.get_num_samples();
 			const uint32_t rotation_sample_size = get_packed_rotation_size(rotation_format);
-			const float sample_rate = raw_stream.get_sample_rate();
+			const double sample_rate = raw_stream.get_sample_rate();
 			rotation_track_stream quantized_stream(allocator, num_samples, rotation_sample_size, sample_rate, rotation_format);
 
 			for (uint32_t sample_index = 0; sample_index < num_samples; ++sample_index)
@@ -498,7 +499,7 @@ namespace acl
 
 			const uint32_t num_samples = is_constant_bit_rate(bit_rate) ? 1 : lossy_rotations.get_num_samples();
 			const uint32_t sample_size = sizeof(uint64_t) * 2;
-			const float sample_rate = lossy_rotations.get_sample_rate();
+			const double sample_rate = lossy_rotations.get_sample_rate();
 			rotation_track_stream quantized_stream(context.allocator, num_samples, sample_size, sample_rate, context.rotation_format, bit_rate);
 
 			if (is_constant_bit_rate(bit_rate))
@@ -566,7 +567,7 @@ namespace acl
 
 			const uint32_t num_samples = raw_stream.get_num_samples();
 			const uint32_t sample_size = get_packed_vector_size(translation_format);
-			const float sample_rate = raw_stream.get_sample_rate();
+			const double sample_rate = raw_stream.get_sample_rate();
 			translation_track_stream quantized_stream(allocator, num_samples, sample_size, sample_rate, translation_format);
 
 			for (uint32_t sample_index = 0; sample_index < num_samples; ++sample_index)
@@ -616,7 +617,7 @@ namespace acl
 
 			const uint32_t num_samples = is_constant_bit_rate(bit_rate) ? 1 : lossy_translations.get_num_samples();
 			const uint32_t sample_size = sizeof(uint64_t) * 2;
-			const float sample_rate = lossy_translations.get_sample_rate();
+			const double sample_rate = lossy_translations.get_sample_rate();
 			translation_track_stream quantized_stream(context.allocator, num_samples, sample_size, sample_rate, vector_format8::vector3f_variable, bit_rate);
 
 			if (is_constant_bit_rate(bit_rate))
@@ -682,7 +683,7 @@ namespace acl
 
 			const uint32_t num_samples = raw_stream.get_num_samples();
 			const uint32_t sample_size = get_packed_vector_size(scale_format);
-			const float sample_rate = raw_stream.get_sample_rate();
+			const double sample_rate = raw_stream.get_sample_rate();
 			scale_track_stream quantized_stream(allocator, num_samples, sample_size, sample_rate, scale_format);
 
 			for (uint32_t sample_index = 0; sample_index < num_samples; ++sample_index)
@@ -732,7 +733,7 @@ namespace acl
 
 			const uint32_t num_samples = is_constant_bit_rate(bit_rate) ? 1 : lossy_scales.get_num_samples();
 			const uint32_t sample_size = sizeof(uint64_t) * 2;
-			const float sample_rate = lossy_scales.get_sample_rate();
+			const double sample_rate = lossy_scales.get_sample_rate();
 			scale_track_stream quantized_stream(context.allocator, num_samples, sample_size, sample_rate, vector_format8::vector3f_variable, bit_rate);
 
 			if (is_constant_bit_rate(bit_rate))
@@ -800,8 +801,8 @@ namespace acl
 
 			const uint32_t num_transforms = context.num_bones;
 			const size_t sample_transform_size = context.metric_transform_size * context.num_bones;
-			const float sample_rate = context.sample_rate;
-			const float clip_duration = context.clip_duration;
+			const double sample_rate = context.sample_rate;
+			const double clip_duration = context.clip_duration;
 
 			const rigid_shell_metadata_t& transform_shell = context.shell_metadata_per_transform[target_bone_index];
 			const rtm::scalarf error_threshold_sq = rtm::scalar_set(transform_shell.precision * transform_shell.precision);
@@ -835,14 +836,13 @@ namespace acl
 
 			context.local_query.build(target_bone_index, context.bit_rate_per_bone[target_bone_index]);
 
-			float sample_indexf = float(context.segment_sample_start_index);
 			rtm::scalarf max_error_sq = rtm::scalar_set(0.0F);
 
 			for (uint32_t sample_index = 0; sample_index < context.num_samples; ++sample_index)
 			{
 				// Sample our streams and calculate the error
 				// The sample time is calculated from the full clip duration to be consistent with decompression
-				const float sample_time = rtm::scalar_min(sample_indexf / sample_rate, clip_duration);
+				const double sample_time = rtm::scalar_min(double(context.segment_sample_start_index + sample_index) / sample_rate, clip_duration);
 
 				context.bit_rate_database.sample(context.local_query, sample_time, context.lossy_local_pose, num_transforms);
 
@@ -875,7 +875,6 @@ namespace acl
 				if (stop_condition == error_scan_stop_condition::until_error_too_high && rtm::scalar_greater_equal(error_sq, error_threshold_sq))
 					break;
 
-				sample_indexf += 1.0F;
 			}
 
 			return rtm::scalar_cast(rtm::scalar_sqrt(max_error_sq));
@@ -888,8 +887,8 @@ namespace acl
 			const bool has_additive_base = context.has_additive_base;
 
 			const size_t sample_transform_size = context.metric_transform_size * context.num_bones;
-			const float sample_rate = context.sample_rate;
-			const float clip_duration = context.clip_duration;
+			const double sample_rate = context.sample_rate;
+			const double clip_duration = context.clip_duration;
 
 			rtm::scalarf error_threshold;
 			float shell_distance;
@@ -953,14 +952,13 @@ namespace acl
 
 			context.object_query.build(target_bone_index, context.bit_rate_per_bone, context.bone_streams);
 
-			float sample_indexf = float(context.segment_sample_start_index);
 			rtm::scalarf max_error_sq = rtm::scalar_set(0.0F);
 
 			for (uint32_t sample_index = 0; sample_index < context.num_samples; ++sample_index)
 			{
 				// Sample our streams and calculate the error
 				// The sample time is calculated from the full clip duration to be consistent with decompression
-				const float sample_time = rtm::scalar_min(sample_indexf / sample_rate, clip_duration);
+				const double sample_time = rtm::scalar_min(double(context.segment_sample_start_index + sample_index) / sample_rate, clip_duration);
 
 				context.bit_rate_database.sample(context.object_query, sample_time, context.lossy_local_pose, context.num_bones);
 
@@ -995,7 +993,6 @@ namespace acl
 				if (stop_condition == error_scan_stop_condition::until_error_too_high && rtm::scalar_greater_equal(error_sq, error_threshold_sq))
 					break;
 
-				sample_indexf += 1.0F;
 			}
 
 			return rtm::scalar_cast(rtm::scalar_sqrt(max_error_sq));
@@ -1012,8 +1009,8 @@ namespace acl
 			const bool has_additive_base = context.has_additive_base;
 
 			const size_t sample_transform_size = context.metric_transform_size * context.num_bones;
-			const float sample_rate = context.sample_rate;
-			const float clip_duration = context.clip_duration;
+			const double sample_rate = context.sample_rate;
+			const double clip_duration = context.clip_duration;
 
 			const float shell_distance = context.metadata[transform_index_to_measure].shell_distance;
 
@@ -1059,14 +1056,13 @@ namespace acl
 
 			context.object_query.build(transform_index_to_measure, context.bit_rate_per_bone, context.bone_streams);
 
-			float sample_indexf = float(context.segment_sample_start_index);
 			rtm::scalarf max_error_sq = rtm::scalar_set(0.0F);
 
 			for (uint32_t sample_index = 0; sample_index < context.num_samples; ++sample_index)
 			{
 				// Sample our streams and calculate the error
 				// The sample time is calculated from the full clip duration to be consistent with decompression
-				const float sample_time = rtm::scalar_min(sample_indexf / sample_rate, clip_duration);
+				const double sample_time = rtm::scalar_min(double(context.segment_sample_start_index + sample_index) / sample_rate, clip_duration);
 
 				context.bit_rate_database.sample(context.object_query, sample_time, context.lossy_local_pose, context.num_bones);
 
@@ -1098,7 +1094,6 @@ namespace acl
 #endif
 
 				max_error_sq = rtm::scalar_max(max_error_sq, error_sq);
-				sample_indexf += 1.0F;
 			}
 
 			return rtm::scalar_cast(rtm::scalar_sqrt(max_error_sq));
@@ -1141,8 +1136,8 @@ namespace acl
 			bool clamp_transform_scale = false)
 		{
 			const bool has_additive_base = context.has_additive_base;
-			const float sample_rate = context.sample_rate;
-			const float clip_duration = context.clip_duration;
+			const double sample_rate = context.sample_rate;
+			const double clip_duration = context.clip_duration;
 			const uint32_t num_transforms = context.num_bones;
 			const uint32_t num_samples = context.num_samples;
 			const uint32_t parent_transform_index = context.topology->transforms[transform_index_being_optimized].parent_index;
@@ -1159,7 +1154,6 @@ namespace acl
 
 			context.local_query.build(transform_index_being_optimized, context.bit_rate_per_bone[transform_index_being_optimized]);
 
-			float sample_indexf = float(context.segment_sample_start_index);
 			rtm::scalarf max_error_sq = rtm::scalar_set(0.0F);
 			const rtm::scalarf max_allowed_error_sq_f = rtm::scalar_set(max_allowed_error * max_allowed_error);
 
@@ -1167,7 +1161,7 @@ namespace acl
 			{
 				// Sample our streams and calculate the error
 				// The sample time is calculated from the full clip duration to be consistent with decompression
-				const float sample_time = rtm::scalar_min(sample_indexf / sample_rate, clip_duration);
+				const double sample_time = rtm::scalar_min(double(context.segment_sample_start_index + sample_index) / sample_rate, clip_duration);
 
 				rtm::vqvf local_transform_lossy = context.bit_rate_database.sample(context.local_query, sample_time);
 
@@ -1211,7 +1205,6 @@ namespace acl
 				}
 
 				max_error_sq = rtm::scalar_max(max_error_sq, error_sq);
-				sample_indexf += 1.0F;
 
 				if (rtm::scalar_greater_equal(error_sq, max_allowed_error_sq_f))
 					break;	// The error is too high, early out
@@ -1234,8 +1227,8 @@ namespace acl
 			bool clamp_transform_scale = false)
 		{
 			const bool has_additive_base = context.has_additive_base;
-			const float sample_rate = context.sample_rate;
-			const float clip_duration = context.clip_duration;
+			const double sample_rate = context.sample_rate;
+			const double clip_duration = context.clip_duration;
 			const uint32_t num_transforms = context.num_bones;
 			const bool uses_cache = policy.uses_cache();
 			const bool needs_chain_child = policy.needs_chain_child();
@@ -1245,13 +1238,12 @@ namespace acl
 
 			context.local_query.build(transform_index_being_optimized, context.bit_rate_per_bone[transform_index_being_optimized]);
 
-			float sample_indexf = float(context.segment_sample_start_index);
 
 			for (uint32_t sample_index = 0; sample_index < context.num_samples; ++sample_index)
 			{
 				// Sample our streams
 				// The sample time is calculated from the full clip duration to be consistent with decompression
-				const float sample_time = rtm::scalar_min(sample_indexf / sample_rate, clip_duration);
+				const double sample_time = rtm::scalar_min(double(context.segment_sample_start_index + sample_index) / sample_rate, clip_duration);
 
 				rtm::vqvf local_transform_lossy = context.bit_rate_database.sample(context.local_query, sample_time);
 
@@ -1310,7 +1302,6 @@ namespace acl
 					policy.store_local(local_transform_lossy, transform_index_being_optimized, clip_sample_index, cached_pose_lossy + (transform_index_being_optimized * transform_size));
 				}
 
-				sample_indexf += 1.0F;
 			}
 		}
 
@@ -1575,8 +1566,8 @@ namespace acl
 
 			const uint32_t num_bones = context.num_bones;
 			const uint32_t num_samples = context.num_samples;
-			const float sample_rate = context.sample_rate;
-			const float clip_duration = context.clip_duration;
+			const double sample_rate = context.sample_rate;
+			const double clip_duration = context.clip_duration;
 			const uint32_t segment_sample_start_index = context.segment_sample_start_index;
 			const bool has_scale = context.metric_has_scale;
 			const bool needs_conversion = context.needs_conversion;
@@ -1613,7 +1604,7 @@ namespace acl
 			{
 				// Sample our streams and calculate the error
 				// The sample time is calculated from the full clip duration to be consistent with decompression
-				const float sample_time = rtm::scalar_min(float(segment_sample_start_index + sample_index) / sample_rate, clip_duration);
+				const double sample_time = rtm::scalar_min(double(segment_sample_start_index + sample_index) / sample_rate, clip_duration);
 
 				sample_streams(context.raw_bone_streams, num_bones, sample_time, context.raw_local_pose);
 
@@ -2870,8 +2861,8 @@ namespace acl
 
 			const uint32_t num_transforms = context.num_bones;
 			const uint32_t num_samples = context.num_samples;
-			const float sample_rate = context.sample_rate;
-			const float clip_duration = context.clip_duration;
+			const double sample_rate = context.sample_rate;
+			const double clip_duration = context.clip_duration;
 			const bool has_additive_base = context.has_additive_base;
 
 			rtm::vqvf* object_transforms_raw = context.object_transforms_raw;
@@ -2900,7 +2891,7 @@ namespace acl
 			for (uint32_t sample_index = 0; sample_index < num_samples; ++sample_index)
 			{
 				// The sample time is calculated from the full clip duration to be consistent with decompression
-				const float sample_time = rtm::scalar_min(float(context.segment->clip_sample_offset + sample_index) / sample_rate, clip_duration);
+				const double sample_time = rtm::scalar_min(double(context.segment->clip_sample_offset + sample_index) / sample_rate, clip_duration);
 
 				rtm::vqvf* object_pose_raw = object_transforms_raw + (sample_index * num_transforms);
 				rtm::vqvf* cached_pose_lossy = cached_transforms_lossy + (sample_index * num_transforms);
@@ -3211,7 +3202,7 @@ namespace acl
 					const uint32_t clip_sample_index = context.segment_sample_start_index + sample_index;
 
 					// The sample time is calculated from the full clip duration to be consistent with decompression
-					const float sample_time = rtm::scalar_min(float(clip_sample_index) / context.sample_rate, context.clip_duration);
+					const double sample_time = rtm::scalar_min(double(clip_sample_index) / context.sample_rate, context.clip_duration);
 
 					// In local space
 					rtm::vqvf* local_pose_raw = context.object_transforms_raw + (sample_index * num_transforms);
@@ -3404,8 +3395,8 @@ namespace acl
 			contributing_error[0] = keyframe_stripping_metadata_t(0, segment_index, ~0U, infinity, false);
 			contributing_error[num_frames - 1] = keyframe_stripping_metadata_t(num_frames - 1, segment_index, ~0U, infinity, false);
 
-			const float sample_rate = context.sample_rate;
-			const float clip_duration = context.clip_duration;
+			const double sample_rate = context.sample_rate;
+			const double clip_duration = context.clip_duration;
 			const uint32_t segment_sample_start_index = context.segment_sample_start_index;
 			const float playback_scale = context.clip.playback_scale;
 
@@ -3454,8 +3445,8 @@ namespace acl
 					// TODO: We could cache the contributing error and only invalidate it when we remove a frame
 
 					// The sample time is calculated from the full clip duration to be consistent with decompression
-					const float interp_start_time = rtm::scalar_min(float(interp_start_frame_index + segment_sample_start_index) / sample_rate, clip_duration);
-					const float interp_end_time = rtm::scalar_min(float(interp_end_frame_index + segment_sample_start_index) / sample_rate, clip_duration);
+					const double interp_start_time = rtm::scalar_min(double(interp_start_frame_index + segment_sample_start_index) / sample_rate, clip_duration);
+					const double interp_end_time = rtm::scalar_min(double(interp_end_frame_index + segment_sample_start_index) / sample_rate, clip_duration);
 
 					// We'll calculate the resulting error on every frame already removed that lives in between the remaining
 					// two interpolation frames.
@@ -3469,7 +3460,7 @@ namespace acl
 					for (uint32_t interp_frame_index = interp_start_frame_index + 1; interp_frame_index < interp_end_frame_index; ++interp_frame_index)
 					{
 						// Calculate our interpolation alpha
-						const float interpolation_alpha = find_linear_interpolation_alpha(float(interp_frame_index), interp_start_frame_index, interp_end_frame_index, sample_rounding_policy::none, sample_looping_policy::clamp);
+						const float interpolation_alpha = find_linear_interpolation_alpha(double(interp_frame_index), interp_start_frame_index, interp_end_frame_index, sample_rounding_policy::none, sample_looping_policy::clamp);
 
 						// Interpolate our transforms in local space before we convert or apply the additive and transform to object space
 						for (uint32_t bone_index = 0; bone_index < num_bones; ++bone_index)

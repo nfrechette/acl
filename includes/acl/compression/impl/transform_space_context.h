@@ -37,6 +37,7 @@
 #include "acl/compression/impl/transform_clip_adapters.h"
 
 #include <rtm/quatf.h>
+#include <rtm/scalard.h>
 #include <rtm/scalarf.h>
 #include <rtm/vqvf.h>
 
@@ -56,12 +57,12 @@ namespace acl
 		// Returns the time in the base of a sample time in the clip.
 		// The clip and the base start and end together: the time in the base is proportional to the time in the clip.
 		// A base with one sample and a clip with one sample (its duration is 0) use the first base sample.
-		inline float get_base_sample_time(float clip_sample_time, float clip_duration, uint32_t num_base_samples, float base_duration)
+		inline double get_base_sample_time(double clip_sample_time, double clip_duration, uint32_t num_base_samples, double base_duration)
 		{
-			if (num_base_samples <= 1 || clip_duration <= 0.0F)
-				return 0.0F;
+			if (num_base_samples <= 1 || clip_duration <= 0.0)
+				return 0.0;
 
-			const float normalized_sample_time = clip_sample_time / clip_duration;
+			const double normalized_sample_time = clip_sample_time / clip_duration;
 			return normalized_sample_time * base_duration;
 		}
 
@@ -200,7 +201,7 @@ namespace acl
 			//    - 'clip_num_samples', 'clip_sample_rate', 'clip_duration': the clip that uses the base
 			template<class clip_adapter_t>
 			void initialize(iallocator& allocator, transform_space_t space, additive_clip_format8 base_format, const itransform_base_adapter_t* base_adapter,
-				const clip_adapter_t& base_clip, const track_array& clip_track_list, uint32_t clip_num_samples, float clip_sample_rate, float clip_duration);
+				const clip_adapter_t& base_clip, const track_array& clip_track_list, uint32_t clip_num_samples, double clip_sample_rate, double clip_duration);
 
 			//////////////////////////////////////////////////////////////////////////
 			// Frees the memory. The context then has no base.
@@ -295,7 +296,7 @@ namespace acl
 
 		template<class clip_adapter_t>
 		inline void transform_space_context_t::initialize(iallocator& allocator, transform_space_t space, additive_clip_format8 base_format, const itransform_base_adapter_t* base_adapter,
-			const clip_adapter_t& base_clip, const track_array& clip_track_list, uint32_t clip_num_samples, float clip_sample_rate, float clip_duration)
+			const clip_adapter_t& base_clip, const track_array& clip_track_list, uint32_t clip_num_samples, double clip_sample_rate, double clip_duration)
 		{
 			static_assert(std::is_base_of<transform_clip_adapter_t, clip_adapter_t>::value, "Clip adapter must derive from transform_clip_adapter_t");
 
@@ -311,7 +312,7 @@ namespace acl
 
 			const uint32_t num_transforms = base_clip.get_num_transforms();
 			const uint32_t num_base_samples = base_clip.get_num_samples();
-			const float base_duration = base_clip.get_duration();
+			const double base_duration = base_clip.get_duration();
 
 			ACL_ASSERT(num_base_samples != 0, "The base clip has no samples");
 
@@ -368,9 +369,9 @@ namespace acl
 			for (uint32_t clip_sample_index = 0; clip_sample_index < clip_num_samples; ++clip_sample_index)
 			{
 				// The sample time is calculated from the full clip duration to be consistent with decompression
-				const float sample_time = rtm::scalar_min(float(clip_sample_index) / clip_sample_rate, clip_duration);
+				const double sample_time = rtm::scalar_min(double(clip_sample_index) / clip_sample_rate, clip_duration);
 
-				const float base_sample_time = get_base_sample_time(sample_time, clip_duration, num_base_samples, base_duration);
+				const double base_sample_time = get_base_sample_time(sample_time, clip_duration, num_base_samples, base_duration);
 
 				// With uniform sample distributions, we do not interpolate.
 				m_base_sample_indices[clip_sample_index] = get_uniform_sample_key(base_clip, transform_segment_adapter_t(), base_sample_time);
