@@ -33,6 +33,7 @@
 #include "acl/core/track_formats.h"
 #include "acl/core/track_types.h"
 #include "acl/core/range_reduction_types.h"
+#include "acl/core/impl/segment_range_packing.h"
 #include "acl/compression/impl/clip_context.h"
 #include "acl/math/quatf.h"
 #include "acl/compression/impl/compression_stats.h"
@@ -150,52 +151,25 @@ namespace acl
 			scope_profiler extract_segment_ranges_time;
 #endif
 
-			const rtm::vector4f one = rtm::vector_set(1.0F);
-			const rtm::vector4f zero = rtm::vector_zero();
-			const float max_range_value_flt = float((1 << k_segment_range_reduction_num_bits_per_component) - 1);
-			const rtm::vector4f max_range_value = rtm::vector_set(max_range_value_flt);
-			const rtm::vector4f inv_max_range_value = rtm::vector_set(1.0F / max_range_value_flt);
-
 			// Segment ranges are always normalized and live between [0.0 ... 1.0]
 
-			auto fixup_range = [&](const track_stream_range& range)
+			auto fixup_range = [](const track_stream_range& range)
 			{
-				// In our compressed format, we store the minimum value of the track range quantized on 8 bits.
-				// To get the best accuracy, we pick the value closest to the true minimum that is slightly lower.
-				// This is to ensure that we encompass the lowest value even after quantization.
-				const rtm::vector4f range_min = range.get_min();
-				const rtm::vector4f scaled_min = rtm::vector_mul(range_min, max_range_value);
-				const rtm::vector4f quantized_min0 = rtm::vector_clamp(rtm::vector_floor(scaled_min), zero, max_range_value);
-				const rtm::vector4f quantized_min1 = rtm::vector_max(rtm::vector_sub(quantized_min0, one), zero);
+				// In our compressed format, we store each component as a 9/7 scl_sq 16-bit value:
+				// 9 bits for the minimum (quantized downward) and 7 bits for the squared extent
+				// scaled by (1 - min) (quantized upward).
+				// This guarantees that the decoded range encompasses [range_min, range_max].
+				float range_min[4];
+				float range_max[4];
+				rtm::vector_store(range.get_min(), range_min);
+				rtm::vector_store(range.get_max(), range_max);
 
-				const rtm::vector4f padded_range_min0 = rtm::vector_mul(quantized_min0, inv_max_range_value);
-				const rtm::vector4f padded_range_min1 = rtm::vector_mul(quantized_min1, inv_max_range_value);
+				float padded_min[4];
+				float padded_extent[4];
+				for (uint32_t component_index = 0U; component_index < 4U; ++component_index)
+					quantize_segment_range_scalar_9_7(range_min[component_index], range_max[component_index], padded_min[component_index], padded_extent[component_index]);
 
-				// Check if min0 is below or equal to our original range minimum value, if it is, it is good
-				// enough to use otherwise min1 is guaranteed to be lower.
-				const rtm::mask4f is_min0_lower_mask = rtm::vector_less_equal(padded_range_min0, range_min);
-				const rtm::vector4f padded_range_min = rtm::vector_select(is_min0_lower_mask, padded_range_min0, padded_range_min1);
-
-				// The story is different for the extent. We do not store the max, instead we use the extent
-				// for performance reasons: a single mul/add is required to reconstruct the original value.
-				// Now that our minimum value changed, our extent also changed.
-				// We want to pick the extent value that brings us closest to our original max value while
-				// being slightly larger to encompass it.
-				const rtm::vector4f range_max = range.get_max();
-				const rtm::vector4f range_extent = rtm::vector_sub(range_max, padded_range_min);
-				const rtm::vector4f scaled_extent = rtm::vector_mul(range_extent, max_range_value);
-				const rtm::vector4f quantized_extent0 = rtm::vector_clamp(rtm::vector_ceil(scaled_extent), zero, max_range_value);
-				const rtm::vector4f quantized_extent1 = rtm::vector_min(rtm::vector_add(quantized_extent0, one), max_range_value);
-
-				const rtm::vector4f padded_range_extent0 = rtm::vector_mul(quantized_extent0, inv_max_range_value);
-				const rtm::vector4f padded_range_extent1 = rtm::vector_mul(quantized_extent1, inv_max_range_value);
-
-				// Check if extent0 is above or equal to our unpadded range extent value, if it is, it is good
-				// enough to use otherwise extent1 is guaranteed to be higher.
-				const rtm::mask4f is_extent0_higher_mask = rtm::vector_greater_equal(padded_range_extent0, range_extent);
-				const rtm::vector4f padded_range_extent = rtm::vector_select(is_extent0_higher_mask, padded_range_extent0, padded_range_extent1);
-
-				return track_stream_range::from_min_extent(padded_range_min, padded_range_extent);
+				return track_stream_range::from_min_extent(rtm::vector_load(padded_min), rtm::vector_load(padded_extent));
 			};
 
 			for (segment_context& segment : context.segment_iterator())

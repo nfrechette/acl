@@ -26,6 +26,7 @@
 
 #include "acl/version.h"
 #include "acl/core/impl/compiler_utils.h"
+#include "acl/core/impl/segment_range_packing.h"
 #include "acl/decompression/impl/steps/animated_unpack_config.h"
 #include "acl/decompression/impl/steps/animated_unpack_types.h"
 
@@ -141,14 +142,20 @@ namespace acl
 					if (decomp_context.has_segments && (range_ignore_flags & 0x01) == 0)
 					{
 						// Apply segment range remapping
-						const uint32_t range_entry_size = 3 * sizeof(uint8_t);
-						const uint8_t* segment_range_min_ptr = segment_range_data;
-						const uint8_t* segment_range_extent_ptr = segment_range_min_ptr + range_entry_size;
-						segment_range_data = segment_range_extent_ptr + range_entry_size;
+						rtm::vector4f segment_range_min;
+						rtm::vector4f segment_range_extent;
+						if (version >= compressed_tracks_version16::v02_03_99_0)
+						{
+							unpack_segment_range_vector3_9_7_unsafe(segment_range_data, segment_range_min, segment_range_extent);
+						}
+						else
+						{
+							const uint32_t range_entry_size = 3 * sizeof(uint8_t);
+							segment_range_min = unpack_vector3_u24_unsafe(segment_range_data);
+							segment_range_extent = unpack_vector3_u24_unsafe(segment_range_data + range_entry_size);
+						}
 
-						const rtm::vector4f segment_range_min = unpack_vector3_u24_unsafe(segment_range_min_ptr);
-						const rtm::vector4f segment_range_extent = unpack_vector3_u24_unsafe(segment_range_extent_ptr);
-
+						segment_range_data += sizeof(uint16_t) * 3;
 						sample = rtm::vector_mul_add(sample, segment_range_extent, segment_range_min);
 					}
 
@@ -210,6 +217,7 @@ namespace acl
 			segment_animated_sampling_context_v0& segment_sampling_context)
 		{
 			const vector_format8 format = get_vector_format<decompression_settings_adapter_type>(decompression_settings_adapter_type::get_vector_format(decomp_context));
+			const compressed_tracks_version16 version = get_version<decompression_settings_adapter_type>(decomp_context.get_version());
 
 			const uint8_t* format_per_track_data = segment_sampling_context.format_per_track_data;
 			const uint8_t* segment_range_data = segment_sampling_context.segment_range_data;
@@ -263,12 +271,18 @@ namespace acl
 						if ((num_bits_at_bit_rate & 0x1F) != 0)
 						{
 							// Apply segment range remapping
-							const uint32_t range_entry_size = 3 * sizeof(uint8_t);
-							const uint8_t* segment_range_min_ptr = segment_range_data;
-							const uint8_t* segment_range_extent_ptr = segment_range_min_ptr + range_entry_size;
-
-							const rtm::vector4f segment_range_min = unpack_vector3_u24_unsafe(segment_range_min_ptr);
-							const rtm::vector4f segment_range_extent = unpack_vector3_u24_unsafe(segment_range_extent_ptr);
+							rtm::vector4f segment_range_min;
+							rtm::vector4f segment_range_extent;
+							if (version >= compressed_tracks_version16::v02_03_99_0)
+							{
+								unpack_segment_range_vector3_9_7_unsafe(segment_range_data, segment_range_min, segment_range_extent);
+							}
+							else
+							{
+								const uint32_t range_entry_size = 3 * sizeof(uint8_t);
+								segment_range_min = unpack_vector3_u24_unsafe(segment_range_data);
+								segment_range_extent = unpack_vector3_u24_unsafe(segment_range_data + range_entry_size);
+							}
 
 							sample = rtm::vector_mul_add(sample, segment_range_extent, segment_range_min);
 						}
@@ -346,6 +360,7 @@ namespace acl
 			segment_animated_sampling_context_v0& segment_sampling_context)
 		{
 			const vector_format8 format = get_vector_format<decompression_settings_adapter_type>(decompression_settings_adapter_type::get_vector_format(decomp_context));
+			const compressed_tracks_version16 version = get_version<decompression_settings_adapter_type>(decomp_context.get_version());
 
 			const uint8_t* format_per_track_data = segment_sampling_context.format_per_track_data;
 			const uint8_t* segment_range_data = segment_sampling_context.segment_range_data;
@@ -391,12 +406,18 @@ namespace acl
 						if ((num_bits_at_bit_rate & 0x1F) != 0)
 						{
 							// Apply segment range remapping
-							const uint32_t range_entry_size = 3 * sizeof(uint8_t);
-							const uint8_t* segment_range_min_ptr = segment_range_data;
-							const uint8_t* segment_range_extent_ptr = segment_range_min_ptr + range_entry_size;
-
-							const rtm::vector4f segment_range_min = unpack_vector3_u24_unsafe(segment_range_min_ptr);
-							const rtm::vector4f segment_range_extent = unpack_vector3_u24_unsafe(segment_range_extent_ptr);
+							rtm::vector4f segment_range_min;
+							rtm::vector4f segment_range_extent;
+							if (version >= compressed_tracks_version16::v02_03_99_0)
+							{
+								unpack_segment_range_vector3_9_7_unsafe(segment_range_data, segment_range_min, segment_range_extent);
+							}
+							else
+							{
+								const uint32_t range_entry_size = 3 * sizeof(uint8_t);
+								segment_range_min = unpack_vector3_u24_unsafe(segment_range_data);
+								segment_range_extent = unpack_vector3_u24_unsafe(segment_range_data + range_entry_size);
+							}
 
 							sample = rtm::vector_mul_add(sample, segment_range_extent, segment_range_min);
 						}
@@ -559,8 +580,17 @@ namespace acl
 				if (decomp_context.has_segments && (range_ignore_flags & 0x01) == 0)
 				{
 					// Apply segment range remapping
-					const rtm::vector4f segment_range_min = unpack_vector3_u24_unsafe(segment_range_data);
-					const rtm::vector4f segment_range_extent = unpack_vector3_u24_unsafe(segment_range_data + 3 * sizeof(uint8_t));
+					rtm::vector4f segment_range_min;
+					rtm::vector4f segment_range_extent;
+					if (version >= compressed_tracks_version16::v02_03_99_0)
+					{
+						unpack_segment_range_vector3_9_7_unsafe(segment_range_data, segment_range_min, segment_range_extent);
+					}
+					else
+					{
+						segment_range_min = unpack_vector3_u24_unsafe(segment_range_data);
+						segment_range_extent = unpack_vector3_u24_unsafe(segment_range_data + 3 * sizeof(uint8_t));
+					}
 
 					sample = rtm::vector_mul_add(sample, segment_range_extent, segment_range_min);
 				}

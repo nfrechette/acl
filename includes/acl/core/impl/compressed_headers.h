@@ -656,8 +656,8 @@ namespace acl
 
 			//////////////////////////////////////////////////////////////////////////
 			// Returns the size in bytes of the range data of a segment.
-			// Each variable sub-track has 6 bytes: min.xyz and extent.xyz on 8 bits each.
-			// A uniform scale (vqsf) has 2 bytes: min.x and extent.x.
+			// Each variable sub-track has 6 bytes (2 bytes per component).
+			// A uniform scale (vqsf) has 2 bytes (X component only).
 			template<class tracks_header_type>
 			uint32_t						get_segment_range_data_size(const tracks_header_type& header_) const
 			{

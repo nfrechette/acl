@@ -39,10 +39,13 @@ namespace acl
 {
 	ACL_IMPL_VERSION_NAMESPACE_BEGIN
 
-	/// The number of bits that segment range reduction uses for each component of a range value.
+	/// The number of bits that segment range reduction uses for each component of a range value
+	/// before compressed_tracks_version16::v02_03_99_0 (8 bits for min and 8 bits for extent).
+	/// From v02_03_99_0, each component uses 9 bits for min and 7 bits for extent (16 bits total).
 	constexpr uint8_t k_segment_range_reduction_num_bits_per_component = 8;
 
-	/// The number of bytes that segment range reduction uses for each component of a range value.
+	/// The nominal number of bytes that segment range reduction uses for each component of a range value
+	/// (2 bytes for each min/extent pair).
 	constexpr uint8_t k_segment_range_reduction_num_bytes_per_component = 1;
 
 	/// The size in bytes of the clip range of a vector3 sub-track: the minimum and the extent, with float32 values.

@@ -81,7 +81,7 @@ namespace acl
 		v02_02_99_2	= 13,			///< ACL v2.2.0-wip (rotation formats that drop the largest component)
 		v02_02_00	= 13,			///< ACL v2.2.0
 
-		v02_03_99_0	= 14,			///< ACL v2.3.0-wip (48-bit rational sample rate, removed algorithm type, track type in misc_packed)
+		v02_03_99_0	= 14,			///< ACL v2.3.0-wip (48-bit rational sample rate, removed algorithm type, track type in misc_packed, 9/7 segment range reduction)
 
 		/// First version marker, this is equal to the first version supported: ACL 2.0.0
 		/// Versions prior to ACL 2.0 are not backwards compatible.

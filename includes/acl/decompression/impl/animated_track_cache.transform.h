@@ -27,6 +27,7 @@
 #include "acl/version.h"
 #include "acl/core/impl/bit_cast.impl.h"
 #include "acl/core/impl/compiler_utils.h"
+#include "acl/core/impl/segment_range_packing.h"
 #include "acl/decompression/impl/track_cache.h"
 #include "acl/decompression/impl/decompression_context.transform.h"
 #include "acl/decompression/impl/steps/animated_unpack_config.h"
@@ -95,164 +96,152 @@ namespace acl
 #endif
 
 		// About 9 cycles with AVX on Skylake
-		inline RTM_DISABLE_SECURITY_COOKIE_CHECK void unpack_segment_range_data(const uint8_t* segment_range_data, uint32_t scratch_offset, segment_animated_scratch_v0& output_scratch)
+		template<class decompression_settings_type>
+		inline RTM_DISABLE_SECURITY_COOKIE_CHECK void unpack_segment_range_data(const persistent_transform_decompression_context_v0& decomp_context, const uint8_t* segment_range_data, uint32_t scratch_offset, segment_animated_scratch_v0& output_scratch)
 		{
-			// Segment range is packed: min.xxxx, min.yyyy, min.zzzz, extent.xxxx, extent.yyyy, extent.zzzz
+			const compressed_tracks_version16 version = get_version<decompression_settings_type>(decomp_context.get_version());
+
+			rtm::vector4f segment_range_min_xxxx;
+			rtm::vector4f segment_range_min_yyyy;
+			rtm::vector4f segment_range_min_zzzz;
+
+			rtm::vector4f segment_range_extent_xxxx;
+			rtm::vector4f segment_range_extent_yyyy;
+			rtm::vector4f segment_range_extent_zzzz;
+
+			if (version >= compressed_tracks_version16::v02_03_99_0)
+			{
+				unpack_segment_range_group_9_7(segment_range_data,
+					segment_range_min_xxxx, segment_range_min_yyyy, segment_range_min_zzzz,
+					segment_range_extent_xxxx, segment_range_extent_yyyy, segment_range_extent_zzzz);
+			}
+			else
+			{
+				// Legacy 8/8 linear format: min.xxxx, min.yyyy, min.zzzz, extent.xxxx, extent.yyyy, extent.zzzz
 
 #if defined(RTM_SSE2_INTRINSICS)
-			const __m128i segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8 = _mm_loadu_si128((const __m128i*)segment_range_data);
-			const __m128i segment_range_extent_yyyy_zzzz_u8 = _mm_loadu_si128((const __m128i*)(segment_range_data + 16));
+				const __m128i segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8 = _mm_loadu_si128((const __m128i*)segment_range_data);
+				const __m128i segment_range_extent_yyyy_zzzz_u8 = _mm_loadu_si128((const __m128i*)(segment_range_data + 16));
 
-			// Convert from u8 to u32
+				// Convert from u8 to u32
 		#if defined(RTM_SSE4_INTRINSICS) && 0
-			// The instruction count is the same and even if we rework this to use fewer temporary registers
-			// it remains comparable in performance because the registers are used anyway by something else when
-			// we get inlined. It would appear that we have more independent instructions but no measurable
-			// benefit was observed.
-			const __m128i segment_range_min_xxxx_u32 = _mm_cvtepu8_epi32(segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8);
-			const __m128i segment_range_min_yyyy_u32 = _mm_cvtepu8_epi32(_mm_bsrli_si128(segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8, 4));
-			const __m128i segment_range_min_zzzz_u32 = _mm_cvtepu8_epi32(_mm_bsrli_si128(segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8, 8));
+				// The instruction count is the same and even if we rework this to use fewer temporary registers
+				// it remains comparable in performance because the registers are used anyway by something else when
+				// we get inlined. It would appear that we have more independent instructions but no measurable
+				// benefit was observed.
+				const __m128i segment_range_min_xxxx_u32 = _mm_cvtepu8_epi32(segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8);
+				const __m128i segment_range_min_yyyy_u32 = _mm_cvtepu8_epi32(_mm_bsrli_si128(segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8, 4));
+				const __m128i segment_range_min_zzzz_u32 = _mm_cvtepu8_epi32(_mm_bsrli_si128(segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8, 8));
 
-			const __m128i segment_range_extent_xxxx_u32 = _mm_cvtepu8_epi32(_mm_bsrli_si128(segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8, 12));
-			const __m128i segment_range_extent_yyyy_u32 = _mm_cvtepu8_epi32(segment_range_extent_yyyy_zzzz_u8);
-			const __m128i segment_range_extent_zzzz_u32 = _mm_cvtepu8_epi32(_mm_bsrli_si128(segment_range_extent_yyyy_zzzz_u8, 4));
+				const __m128i segment_range_extent_xxxx_u32 = _mm_cvtepu8_epi32(_mm_bsrli_si128(segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8, 12));
+				const __m128i segment_range_extent_yyyy_u32 = _mm_cvtepu8_epi32(segment_range_extent_yyyy_zzzz_u8);
+				const __m128i segment_range_extent_zzzz_u32 = _mm_cvtepu8_epi32(_mm_bsrli_si128(segment_range_extent_yyyy_zzzz_u8, 4));
 		#else
-			const __m128i zero = _mm_setzero_si128();
+				const __m128i zero = _mm_setzero_si128();
 
-			const __m128i segment_range_min_xxxx_yyyy_u16 = _mm_unpacklo_epi8(segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8, zero);
-			const __m128i segment_range_min_zzzz_extent_xxxx_u16 = _mm_unpackhi_epi8(segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8, zero);
-			const __m128i segment_range_extent_yyyy_zzzz_u16 = _mm_unpacklo_epi8(segment_range_extent_yyyy_zzzz_u8, zero);
+				const __m128i segment_range_min_xxxx_yyyy_u16 = _mm_unpacklo_epi8(segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8, zero);
+				const __m128i segment_range_min_zzzz_extent_xxxx_u16 = _mm_unpackhi_epi8(segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8, zero);
+				const __m128i segment_range_extent_yyyy_zzzz_u16 = _mm_unpacklo_epi8(segment_range_extent_yyyy_zzzz_u8, zero);
 
-			const __m128i segment_range_min_xxxx_u32 = _mm_unpacklo_epi16(segment_range_min_xxxx_yyyy_u16, zero);
-			const __m128i segment_range_min_yyyy_u32 = _mm_unpackhi_epi16(segment_range_min_xxxx_yyyy_u16, zero);
-			const __m128i segment_range_min_zzzz_u32 = _mm_unpacklo_epi16(segment_range_min_zzzz_extent_xxxx_u16, zero);
+				const __m128i segment_range_min_xxxx_u32 = _mm_unpacklo_epi16(segment_range_min_xxxx_yyyy_u16, zero);
+				const __m128i segment_range_min_yyyy_u32 = _mm_unpackhi_epi16(segment_range_min_xxxx_yyyy_u16, zero);
+				const __m128i segment_range_min_zzzz_u32 = _mm_unpacklo_epi16(segment_range_min_zzzz_extent_xxxx_u16, zero);
 
-			const __m128i segment_range_extent_xxxx_u32 = _mm_unpackhi_epi16(segment_range_min_zzzz_extent_xxxx_u16, zero);
-			const __m128i segment_range_extent_yyyy_u32 = _mm_unpacklo_epi16(segment_range_extent_yyyy_zzzz_u16, zero);
-			const __m128i segment_range_extent_zzzz_u32 = _mm_unpackhi_epi16(segment_range_extent_yyyy_zzzz_u16, zero);
+				const __m128i segment_range_extent_xxxx_u32 = _mm_unpackhi_epi16(segment_range_min_zzzz_extent_xxxx_u16, zero);
+				const __m128i segment_range_extent_yyyy_u32 = _mm_unpacklo_epi16(segment_range_extent_yyyy_zzzz_u16, zero);
+				const __m128i segment_range_extent_zzzz_u32 = _mm_unpackhi_epi16(segment_range_extent_yyyy_zzzz_u16, zero);
 		#endif
 
-			__m128 segment_range_min_xxxx = _mm_cvtepi32_ps(segment_range_min_xxxx_u32);
-			__m128 segment_range_min_yyyy = _mm_cvtepi32_ps(segment_range_min_yyyy_u32);
-			__m128 segment_range_min_zzzz = _mm_cvtepi32_ps(segment_range_min_zzzz_u32);
+				const __m128 normalization_value = _mm_set_ps1(1.0F / 255.0F);
 
-			__m128 segment_range_extent_xxxx = _mm_cvtepi32_ps(segment_range_extent_xxxx_u32);
-			__m128 segment_range_extent_yyyy = _mm_cvtepi32_ps(segment_range_extent_yyyy_u32);
-			__m128 segment_range_extent_zzzz = _mm_cvtepi32_ps(segment_range_extent_zzzz_u32);
+				segment_range_min_xxxx = _mm_mul_ps(_mm_cvtepi32_ps(segment_range_min_xxxx_u32), normalization_value);
+				segment_range_min_yyyy = _mm_mul_ps(_mm_cvtepi32_ps(segment_range_min_yyyy_u32), normalization_value);
+				segment_range_min_zzzz = _mm_mul_ps(_mm_cvtepi32_ps(segment_range_min_zzzz_u32), normalization_value);
 
-			const __m128 normalization_value = _mm_set_ps1(1.0F / 255.0F);
-
-			segment_range_min_xxxx = _mm_mul_ps(segment_range_min_xxxx, normalization_value);
-			segment_range_min_yyyy = _mm_mul_ps(segment_range_min_yyyy, normalization_value);
-			segment_range_min_zzzz = _mm_mul_ps(segment_range_min_zzzz, normalization_value);
-
-			segment_range_extent_xxxx = _mm_mul_ps(segment_range_extent_xxxx, normalization_value);
-			segment_range_extent_yyyy = _mm_mul_ps(segment_range_extent_yyyy, normalization_value);
-			segment_range_extent_zzzz = _mm_mul_ps(segment_range_extent_zzzz, normalization_value);
+				segment_range_extent_xxxx = _mm_mul_ps(_mm_cvtepi32_ps(segment_range_extent_xxxx_u32), normalization_value);
+				segment_range_extent_yyyy = _mm_mul_ps(_mm_cvtepi32_ps(segment_range_extent_yyyy_u32), normalization_value);
+				segment_range_extent_zzzz = _mm_mul_ps(_mm_cvtepi32_ps(segment_range_extent_zzzz_u32), normalization_value);
 #elif defined(RTM_NEON_INTRINSICS)
 	#if defined(RTM_NEON64_INTRINSICS) && defined(ACL_IMPL_ALTERNATE_SEGMENT_UNPACK)
-			const uint8x16_t segment_range_min_xxxx_yyyy_zzzz_u8 = vld1q_u8(segment_range_data);
-			const uint8x16_t segment_range_extent_xxxx_yyyy_zzzz_u8 = vld1q_u8(segment_range_data + 12);
+				const uint8x16_t segment_range_min_xxxx_yyyy_zzzz_u8 = vld1q_u8(segment_range_data);
+				const uint8x16_t segment_range_extent_xxxx_yyyy_zzzz_u8 = vld1q_u8(segment_range_data + 12);
 
-			// If we unpack a second segment (uncommon), then we can re-use these constants
-			const uint8x16_t idx0 = { 0, 255, 255, 255, 1, 255, 255, 255, 2, 255, 255, 255, 3, 255, 255, 255 };
-			const uint8x16_t idx1 = { 4, 255, 255, 255, 5, 255, 255, 255, 6, 255, 255, 255, 7, 255, 255, 255 };
-			const uint8x16_t idx2 = { 8, 255, 255, 255, 9, 255, 255, 255, 10, 255, 255, 255, 11, 255, 255, 255 };
+				// If we unpack a second segment (uncommon), then we can re-use these constants
+				const uint8x16_t idx0 = { 0, 255, 255, 255, 1, 255, 255, 255, 2, 255, 255, 255, 3, 255, 255, 255 };
+				const uint8x16_t idx1 = { 4, 255, 255, 255, 5, 255, 255, 255, 6, 255, 255, 255, 7, 255, 255, 255 };
+				const uint8x16_t idx2 = { 8, 255, 255, 255, 9, 255, 255, 255, 10, 255, 255, 255, 11, 255, 255, 255 };
 
-			uint32x4_t segment_range_min_xxxx_u32 = vqtbl1q_u8(segment_range_min_xxxx_yyyy_zzzz_u8, idx0);
-			const uint32x4_t segment_range_extent_xxxx_u32 = vqtbl1q_u8(segment_range_extent_xxxx_yyyy_zzzz_u8, idx0);
+				uint32x4_t segment_range_min_xxxx_u32 = vqtbl1q_u8(segment_range_min_xxxx_yyyy_zzzz_u8, idx0);
+				const uint32x4_t segment_range_extent_xxxx_u32 = vqtbl1q_u8(segment_range_extent_xxxx_yyyy_zzzz_u8, idx0);
 
-			uint32x4_t segment_range_min_yyyy_u32 = vqtbl1q_u8(segment_range_min_xxxx_yyyy_zzzz_u8, idx1);
-			const uint32x4_t segment_range_extent_yyyy_u32 = vqtbl1q_u8(segment_range_extent_xxxx_yyyy_zzzz_u8, idx1);
+				uint32x4_t segment_range_min_yyyy_u32 = vqtbl1q_u8(segment_range_min_xxxx_yyyy_zzzz_u8, idx1);
+				const uint32x4_t segment_range_extent_yyyy_u32 = vqtbl1q_u8(segment_range_extent_xxxx_yyyy_zzzz_u8, idx1);
 
-			uint32x4_t segment_range_min_zzzz_u32 = vqtbl1q_u8(segment_range_min_xxxx_yyyy_zzzz_u8, idx2);
-			const uint32x4_t segment_range_extent_zzzz_u32 = vqtbl1q_u8(segment_range_extent_xxxx_yyyy_zzzz_u8, idx2);
+				uint32x4_t segment_range_min_zzzz_u32 = vqtbl1q_u8(segment_range_min_xxxx_yyyy_zzzz_u8, idx2);
+				const uint32x4_t segment_range_extent_zzzz_u32 = vqtbl1q_u8(segment_range_extent_xxxx_yyyy_zzzz_u8, idx2);
 	#else
-			const uint8x16_t segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8 = vld1q_u8(segment_range_data);
-			const uint8x8_t segment_range_extent_yyyy_zzzz_u8 = vld1_u8(segment_range_data + 16);
+				const uint8x16_t segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8 = vld1q_u8(segment_range_data);
+				const uint8x8_t segment_range_extent_yyyy_zzzz_u8 = vld1_u8(segment_range_data + 16);
 
-			// Convert from u8 to u32
-			const uint16x8_t segment_range_min_xxxx_yyyy_u16 = vmovl_u8(vget_low_u8(segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8));
-			const uint16x8_t segment_range_min_zzzz_extent_xxxx_u16 = vmovl_u8(vget_high_u8(segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8));
-			const uint16x8_t segment_range_extent_yyyy_zzzz_u16 = vmovl_u8(segment_range_extent_yyyy_zzzz_u8);
+				// Convert from u8 to u32
+				const uint16x8_t segment_range_min_xxxx_yyyy_u16 = vmovl_u8(vget_low_u8(segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8));
+				const uint16x8_t segment_range_min_zzzz_extent_xxxx_u16 = vmovl_u8(vget_high_u8(segment_range_min_xxxx_yyyy_zzzz_extent_xxxx_u8));
+				const uint16x8_t segment_range_extent_yyyy_zzzz_u16 = vmovl_u8(segment_range_extent_yyyy_zzzz_u8);
 
-			uint32x4_t segment_range_min_xxxx_u32 = vmovl_u16(vget_low_u16(segment_range_min_xxxx_yyyy_u16));
-			uint32x4_t segment_range_min_yyyy_u32 = vmovl_u16(vget_high_u16(segment_range_min_xxxx_yyyy_u16));
-			uint32x4_t segment_range_min_zzzz_u32 = vmovl_u16(vget_low_u16(segment_range_min_zzzz_extent_xxxx_u16));
+				uint32x4_t segment_range_min_xxxx_u32 = vmovl_u16(vget_low_u16(segment_range_min_xxxx_yyyy_u16));
+				uint32x4_t segment_range_min_yyyy_u32 = vmovl_u16(vget_high_u16(segment_range_min_xxxx_yyyy_u16));
+				uint32x4_t segment_range_min_zzzz_u32 = vmovl_u16(vget_low_u16(segment_range_min_zzzz_extent_xxxx_u16));
 
-			const uint32x4_t segment_range_extent_xxxx_u32 = vmovl_u16(vget_high_u16(segment_range_min_zzzz_extent_xxxx_u16));
-			const uint32x4_t segment_range_extent_yyyy_u32 = vmovl_u16(vget_low_u16(segment_range_extent_yyyy_zzzz_u16));
-			const uint32x4_t segment_range_extent_zzzz_u32 = vmovl_u16(vget_high_u16(segment_range_extent_yyyy_zzzz_u16));
+				const uint32x4_t segment_range_extent_xxxx_u32 = vmovl_u16(vget_high_u16(segment_range_min_zzzz_extent_xxxx_u16));
+				const uint32x4_t segment_range_extent_yyyy_u32 = vmovl_u16(vget_low_u16(segment_range_extent_yyyy_zzzz_u16));
+				const uint32x4_t segment_range_extent_zzzz_u32 = vmovl_u16(vget_high_u16(segment_range_extent_yyyy_zzzz_u16));
 	#endif
 
-			float32x4_t segment_range_min_xxxx = vcvtq_f32_u32(segment_range_min_xxxx_u32);
-			float32x4_t segment_range_min_yyyy = vcvtq_f32_u32(segment_range_min_yyyy_u32);
-			float32x4_t segment_range_min_zzzz = vcvtq_f32_u32(segment_range_min_zzzz_u32);
+				const float normalization_value = 1.0F / 255.0F;
 
-			float32x4_t segment_range_extent_xxxx = vcvtq_f32_u32(segment_range_extent_xxxx_u32);
-			float32x4_t segment_range_extent_yyyy = vcvtq_f32_u32(segment_range_extent_yyyy_u32);
-			float32x4_t segment_range_extent_zzzz = vcvtq_f32_u32(segment_range_extent_zzzz_u32);
+				segment_range_min_xxxx = vmulq_n_f32(vcvtq_f32_u32(segment_range_min_xxxx_u32), normalization_value);
+				segment_range_min_yyyy = vmulq_n_f32(vcvtq_f32_u32(segment_range_min_yyyy_u32), normalization_value);
+				segment_range_min_zzzz = vmulq_n_f32(vcvtq_f32_u32(segment_range_min_zzzz_u32), normalization_value);
 
-			const float normalization_value = 1.0F / 255.0F;
-
-			segment_range_min_xxxx = vmulq_n_f32(segment_range_min_xxxx, normalization_value);
-			segment_range_min_yyyy = vmulq_n_f32(segment_range_min_yyyy, normalization_value);
-			segment_range_min_zzzz = vmulq_n_f32(segment_range_min_zzzz, normalization_value);
-
-			segment_range_extent_xxxx = vmulq_n_f32(segment_range_extent_xxxx, normalization_value);
-			segment_range_extent_yyyy = vmulq_n_f32(segment_range_extent_yyyy, normalization_value);
-			segment_range_extent_zzzz = vmulq_n_f32(segment_range_extent_zzzz, normalization_value);
+				segment_range_extent_xxxx = vmulq_n_f32(vcvtq_f32_u32(segment_range_extent_xxxx_u32), normalization_value);
+				segment_range_extent_yyyy = vmulq_n_f32(vcvtq_f32_u32(segment_range_extent_yyyy_u32), normalization_value);
+				segment_range_extent_zzzz = vmulq_n_f32(vcvtq_f32_u32(segment_range_extent_zzzz_u32), normalization_value);
 #elif defined(RTM_WASM128_INTRINSICS)
-			// Load 8 bytes at a time and convert from u8 to u16
-			const v128_t segment_range_min_xxxx_yyyy_u16 = wasm_u16x8_load8x8(segment_range_data);
-			const v128_t segment_range_min_zzzz_extent_xxxx_u16 = wasm_u16x8_load8x8(segment_range_data + 8);
-			const v128_t segment_range_extent_yyyy_zzzz_u16 = wasm_u16x8_load8x8(segment_range_data + 16);
+				// Load 8 bytes at a time and convert from u8 to u16
+				const v128_t segment_range_min_xxxx_yyyy_u16 = wasm_u16x8_load8x8(segment_range_data);
+				const v128_t segment_range_min_zzzz_extent_xxxx_u16 = wasm_u16x8_load8x8(segment_range_data + 8);
+				const v128_t segment_range_extent_yyyy_zzzz_u16 = wasm_u16x8_load8x8(segment_range_data + 16);
 
-			// Convert from u16 to u32
-			const v128_t segment_range_min_xxxx_u32 = wasm_u32x4_extend_low_u16x8(segment_range_min_xxxx_yyyy_u16);
-			const v128_t segment_range_min_yyyy_u32 = wasm_u32x4_extend_high_u16x8(segment_range_min_xxxx_yyyy_u16);
-			const v128_t segment_range_min_zzzz_u32 = wasm_u32x4_extend_low_u16x8(segment_range_min_zzzz_extent_xxxx_u16);
+				// Convert from u16 to u32
+				const v128_t segment_range_min_xxxx_u32 = wasm_u32x4_extend_low_u16x8(segment_range_min_xxxx_yyyy_u16);
+				const v128_t segment_range_min_yyyy_u32 = wasm_u32x4_extend_high_u16x8(segment_range_min_xxxx_yyyy_u16);
+				const v128_t segment_range_min_zzzz_u32 = wasm_u32x4_extend_low_u16x8(segment_range_min_zzzz_extent_xxxx_u16);
 
-			const v128_t segment_range_extent_xxxx_u32 = wasm_u32x4_extend_high_u16x8(segment_range_min_zzzz_extent_xxxx_u16);
-			const v128_t segment_range_extent_yyyy_u32 = wasm_u32x4_extend_low_u16x8(segment_range_extent_yyyy_zzzz_u16);
-			const v128_t segment_range_extent_zzzz_u32 = wasm_u32x4_extend_high_u16x8(segment_range_extent_yyyy_zzzz_u16);
+				const v128_t segment_range_extent_xxxx_u32 = wasm_u32x4_extend_high_u16x8(segment_range_min_zzzz_extent_xxxx_u16);
+				const v128_t segment_range_extent_yyyy_u32 = wasm_u32x4_extend_low_u16x8(segment_range_extent_yyyy_zzzz_u16);
+				const v128_t segment_range_extent_zzzz_u32 = wasm_u32x4_extend_high_u16x8(segment_range_extent_yyyy_zzzz_u16);
 
-			v128_t segment_range_min_xxxx = wasm_f32x4_convert_i32x4(segment_range_min_xxxx_u32);
-			v128_t segment_range_min_yyyy = wasm_f32x4_convert_i32x4(segment_range_min_yyyy_u32);
-			v128_t segment_range_min_zzzz = wasm_f32x4_convert_i32x4(segment_range_min_zzzz_u32);
+				const v128_t normalization_value = wasm_f32x4_splat(1.0F / 255.0F);
 
-			v128_t segment_range_extent_xxxx = wasm_f32x4_convert_i32x4(segment_range_extent_xxxx_u32);
-			v128_t segment_range_extent_yyyy = wasm_f32x4_convert_i32x4(segment_range_extent_yyyy_u32);
-			v128_t segment_range_extent_zzzz = wasm_f32x4_convert_i32x4(segment_range_extent_zzzz_u32);
+				segment_range_min_xxxx = wasm_f32x4_mul(wasm_f32x4_convert_i32x4(segment_range_min_xxxx_u32), normalization_value);
+				segment_range_min_yyyy = wasm_f32x4_mul(wasm_f32x4_convert_i32x4(segment_range_min_yyyy_u32), normalization_value);
+				segment_range_min_zzzz = wasm_f32x4_mul(wasm_f32x4_convert_i32x4(segment_range_min_zzzz_u32), normalization_value);
 
-			const v128_t normalization_value = wasm_f32x4_splat(1.0F / 255.0F);
-
-			segment_range_min_xxxx = wasm_f32x4_mul(segment_range_min_xxxx, normalization_value);
-			segment_range_min_yyyy = wasm_f32x4_mul(segment_range_min_yyyy, normalization_value);
-			segment_range_min_zzzz = wasm_f32x4_mul(segment_range_min_zzzz, normalization_value);
-
-			segment_range_extent_xxxx = wasm_f32x4_mul(segment_range_extent_xxxx, normalization_value);
-			segment_range_extent_yyyy = wasm_f32x4_mul(segment_range_extent_yyyy, normalization_value);
-			segment_range_extent_zzzz = wasm_f32x4_mul(segment_range_extent_zzzz, normalization_value);
+				segment_range_extent_xxxx = wasm_f32x4_mul(wasm_f32x4_convert_i32x4(segment_range_extent_xxxx_u32), normalization_value);
+				segment_range_extent_yyyy = wasm_f32x4_mul(wasm_f32x4_convert_i32x4(segment_range_extent_yyyy_u32), normalization_value);
+				segment_range_extent_zzzz = wasm_f32x4_mul(wasm_f32x4_convert_i32x4(segment_range_extent_zzzz_u32), normalization_value);
 #else
-			rtm::vector4f segment_range_min_xxxx = rtm::vector_set(float(segment_range_data[0]), float(segment_range_data[1]), float(segment_range_data[2]), float(segment_range_data[3]));
-			rtm::vector4f segment_range_min_yyyy = rtm::vector_set(float(segment_range_data[4]), float(segment_range_data[5]), float(segment_range_data[6]), float(segment_range_data[7]));
-			rtm::vector4f segment_range_min_zzzz = rtm::vector_set(float(segment_range_data[8]), float(segment_range_data[9]), float(segment_range_data[10]), float(segment_range_data[11]));
+				const float normalization_value = 1.0F / 255.0F;
 
-			rtm::vector4f segment_range_extent_xxxx = rtm::vector_set(float(segment_range_data[12]), float(segment_range_data[13]), float(segment_range_data[14]), float(segment_range_data[15]));
-			rtm::vector4f segment_range_extent_yyyy = rtm::vector_set(float(segment_range_data[16]), float(segment_range_data[17]), float(segment_range_data[18]), float(segment_range_data[19]));
-			rtm::vector4f segment_range_extent_zzzz = rtm::vector_set(float(segment_range_data[20]), float(segment_range_data[21]), float(segment_range_data[22]), float(segment_range_data[23]));
+				segment_range_min_xxxx = rtm::vector_mul(rtm::vector_set(float(segment_range_data[0]), float(segment_range_data[1]), float(segment_range_data[2]), float(segment_range_data[3])), normalization_value);
+				segment_range_min_yyyy = rtm::vector_mul(rtm::vector_set(float(segment_range_data[4]), float(segment_range_data[5]), float(segment_range_data[6]), float(segment_range_data[7])), normalization_value);
+				segment_range_min_zzzz = rtm::vector_mul(rtm::vector_set(float(segment_range_data[8]), float(segment_range_data[9]), float(segment_range_data[10]), float(segment_range_data[11])), normalization_value);
 
-			const float normalization_value = 1.0F / 255.0F;
-
-			segment_range_min_xxxx = rtm::vector_mul(segment_range_min_xxxx, normalization_value);
-			segment_range_min_yyyy = rtm::vector_mul(segment_range_min_yyyy, normalization_value);
-			segment_range_min_zzzz = rtm::vector_mul(segment_range_min_zzzz, normalization_value);
-
-			segment_range_extent_xxxx = rtm::vector_mul(segment_range_extent_xxxx, normalization_value);
-			segment_range_extent_yyyy = rtm::vector_mul(segment_range_extent_yyyy, normalization_value);
-			segment_range_extent_zzzz = rtm::vector_mul(segment_range_extent_zzzz, normalization_value);
+				segment_range_extent_xxxx = rtm::vector_mul(rtm::vector_set(float(segment_range_data[12]), float(segment_range_data[13]), float(segment_range_data[14]), float(segment_range_data[15])), normalization_value);
+				segment_range_extent_yyyy = rtm::vector_mul(rtm::vector_set(float(segment_range_data[16]), float(segment_range_data[17]), float(segment_range_data[18]), float(segment_range_data[19])), normalization_value);
+				segment_range_extent_zzzz = rtm::vector_mul(rtm::vector_set(float(segment_range_data[20]), float(segment_range_data[21]), float(segment_range_data[22]), float(segment_range_data[23])), normalization_value);
 #endif
+			}
 
 #if defined(ACL_IMPL_PREFETCH_EARLY)
 			// Prefetch the next cache line even if we don't have any data left
@@ -786,7 +775,7 @@ namespace acl
 		}
 
 		template<class decompression_settings_type>
-		inline RTM_DISABLE_SECURITY_COOKIE_CHECK rtm::vector4f RTM_SIMD_CALL unpack_single_animated_quat(const persistent_transform_decompression_context_v0& decomp_context,
+		RTM_FORCE_INLINE RTM_DISABLE_SECURITY_COOKIE_CHECK rtm::vector4f RTM_SIMD_CALL unpack_single_animated_quat(const persistent_transform_decompression_context_v0& decomp_context,
 			uint32_t unpack_index, uint32_t group_size,
 			const clip_animated_sampling_context_v0& clip_sampling_context, const segment_animated_sampling_context_v0& segment_sampling_context)
 		{
@@ -915,43 +904,53 @@ namespace acl
 			{
 				if (decomp_context.has_segments && segment_range_ignore_mask == 0)
 				{
-					// Segment range is packed: min.xxxx, min.yyyy, min.zzzz, extent.xxxx, extent.yyyy, extent.zzzz
-					segment_range_data += unpack_index;	// Offset to our sample
+					rtm::vector4f segment_range_min;
+					rtm::vector4f segment_range_extent;
 
-					const uint32_t min_x = segment_range_data[0];
-					const uint32_t min_y = segment_range_data[4];
-					const uint32_t min_z = segment_range_data[8];
+					if (version >= compressed_tracks_version16::v02_03_99_0)
+					{
+						unpack_segment_range_single_rotation_9_7(segment_range_data, unpack_index, segment_range_min, segment_range_extent);
+					}
+					else
+					{
+						// Legacy 8/8 linear format: min.xxxx, min.yyyy, min.zzzz, extent.xxxx, extent.yyyy, extent.zzzz
+						segment_range_data += unpack_index;	// Offset to our sample
 
-					const uint32_t extent_x = segment_range_data[12];
-					const uint32_t extent_y = segment_range_data[16];
-					const uint32_t extent_z = segment_range_data[20];
+						const uint32_t min_x = segment_range_data[0];
+						const uint32_t min_y = segment_range_data[4];
+						const uint32_t min_z = segment_range_data[8];
+
+						const uint32_t extent_x = segment_range_data[12];
+						const uint32_t extent_y = segment_range_data[16];
+						const uint32_t extent_z = segment_range_data[20];
 
 #if defined(RTM_SSE2_INTRINSICS)
-					__m128i min_u32 = _mm_setr_epi32(static_cast<int32_t>(min_x), static_cast<int32_t>(min_y), static_cast<int32_t>(min_z), 0);
-					__m128i extent_u32 = _mm_setr_epi32(static_cast<int32_t>(extent_x), static_cast<int32_t>(extent_y), static_cast<int32_t>(extent_z), 0);
+						__m128i min_u32 = _mm_setr_epi32(static_cast<int32_t>(min_x), static_cast<int32_t>(min_y), static_cast<int32_t>(min_z), 0);
+						__m128i extent_u32 = _mm_setr_epi32(static_cast<int32_t>(extent_x), static_cast<int32_t>(extent_y), static_cast<int32_t>(extent_z), 0);
 
-					rtm::vector4f segment_range_min = _mm_cvtepi32_ps(min_u32);
-					rtm::vector4f segment_range_extent = _mm_cvtepi32_ps(extent_u32);
+						segment_range_min = _mm_cvtepi32_ps(min_u32);
+						segment_range_extent = _mm_cvtepi32_ps(extent_u32);
 #elif defined(RTM_NEON_INTRINSICS)
-					uint32x4_t min_u32 = vcombine_u32(vcreate_u32((uint64_t(min_y) << 32) | min_x), vcreate_u32(min_z));
-					uint32x4_t extent_u32 = vcombine_u32(vcreate_u32((uint64_t(extent_y) << 32) | extent_x), vcreate_u32(extent_z));
+						uint32x4_t min_u32 = vcombine_u32(vcreate_u32((uint64_t(min_y) << 32) | min_x), vcreate_u32(min_z));
+						uint32x4_t extent_u32 = vcombine_u32(vcreate_u32((uint64_t(extent_y) << 32) | extent_x), vcreate_u32(extent_z));
 
-					rtm::vector4f segment_range_min = vcvtq_f32_u32(min_u32);
-					rtm::vector4f segment_range_extent = vcvtq_f32_u32(extent_u32);
+						segment_range_min = vcvtq_f32_u32(min_u32);
+						segment_range_extent = vcvtq_f32_u32(extent_u32);
 #elif defined(RTM_WASM128_INTRINSICS)
-					const v128_t min_u32 = wasm_u32x4_make(min_x, min_y, min_z, 0);
-					const v128_t extent_u32 = wasm_u32x4_make(extent_x, extent_y, extent_z, 0);
+						const v128_t min_u32 = wasm_u32x4_make(min_x, min_y, min_z, 0);
+						const v128_t extent_u32 = wasm_u32x4_make(extent_x, extent_y, extent_z, 0);
 
-					rtm::vector4f segment_range_min = wasm_f32x4_convert_i32x4(min_u32);
-					rtm::vector4f segment_range_extent = wasm_f32x4_convert_i32x4(extent_u32);
+						segment_range_min = wasm_f32x4_convert_i32x4(min_u32);
+						segment_range_extent = wasm_f32x4_convert_i32x4(extent_u32);
 #else
-					rtm::vector4f segment_range_min = rtm::vector_set(float(min_x), float(min_y), float(min_z), 0.0F);
-					rtm::vector4f segment_range_extent = rtm::vector_set(float(extent_x), float(extent_y), float(extent_z), 0.0F);
+						segment_range_min = rtm::vector_set(float(min_x), float(min_y), float(min_z), 0.0F);
+						segment_range_extent = rtm::vector_set(float(extent_x), float(extent_y), float(extent_z), 0.0F);
 #endif
 
-					const float normalization_scale = 1.0F / 255.0F;
-					segment_range_min = rtm::vector_mul(segment_range_min, normalization_scale);
-					segment_range_extent = rtm::vector_mul(segment_range_extent, normalization_scale);
+						const float normalization_scale = 1.0F / 255.0F;
+						segment_range_min = rtm::vector_mul(segment_range_min, normalization_scale);
+						segment_range_extent = rtm::vector_mul(segment_range_extent, normalization_scale);
+					}
 
 					rotation_as_vec = rtm::vector_mul_add(rotation_as_vec, segment_range_extent, segment_range_min);
 				}
@@ -1337,11 +1336,11 @@ namespace acl
 				{
 					if (decomp_context.has_segments)
 					{
-						unpack_segment_range_data(segment_sampling_context_rotations[0].segment_range_data, 0, segment_scratch);
+						unpack_segment_range_data<decompression_settings_type>(decomp_context, segment_sampling_context_rotations[0].segment_range_data, 0, segment_scratch);
 
 						// We are interpolating between two segments (rare)
 						if (!decomp_context.uses_single_segment)
-							unpack_segment_range_data(segment_sampling_context_rotations[1].segment_range_data, 1, segment_scratch);
+							unpack_segment_range_data<decompression_settings_type>(decomp_context, segment_sampling_context_rotations[1].segment_range_data, 1, segment_scratch);
 
 #if !defined(ACL_IMPL_PREFETCH_EARLY)
 						// Our segment range data takes 24 bytes per group (4 samples, 6 bytes each), each cache line fits 2.67 groups
@@ -1746,7 +1745,7 @@ namespace acl
 			}
 
 			template<class decompression_settings_type>
-			RTM_DISABLE_SECURITY_COOKIE_CHECK rtm::quatf RTM_SIMD_CALL unpack_rotation_within_group(const persistent_transform_decompression_context_v0& decomp_context, uint32_t unpack_index)
+			RTM_FORCE_INLINE RTM_DISABLE_SECURITY_COOKIE_CHECK rtm::quatf RTM_SIMD_CALL unpack_rotation_within_group(const persistent_transform_decompression_context_v0& decomp_context, uint32_t unpack_index)
 			{
 				ACL_ASSERT(unpack_index < rotations.num_left_to_unpack && unpack_index < 4, "Cannot unpack sample that isn't present");
 

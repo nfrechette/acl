@@ -32,6 +32,7 @@
 #include "acl/core/track_formats.h"
 #include "acl/core/track_types.h"
 #include "acl/core/range_reduction_types.h"
+#include "acl/core/impl/segment_range_packing.h"
 #include "acl/core/impl/variable_bit_rates.h"
 #include "acl/math/quat_packing.h"
 #include "acl/math/vector4_packing.h"
@@ -243,9 +244,9 @@ namespace acl
 			const uint8_t* range_data_start = range_data;
 			const uint8_t* range_data_end = add_offset_to_ptr<uint8_t>(range_data, range_data_size);
 
-			// For rotations contains: min.xxxx, min.yyyy, min.zzzz, extent.xxxx, extent.yyyy, extent.zzzz
-			// For trans/scale: min0.xyz, extent0.xyz, min1.xyz, extent1.xyz, min2.xyz, extent2.xyz, min3.xyz, extent3.xyz
-			// For a uniform scale: min0.x, extent0.x, min1.x, extent1.x, min2.x, extent2.x, min3.x, extent3.x
+			// For rotations (9/7 scl_sq, SoA): x_lo[4], y_lo[4], z_lo[4], x_hi[4], y_hi[4], z_hi[4]
+			// For trans/scale (9/7 scl_sq, AoS): packed0[3], packed1[3], packed2[3], packed3[3] (uint16_t each)
+			// For a uniform scale (9/7 scl_sq): packed0, packed1, packed2, packed3 (uint16_t each)
 			// To keep decompression simpler, rotations are padded to 4 elements even if the last group is partial
 			alignas(16) uint8_t range_data_group[6 * 4] = { 0 };
 
@@ -289,19 +290,17 @@ namespace acl
 						const rtm::vector4f range_min = bone_range.rotation.get_min();
 						const rtm::vector4f range_extent = bone_range.rotation.get_extent();
 
-						// Swizzle into SOA form
-						alignas(16) uint8_t range_min_buffer[16];
-						alignas(16) uint8_t range_extent_buffer[16];
-						pack_vector3_u24_unsafe(range_min, range_min_buffer);
-						pack_vector3_u24_unsafe(range_extent, range_extent_buffer);
+						uint16_t packed[3];
+						pack_segment_range_vector3_9_7(range_min, range_extent, packed);
 
-						range_data_group[group_size + 0] = range_min_buffer[0];
-						range_data_group[group_size + 4] = range_min_buffer[1];
-						range_data_group[group_size + 8] = range_min_buffer[2];
+						// Swizzle into SoA form: x_lo[4], y_lo[4], z_lo[4], x_hi[4], y_hi[4], z_hi[4]
+						range_data_group[group_size + 0] = uint8_t(packed[0] & 0xFFU);
+						range_data_group[group_size + 4] = uint8_t(packed[1] & 0xFFU);
+						range_data_group[group_size + 8] = uint8_t(packed[2] & 0xFFU);
 
-						range_data_group[group_size + 12] = range_extent_buffer[0];
-						range_data_group[group_size + 16] = range_extent_buffer[1];
-						range_data_group[group_size + 20] = range_extent_buffer[2];
+						range_data_group[group_size + 12] = uint8_t(packed[0] >> 8U);
+						range_data_group[group_size + 16] = uint8_t(packed[1] >> 8U);
+						range_data_group[group_size + 20] = uint8_t(packed[2] >> 8U);
 					}
 				}
 				else if (group_type == animation_track_type8::translation)
@@ -319,9 +318,11 @@ namespace acl
 						const rtm::vector4f range_min = bone_range.translation.get_min();
 						const rtm::vector4f range_extent = bone_range.translation.get_extent();
 
+						uint16_t packed[3];
+						pack_segment_range_vector3_9_7(range_min, range_extent, packed);
+
 						uint8_t* sub_track_range_data = &range_data_group[group_size * 6];
-						pack_vector3_u24_unsafe(range_min, sub_track_range_data);
-						pack_vector3_u24_unsafe(range_extent, sub_track_range_data + 3);
+						std::memcpy(sub_track_range_data, packed, sizeof(packed));
 					}
 				}
 				else if (has_uniform_scale)
@@ -343,16 +344,12 @@ namespace acl
 						const rtm::vector4f range_min = bone_range.scale.get_min();
 						const rtm::vector4f range_extent = bone_range.scale.get_extent();
 
-						alignas(16) uint8_t range_min_buffer[16];
-						alignas(16) uint8_t range_extent_buffer[16];
-						pack_vector3_u24_unsafe(range_min, range_min_buffer);
-						pack_vector3_u24_unsafe(range_extent, range_extent_buffer);
+						uint16_t packed[3];
+						pack_segment_range_vector3_9_7(range_min, range_extent, packed);
 
-						ACL_ASSERT(range_min_buffer[0] == range_min_buffer[1] && range_min_buffer[0] == range_min_buffer[2], "Expected a uniform scale");
-						ACL_ASSERT(range_extent_buffer[0] == range_extent_buffer[1] && range_extent_buffer[0] == range_extent_buffer[2], "Expected a uniform scale");
+						ACL_ASSERT(packed[0] == packed[1] && packed[0] == packed[2], "Expected a uniform scale");
 
-						sub_track_range_data[0] = range_min_buffer[0];
-						sub_track_range_data[1] = range_extent_buffer[0];
+						std::memcpy(sub_track_range_data, &packed[0], sizeof(uint16_t));
 					}
 				}
 				else
@@ -370,9 +367,11 @@ namespace acl
 						const rtm::vector4f range_min = bone_range.scale.get_min();
 						const rtm::vector4f range_extent = bone_range.scale.get_extent();
 
+						uint16_t packed[3];
+						pack_segment_range_vector3_9_7(range_min, range_extent, packed);
+
 						uint8_t* sub_track_range_data = &range_data_group[group_size * 6];
-						pack_vector3_u24_unsafe(range_min, sub_track_range_data);
-						pack_vector3_u24_unsafe(range_extent, sub_track_range_data + 3);
+						std::memcpy(sub_track_range_data, packed, sizeof(packed));
 					}
 				}
 			};
