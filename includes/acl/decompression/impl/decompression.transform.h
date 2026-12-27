@@ -1059,12 +1059,12 @@ namespace acl
 			const uint32_t num_sub_track_entries = (num_tracks + k_num_sub_tracks_per_packed_entry - 1) / k_num_sub_tracks_per_packed_entry;
 			const uint32_t last_entry_index = num_sub_track_entries - 1;
 
-			// Build a mask to strip the extra sub-tracks we don't need that live in the padding
-			// They are set to 0 which means they would be 'default' sub-tracks but they don't really exist
-			// If we have no padding, we retain every sub-track
-			// Sub-tracks that are kept have their bits set to 1 to mask them with logical AND later
+			// Build a mask for the last entry to keep only the default bit (0xAAAAAAAAU) of each real sub-track.
+			// Unused slots at the end are 0 and look like default sub-tracks after bit negation, and constant
+			// sub-tracks keep their low bit (0x55555555U) set; this mask clears both.
+			// Because num_tracks >= 1, num_padded_sub_tracks is in [0, 15] and the shift is in [0, 30].
 			const uint32_t num_padded_sub_tracks = (num_sub_track_entries * k_num_sub_tracks_per_packed_entry) - num_tracks;
-			const uint32_t padding_mask = num_padded_sub_tracks != 0 ? ~(0xFFFFFFFF >> ((k_num_sub_tracks_per_packed_entry - num_padded_sub_tracks) * 2)) : 0xFFFFFFFF;
+			const uint32_t padding_mask = 0xAAAAAAAAU << (num_padded_sub_tracks * 2U);
 
 			const packed_sub_track_types* rotation_sub_track_types = sub_track_types;
 			const packed_sub_track_types* translation_sub_track_types = rotation_sub_track_types + num_sub_track_entries;
