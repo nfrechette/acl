@@ -969,7 +969,7 @@ TEST_CASE("legacy v02_02_00 transform tracks_header backward compatibility", "[c
 	REQUIRE(compress_track_list(allocator, raw_tracks, settings, tracks, stats).empty());
 	REQUIRE(tracks != nullptr);
 
-	// Rewrite tracks_header in-place to the v02_02_00 layout and recompute the buffer hash.
+	// Rewrite tracks_header and sub-track types in-place to the v02_02_00 layout and recompute the buffer hash.
 	uint8_t* raw_bytes = reinterpret_cast<uint8_t*>(tracks);
 	acl_impl::tracks_header_v2_t v2_header = {};
 	std::memcpy(&v2_header, raw_bytes + sizeof(acl_impl::raw_buffer_header), sizeof(v2_header));
@@ -977,6 +977,13 @@ TEST_CASE("legacy v02_02_00 transform tracks_header backward compatibility", "[c
 	const uint32_t num_tracks = v2_header.num_tracks;
 	const uint32_t header_num_samples = v2_header.num_samples;
 	const float header_sample_rate = float(v2_header.get_sample_rate());
+
+	acl_impl::transform_tracks_header& transform_header = acl_impl::get_transform_tracks_header(*tracks);
+	const uint32_t num_sub_tracks_per_bone = v2_header.get_has_scale() ? 3U : 2U;
+	const uint32_t num_sub_track_entries = ((num_tracks + acl_impl::k_num_sub_tracks_per_packed_entry - 1U) / acl_impl::k_num_sub_tracks_per_packed_entry) * num_sub_tracks_per_bone;
+	acl_impl::packed_sub_track_types* sub_track_types = transform_header.get_sub_track_types();
+	for (uint32_t entry_index = 0U; entry_index < num_sub_track_entries; ++entry_index)
+		sub_track_types[entry_index].types = acl_impl::reverse_packed_sub_track_types(sub_track_types[entry_index].types);
 
 	acl_impl::tracks_header_v1_t v1_header = {};
 	v1_header.tag = v2_header.tag;

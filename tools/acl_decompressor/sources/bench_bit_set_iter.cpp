@@ -1022,7 +1022,7 @@ BENCHMARK_CAPTURE(bm_bitset_iter_hybrid_clz, d90_heavy, 2, writer_cost_t::heavy)
 // On ARM64, we have a native CNT instruction which requires 2x parallel ADD instructions
 // to implement popcount. Total 5 instructions: MOV+CNT+PADD+PADD+MOV
 // On Zen2, we have a POPCNT instruction which is quite efficient (1 cycle)
-// MSB/LSB first (mixed atm, not correct)
+// LSB first
 template<class track_writer_type>
 RTM_DISABLE_SECURITY_COOKIE_CHECK RTM_FORCE_NOINLINE
 void bitset_iter_hybrid_ctz(
@@ -1048,10 +1048,10 @@ void bitset_iter_hybrid_ctz(
 		// Finally, we mask out everything but the second bit for each sub-track
 		// After this, our original default tracks are equal to 2, our constant tracks are equal to 1, and our animated tracks are equal to 0
 		// Testing for default tracks can be done by testing the second bit of each group (same as animated track testing)
-		packed_entry = ~packed_entry - 0x55555555;
+		packed_entry = ~packed_entry - 0x55555555U;
 
 		// Because our last entry might have padding with 0 (default), we have to strip any padding we might have
-		const uint32_t entry_padding_mask = packed_entries_ptr == packed_entries_last_ptr ? padding_mask : 0xAAAAAAAA;
+		const uint32_t entry_padding_mask = packed_entries_ptr == packed_entries_last_ptr ? padding_mask : 0xAAAAAAAAU;
 		packed_entry &= entry_padding_mask;
 
 		// We have 2 bits per sub-track
@@ -1072,10 +1072,10 @@ void bitset_iter_hybrid_ctz(
 				const uint32_t curr_group_track_index = curr_entry_track_index;
 
 				// Move to the next group
-				packed_entry <<= 8;
+				packed_entry >>= 8U;
 				curr_entry_track_index += 4;
 
-				if ((packed_group & 0x80000000) != 0)
+				if ((packed_group & 0x02U) != 0)
 				{
 					const uint32_t track_index0 = curr_group_track_index + 0;
 
@@ -1083,7 +1083,7 @@ void bitset_iter_hybrid_ctz(
 						writer.write_value(track_index0, default_rotation);
 				}
 
-				if ((packed_group & 0x20000000) != 0)
+				if ((packed_group & 0x08U) != 0)
 				{
 					const uint32_t track_index1 = curr_group_track_index + 1;
 
@@ -1091,7 +1091,7 @@ void bitset_iter_hybrid_ctz(
 						writer.write_value(track_index1, default_rotation);
 				}
 
-				if ((packed_group & 0x08000000) != 0)
+				if ((packed_group & 0x20U) != 0)
 				{
 					const uint32_t track_index2 = curr_group_track_index + 2;
 
@@ -1099,7 +1099,7 @@ void bitset_iter_hybrid_ctz(
 						writer.write_value(track_index2, default_rotation);
 				}
 
-				if ((packed_group & 0x02000000) != 0)
+				if ((packed_group & 0x80U) != 0)
 				{
 					const uint32_t track_index3 = curr_group_track_index + 3;
 

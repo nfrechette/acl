@@ -74,7 +74,7 @@ namespace acl
 					packed_type = 2;	// Animated
 
 				const uint32_t packed_index = output_index % 16;
-				packed_entry |= packed_type << ((15 - packed_index) * 2);
+				packed_entry |= packed_type << (packed_index * 2);
 				packed_entry_size++;
 			}
 
@@ -109,7 +109,7 @@ namespace acl
 					packed_type = 2;	// Animated
 
 				const uint32_t packed_index = output_index % 16;
-				packed_entry |= packed_type << ((15 - packed_index) * 2);
+				packed_entry |= packed_type << (packed_index * 2);
 				packed_entry_size++;
 			}
 
@@ -123,7 +123,7 @@ namespace acl
 
 			if (clip.has_scale)
 			{
-				// Write translations
+				// Write scales
 				for (uint32_t output_index = 0; output_index < num_output_bones; ++output_index)
 				{
 					if (packed_entry_size == 16)
@@ -146,7 +146,7 @@ namespace acl
 						packed_type = 2;	// Animated
 
 					const uint32_t packed_index = output_index % 16;
-					packed_entry |= packed_type << ((15 - packed_index) * 2);
+					packed_entry |= packed_type << (packed_index * 2);
 					packed_entry_size++;
 				}
 

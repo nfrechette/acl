@@ -27,6 +27,7 @@
 #include "acl/version.h"
 #include "acl/core/algorithm_types.h"
 #include "acl/core/compressed_tracks_version.h"
+#include "acl/core/memory_utils.h"
 #include "acl/core/ptr_offset.h"
 #include "acl/core/quality_tiers.h"
 #include "acl/core/range_reduction_types.h"
@@ -578,8 +579,9 @@ namespace acl
 
 		//////////////////////////////////////////////////////////////////////////
 		// A 32 bit integer that contains packed sub-track types.
-		// Each sub-track type is packed on 2 bits starting with the MSB.
-		// 0 = default/padding, 1 = constant, 2 = animated
+		// Each sub-track type uses 2 bits: 0 = default or unused slot, 1 = constant, 2 = animated.
+		// Versions before v02_03_99_0 pack sub-track 0 at the MSB (bits [31:30]).
+		// Starting with v02_03_99_0, sub-track 0 starts at the LSB (bits [1:0]).
 		//////////////////////////////////////////////////////////////////////////
 		struct packed_sub_track_types
 		{
@@ -587,6 +589,18 @@ namespace acl
 		};
 
 		const uint32_t k_num_sub_tracks_per_packed_entry = 16;	// 2 bits each within a 32 bit entry
+
+		// Reverses the order of the 16 two-bit sub-track entries (MSB-first <-> LSB-first).
+		RTM_FORCE_INLINE uint32_t reverse_packed_sub_track_types(uint32_t packed_entry)
+		{
+			// Swap bytes: [0..3][4..7][8..11][12..15] -> [12..15][8..11][4..7][0..3]
+			packed_entry = byte_swap(packed_entry);
+			// Swap 4-bit nibbles within each byte
+			packed_entry = ((packed_entry & 0xF0F0F0F0U) >> 4U) | ((packed_entry & 0x0F0F0F0FU) << 4U);
+			// Swap 2-bit pairs within each nibble
+			packed_entry = ((packed_entry & 0xCCCCCCCCU) >> 2U) | ((packed_entry & 0x33333333U) << 2U);
+			return packed_entry;
+		}
 
 		// Header for transform 'compressed_tracks'
 		struct transform_tracks_header

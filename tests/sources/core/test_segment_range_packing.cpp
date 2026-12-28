@@ -197,6 +197,13 @@ namespace
 			}
 		}
 
+		// Convert packed sub-track types from LSB-first (v02_03_99_0) to MSB-first (v02_02_00)
+		const uint32_t num_sub_tracks_per_bone = v2_header.get_has_scale() ? 3U : 2U;
+		const uint32_t num_sub_track_entries = ((num_tracks + k_num_sub_tracks_per_packed_entry - 1U) / k_num_sub_tracks_per_packed_entry) * num_sub_tracks_per_bone;
+		packed_sub_track_types* sub_track_types = transform_header.get_sub_track_types();
+		for (uint32_t entry_index = 0U; entry_index < num_sub_track_entries; ++entry_index)
+			sub_track_types[entry_index].types = reverse_packed_sub_track_types(sub_track_types[entry_index].types);
+
 		// Rewrite tracks_header in-place to the v02_02_00 layout and recompute the buffer hash
 		tracks_header_v1_t v1_header = {};
 		v1_header.tag = v2_header.tag;

@@ -34,7 +34,7 @@
 
 // Controls which variant to use for this decompression step
 // 0: ACL 2.1 (baseline + minor tweaks) (aka unrolled)
-// 1: Hybrid unrolled/CLZ bit scanning
+// 1: Hybrid unrolled/CTZ bit scan
 #define ACL_IMPL_STEP_CURRENT_VARIANT 1
 
 ACL_IMPL_FILE_PRAGMA_PUSH
@@ -54,6 +54,7 @@ namespace acl
 			const persistent_transform_decompression_context_v0& decomp_context,
 			animated_track_cache_v0& animated_track_cache,
 			bool is_uniform_scale,
+			bool is_legacy_sub_track_types,
 			track_writer_type& writer)
 		{
 			if (track_writer_type::skip_all_scales())
@@ -67,9 +68,13 @@ namespace acl
 
 			while (scale_sub_track_types <= scale_sub_track_types_last)
 			{
+				uint32_t sub_track_types = scale_sub_track_types->types;
+				if (is_legacy_sub_track_types)
+					sub_track_types = reverse_packed_sub_track_types(sub_track_types);
+
 				// Mask out everything but animated sub-tracks, this way we can early out when we iterate
 				// Use and_not(..) to load our sub-track types directly from memory on x64 with BMI
-				uint32_t packed_entry = and_not(~0xAAAAAAAAU, scale_sub_track_types->types);
+				uint32_t packed_entry = and_not(~0xAAAAAAAAU, sub_track_types);
 
 				uint32_t curr_entry_track_index = track_index;
 
@@ -84,17 +89,17 @@ namespace acl
 					const uint32_t curr_group_track_index = curr_entry_track_index;
 
 					// Move to the next group
-					packed_entry <<= 8;
+					packed_entry >>= 8U;
 					curr_entry_track_index += 4;
 
-					if ((packed_group & 0xAA000000) == 0)
-						continue;	// This group contains no default sub-tracks, skip it
+					if ((packed_group & 0xAAU) == 0)
+						continue;	// This group contains no animated sub-tracks, skip it
 
 					// Unpack our next 4 tracks
 					if (animated_track_cache.should_unpack_scale_group())
 						animated_track_cache.unpack_scale_group<decompression_settings_adapter_type>(decomp_context, is_uniform_scale);
 
-					if ((packed_group & 0x80000000) != 0)
+					if ((packed_group & 0x02U) != 0)
 					{
 						const uint32_t track_index0 = curr_group_track_index + 0;
 
@@ -116,7 +121,7 @@ namespace acl
 							acl_impl::write_scale(writer, track_index0, scale, is_uniform_scale);
 					}
 
-					if ((packed_group & 0x20000000) != 0)
+					if ((packed_group & 0x08U) != 0)
 					{
 						const uint32_t track_index1 = curr_group_track_index + 1;
 
@@ -138,7 +143,7 @@ namespace acl
 							acl_impl::write_scale(writer, track_index1, scale, is_uniform_scale);
 					}
 
-					if ((packed_group & 0x08000000) != 0)
+					if ((packed_group & 0x20U) != 0)
 					{
 						const uint32_t track_index2 = curr_group_track_index + 2;
 
@@ -160,7 +165,7 @@ namespace acl
 							acl_impl::write_scale(writer, track_index2, scale, is_uniform_scale);
 					}
 
-					if ((packed_group & 0x02000000) != 0)
+					if ((packed_group & 0x80U) != 0)
 					{
 						const uint32_t track_index3 = curr_group_track_index + 3;
 
@@ -184,7 +189,7 @@ namespace acl
 				}
 			}
 		}
-#elif ACL_IMPL_STEP_CURRENT_VARIANT == 1 // 1: Hybrid unrolled/CLZ bit scanning
+#elif ACL_IMPL_STEP_CURRENT_VARIANT == 1 // 1: Hybrid unrolled/CTZ bit scan
 		template<class decompression_settings_adapter_type, class track_writer_type>
 		ACL_IMPL_DEBUG_FORCE_INLINE RTM_DISABLE_SECURITY_COOKIE_CHECK
 		void step_unpack_animated_scales(
@@ -193,6 +198,7 @@ namespace acl
 			const persistent_transform_decompression_context_v0& decomp_context,
 			animated_track_cache_v0& animated_track_cache,
 			bool is_uniform_scale,
+			bool is_legacy_sub_track_types,
 			track_writer_type& writer)
 		{
 			if (track_writer_type::skip_all_scales())
@@ -206,9 +212,13 @@ namespace acl
 
 			while (scale_sub_track_types <= scale_sub_track_types_last)
 			{
+				uint32_t sub_track_types = scale_sub_track_types->types;
+				if (is_legacy_sub_track_types)
+					sub_track_types = reverse_packed_sub_track_types(sub_track_types);
+
 				// Mask out everything but animated sub-tracks, this way we can early out when we iterate
 				// Use and_not(..) to load our sub-track types directly from memory on x64 with BMI
-				uint32_t packed_entry = and_not(~0xAAAAAAAAU, scale_sub_track_types->types);
+				uint32_t packed_entry = and_not(~0xAAAAAAAAU, sub_track_types);
 
 				// We might early out below, always skip 16 tracks
 				uint32_t curr_entry_track_index = track_index;
@@ -226,14 +236,14 @@ namespace acl
 						const uint32_t curr_group_track_index = curr_entry_track_index;
 
 						// Move to the next group
-						packed_entry <<= 8;
+						packed_entry >>= 8U;
 						curr_entry_track_index += 4;
 
 						// Unpack our next 4 tracks
 						if (animated_track_cache.should_unpack_scale_group())
 							animated_track_cache.unpack_scale_group<decompression_settings_adapter_type>(decomp_context, is_uniform_scale);
 
-						if ((packed_group & 0x80000000) != 0)
+						if ((packed_group & 0x02U) != 0)
 						{
 							const uint32_t track_index0 = curr_group_track_index + 0;
 
@@ -255,7 +265,7 @@ namespace acl
 								acl_impl::write_scale(writer, track_index0, scale, is_uniform_scale);
 						}
 
-						if ((packed_group & 0x20000000) != 0)
+						if ((packed_group & 0x08U) != 0)
 						{
 							const uint32_t track_index1 = curr_group_track_index + 1;
 
@@ -277,7 +287,7 @@ namespace acl
 								acl_impl::write_scale(writer, track_index1, scale, is_uniform_scale);
 						}
 
-						if ((packed_group & 0x08000000) != 0)
+						if ((packed_group & 0x20U) != 0)
 						{
 							const uint32_t track_index2 = curr_group_track_index + 2;
 
@@ -299,7 +309,7 @@ namespace acl
 								acl_impl::write_scale(writer, track_index2, scale, is_uniform_scale);
 						}
 
-						if ((packed_group & 0x02000000) != 0)
+						if ((packed_group & 0x80U) != 0)
 						{
 							const uint32_t track_index3 = curr_group_track_index + 3;
 
@@ -327,15 +337,14 @@ namespace acl
 					// Low density, use ctz impl
 					while (packed_entry != 0)
 					{
-						// Requires that entries be packed MSB to LSB
-						const uint32_t set_bit_index = acl::count_leading_zeros(packed_entry);
-						const uint32_t highest_set_bit = 1 << (31 - set_bit_index);
+						// Requires that entries be packed LSB to MSB
+						const uint32_t set_bit_index = acl::count_trailing_zeros(packed_entry);
 
-						// Mask out the bit we just consumed
-						packed_entry ^= highest_set_bit;
+						// Clear the lowest set bit
+						packed_entry &= packed_entry - 1U;
 
 						// We have 2 bits per sub-track
-						const uint32_t curr_track_index = curr_entry_track_index + (set_bit_index / 2);
+						const uint32_t curr_track_index = curr_entry_track_index + (set_bit_index / 2U);
 
 						// Unpack our next 4 tracks when the cache needs them
 						if (animated_track_cache.should_unpack_scale_group())

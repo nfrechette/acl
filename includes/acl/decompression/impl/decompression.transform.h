@@ -1054,6 +1054,9 @@ namespace acl
 			// A VQS track has a uniform scale, we write it with 'write_scale(uint32_t, rtm::scalarf_arg0)' when the writer has it
 			const bool is_uniform_scale = decompression_settings_type::is_track_type_supported(track_type8::vqsf) && has_uniform_scale(header);
 
+			const compressed_tracks_version16 version = get_version<decompression_settings_type>(context.get_version());
+			const bool is_legacy_sub_track_types = version < compressed_tracks_version16::v02_03_99_0;
+
 			const transform_tracks_header& transforms_header = get_transform_tracks_header(*tracks);
 			const packed_sub_track_types* sub_track_types = transforms_header.get_sub_track_types();
 			const uint32_t num_sub_track_entries = (num_tracks + k_num_sub_tracks_per_packed_entry - 1) / k_num_sub_tracks_per_packed_entry;
@@ -1063,8 +1066,9 @@ namespace acl
 			// Unused slots at the end are 0 and look like default sub-tracks after bit negation, and constant
 			// sub-tracks keep their low bit (0x55555555U) set; this mask clears both.
 			// Because num_tracks >= 1, num_padded_sub_tracks is in [0, 15] and the shift is in [0, 30].
+			// Legacy versions reverse their entries to LSB-first on load, so every version uses this mask.
 			const uint32_t num_padded_sub_tracks = (num_sub_track_entries * k_num_sub_tracks_per_packed_entry) - num_tracks;
-			const uint32_t padding_mask = 0xAAAAAAAAU << (num_padded_sub_tracks * 2U);
+			const uint32_t padding_mask = 0xAAAAAAAAU >> (num_padded_sub_tracks * 2U);
 
 			const packed_sub_track_types* rotation_sub_track_types = sub_track_types;
 			const packed_sub_track_types* translation_sub_track_types = rotation_sub_track_types + num_sub_track_entries;
@@ -1225,11 +1229,11 @@ namespace acl
 #else
 			// Unpack our default rotation sub-tracks
 			// Default rotation sub-tracks are uncommon, this shouldn't take much more than 50 cycles
-			step_unpack_default_rotations(rotation_sub_track_types, last_entry_index, padding_mask, writer);
+			step_unpack_default_rotations(rotation_sub_track_types, last_entry_index, padding_mask, is_legacy_sub_track_types, writer);
 
 			// Unpack our constant rotation sub-tracks
 			// Constant rotation sub-tracks are very common, this should take at least 200 cycles
-			step_unpack_constant_rotations<decompression_settings_type>(rotation_sub_track_types, last_entry_index, context, constant_track_cache, writer);
+			step_unpack_constant_rotations<decompression_settings_type>(rotation_sub_track_types, last_entry_index, context, constant_track_cache, is_legacy_sub_track_types, writer);
 
 			// By now, our constant translations (3 cache lines) have landed in L2 after our prefetching has completed
 			// We typically will do enough work above to hide the latency
@@ -1255,21 +1259,21 @@ namespace acl
 
 			// Unpack our default translation sub-tracks
 			// Default translation sub-tracks are rare, this shouldn't take much more than 50 cycles
-			step_unpack_default_translations(translation_sub_track_types, last_entry_index, padding_mask, writer);
+			step_unpack_default_translations(translation_sub_track_types, last_entry_index, padding_mask, is_legacy_sub_track_types, writer);
 
 			// Unpack our constant translation sub-tracks
 			// Constant translation sub-tracks are very common, this should take at least 200 cycles
-			step_unpack_constant_translations(translation_sub_track_types, last_entry_index, constant_track_cache.constant_data_translations, writer);
+			step_unpack_constant_translations(translation_sub_track_types, last_entry_index, constant_track_cache.constant_data_translations, is_legacy_sub_track_types, writer);
 
 			if (has_scale)
 			{
 				// Unpack our default scale sub-tracks
 				// Scale sub-tracks are almost always default, this should take at least 200 cycles
-				step_unpack_default_scales(scale_sub_track_types, last_entry_index, padding_mask, default_scale, is_uniform_scale, writer);
+				step_unpack_default_scales(scale_sub_track_types, last_entry_index, padding_mask, default_scale, is_uniform_scale, is_legacy_sub_track_types, writer);
 
 				// Unpack our constant scale sub-tracks
 				// Constant scale sub-tracks are very rare, this shouldn't take much more than 50 cycles
-				step_unpack_constant_scales(scale_sub_track_types, last_entry_index, constant_track_cache.constant_data_scales, is_uniform_scale, writer);
+				step_unpack_constant_scales(scale_sub_track_types, last_entry_index, constant_track_cache.constant_data_scales, is_uniform_scale, is_legacy_sub_track_types, writer);
 			}
 			else if (!is_vq)
 			{
@@ -1317,16 +1321,16 @@ namespace acl
 
 			// Unpack rotations first
 			// Animated rotation sub-tracks are very common, this should take at least 400 cycles
-			step_unpack_animated_rotations<decompression_settings_type>(rotation_sub_track_types, last_entry_index, context, animated_track_cache, writer);
+			step_unpack_animated_rotations<decompression_settings_type>(rotation_sub_track_types, last_entry_index, context, animated_track_cache, is_legacy_sub_track_types, writer);
 
 			// Unpack translations second
 			// Animated translation sub-tracks are common, this should take at least 200 cycles
-			step_unpack_animated_translations<translation_adapter>(translation_sub_track_types, last_entry_index, context, animated_track_cache, writer);
+			step_unpack_animated_translations<translation_adapter>(translation_sub_track_types, last_entry_index, context, animated_track_cache, is_legacy_sub_track_types, writer);
 
 			// Unpack scales last
 			// Animated scale sub-tracks are very rare, this shouldn't take much more than 100 cycles
 			if (has_scale)
-				step_unpack_animated_scales<scale_adapter>(scale_sub_track_types, last_entry_index, context, animated_track_cache, is_uniform_scale, writer);
+				step_unpack_animated_scales<scale_adapter>(scale_sub_track_types, last_entry_index, context, animated_track_cache, is_uniform_scale, is_legacy_sub_track_types, writer);
 
 			if (decompression_settings_type::disable_fp_exeptions())
 				restore_fp_exceptions(fp_env);
@@ -1413,11 +1417,14 @@ namespace acl
 			// Equivalent to: has_scale ? 0xFFFFFFFF : 0x00000000
 			const uint32_t scale_sub_track_mask = static_cast<uint32_t>(-int32_t(has_scale));
 
-			const uint32_t sub_track_entry_index = track_index / 16;
-			const uint32_t packed_index = track_index % 16;
+			const compressed_tracks_version16 version = get_version<decompression_settings_type>(context.get_version());
+			const bool is_legacy_sub_track_types = version < compressed_tracks_version16::v02_03_99_0;
+
+			const uint32_t sub_track_entry_index = track_index / 16U;
+			const uint32_t packed_index = track_index % 16U;
 
 			// Shift our sub-track types so that the sub-track we care about ends up in the LSB position
-			const uint32_t packed_shift = (15 - packed_index) * 2;
+			const uint32_t packed_shift = is_legacy_sub_track_types ? ((15U - packed_index) * 2U) : (packed_index * 2U);
 
 			const uint32_t rotation_sub_track_type = (rotation_sub_track_types[sub_track_entry_index].types >> packed_shift) & 0x3;
 			const uint32_t translation_sub_track_type = (translation_sub_track_types[sub_track_entry_index].types >> packed_shift) & 0x3;
@@ -1464,13 +1471,11 @@ namespace acl
 			uint32_t num_animated_scales = 0;
 
 			const uint32_t last_entry_index = track_index / k_num_sub_tracks_per_packed_entry;
-			const uint32_t num_padded_sub_tracks = ((last_entry_index + 1) * k_num_sub_tracks_per_packed_entry) - track_index;
 
-			// Build a mask to strip the extra sub-tracks we don't need that live in the padding
-			// They are set to 0 which means they would be 'default' sub-tracks but they don't really exist
-			// If we have no padding, we retain every sub-track
-			// Sub-tracks that are kept have their bits set to 0 to mask them with logical ANDNOT later
-			const uint32_t padding_mask = num_padded_sub_tracks != 0 ? (0xFFFFFFFF >> ((k_num_sub_tracks_per_packed_entry - num_padded_sub_tracks) * 2)) : 0x00000000;
+			// Build a mask to strip sub-tracks at or after track_index in the last entry.
+			// Sub-tracks that we keep have their bits set to 0 for logical ANDNOT later.
+			// Because packed_index is in [0, 15], packed_index * 2U is in [0, 30].
+			const uint32_t padding_mask = is_legacy_sub_track_types ? (0xFFFFFFFFU >> (packed_index * 2U)) : (0xFFFFFFFFU << (packed_index * 2U));
 
 			for (uint32_t sub_track_entry_index_ = 0; sub_track_entry_index_ <= last_entry_index; ++sub_track_entry_index_)
 			{
