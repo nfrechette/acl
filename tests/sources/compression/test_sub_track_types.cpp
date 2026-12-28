@@ -45,24 +45,39 @@ namespace
 {
 	struct counting_track_writer_t : public track_writer
 	{
+		iallocator& allocator;
 		std::vector<uint32_t> rotation_writes;
 		std::vector<uint32_t> translation_writes;
 		std::vector<uint32_t> scale_writes;
 		std::vector<uint32_t> variable_default_rotation_calls;
 		std::vector<uint32_t> variable_default_translation_calls;
 		std::vector<uint32_t> variable_default_scale_calls;
-		std::vector<rtm::vqvf> output;
+		rtm::vqvf* output;
+		uint32_t num_tracks;
 		uint32_t out_of_range_writes = 0U;
 
-		explicit counting_track_writer_t(uint32_t num_tracks)
-			: rotation_writes(num_tracks, 0U)
-			, translation_writes(num_tracks, 0U)
-			, scale_writes(num_tracks, 0U)
-			, variable_default_rotation_calls(num_tracks, 0U)
-			, variable_default_translation_calls(num_tracks, 0U)
-			, variable_default_scale_calls(num_tracks, 0U)
-			, output(num_tracks, rtm::vqv_identity())
-		{}
+		counting_track_writer_t(iallocator& allocator_, uint32_t num_tracks_)
+			: allocator(allocator_)
+			, rotation_writes(num_tracks_, 0U)
+			, translation_writes(num_tracks_, 0U)
+			, scale_writes(num_tracks_, 0U)
+			, variable_default_rotation_calls(num_tracks_, 0U)
+			, variable_default_translation_calls(num_tracks_, 0U)
+			, variable_default_scale_calls(num_tracks_, 0U)
+			, output(allocate_type_array<rtm::vqvf>(allocator_, num_tracks_))
+			, num_tracks(num_tracks_)
+		{
+			for (uint32_t track_index = 0U; track_index < num_tracks; ++track_index)
+				output[track_index] = rtm::vqv_identity();
+		}
+
+		~counting_track_writer_t()
+		{
+			deallocate_type_array(allocator, output, num_tracks);
+		}
+
+		counting_track_writer_t(const counting_track_writer_t&) = delete;
+		counting_track_writer_t& operator=(const counting_track_writer_t&) = delete;
 
 		static constexpr default_sub_track_mode get_default_rotation_mode() { return default_sub_track_mode::variable; }
 		static constexpr default_sub_track_mode get_default_translation_mode() { return default_sub_track_mode::variable; }
@@ -208,7 +223,7 @@ TEST_CASE("default sub-track padding mask does not write constant tracks", "[com
 		REQUIRE(context.initialize(*tracks));
 		context.seek(0.0, sample_rounding_policy::none);
 
-		counting_track_writer_t writer(num_tracks);
+		counting_track_writer_t writer(allocator, num_tracks);
 		context.decompress_tracks(writer);
 
 		CHECK(writer.out_of_range_writes == 0U);
@@ -271,7 +286,7 @@ TEST_CASE("default sub-track padding mask does not write constant tracks", "[com
 		REQUIRE(context.initialize(*tracks));
 		context.seek(0.0, sample_rounding_policy::none);
 
-		counting_track_writer_t writer(num_tracks);
+		counting_track_writer_t writer(allocator, num_tracks);
 		context.decompress_tracks(writer);
 
 		CHECK(writer.out_of_range_writes == 0U);
