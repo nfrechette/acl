@@ -168,6 +168,9 @@ namespace acl
 			if (result.any())
 				return result;
 
+			if (acl_impl::is_cancelled(settings))
+				return error_result("Compression was cancelled");
+
 			// The legacy error metric puts the transforms in object space itself, it supports only the local space
 			if (settings.error_metric != nullptr && space != transform_space_t::local)
 				return error_result("The legacy error metric supports only the local transform space");
@@ -311,6 +314,15 @@ namespace acl
 			if (is_additive)
 				additive_base_clip_context.clip_shell_metadata = clip_shell_metadata;
 
+			// The clip contexts and the shell metadata have no destructor, destroy them on every early return below
+			const auto destroy_clip_contexts = [&]()
+			{
+				deallocate_type_array(allocator, clip_shell_metadata, num_input_transforms);
+				destroy_clip_context(lossy_clip_context);
+				destroy_clip_context(raw_clip_context);
+				destroy_clip_context(additive_base_clip_context);
+			};
+
 #if defined(ACL_USE_SJSON)
 			compression_stats.initialization_elapsed_seconds = initialization_time.get_elapsed_seconds();
 #endif
@@ -357,10 +369,27 @@ namespace acl
 				normalize_segment_streams(lossy_clip_context, range_reduction, compression_stats);
 			}
 
+			if (acl_impl::is_cancelled(settings))
+			{
+				destroy_clip_contexts();
+				return error_result("Compression was cancelled");
+			}
+
 			// Find how many bits we need per sub-track and quantize everything
 			// The bit rate algorithm v2 uses the transform adapters and the transform metrics of the runtime error metric directly
 			const transform_runtime_error_metric* quantization_runtime_error_metric = use_runtime_error_metric ? &runtime_error_metric : nullptr;
-			quantize_streams(allocator, lossy_clip_context, settings, segmenting_settings, raw_clip_context, space_context, quantization_runtime_error_metric, out_stats, compression_stats);
+			result = quantize_streams(allocator, lossy_clip_context, settings, segmenting_settings, raw_clip_context, space_context, quantization_runtime_error_metric, out_stats, compression_stats);
+			if (result.any())
+			{
+				destroy_clip_contexts();
+				return result;
+			}
+
+			if (acl_impl::is_cancelled(settings))
+			{
+				destroy_clip_contexts();
+				return error_result("Compression was cancelled");
+			}
 
 			uint32_t num_output_bones = 0;
 			uint32_t* output_bone_mapping = create_output_track_mapping(allocator, track_list, num_output_bones);
@@ -370,6 +399,13 @@ namespace acl
 
 			// Remove whole keyframes as needed
 			strip_keyframes(lossy_clip_context, settings, compression_stats);
+
+			if (acl_impl::is_cancelled(settings))
+			{
+				deallocate_type_array(allocator, output_bone_mapping, num_output_bones);
+				destroy_clip_contexts();
+				return error_result("Compression was cancelled");
+			}
 
 			// Compression is done! Time to pack things.
 #if defined(ACL_USE_SJSON)

@@ -35,7 +35,7 @@ else()
 	add_definitions(-DRTM_NO_INTRINSICS)
 endif()
 
-target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra)		# Enable all warnings
+target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -pthread)	# Enable all warnings + pthread
 target_compile_options(${PROJECT_NAME} PRIVATE -Wshadow)			# Enable shadowing warnings
 target_compile_options(${PROJECT_NAME} PRIVATE -Werror)				# Treat warnings as errors
 
