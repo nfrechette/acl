@@ -549,7 +549,7 @@ namespace acl
 
 					// Append this frame
 					const uint32_t input_animated_bit_offset = frame.segment_frame_index * frame.frame_bit_size;
-					memcpy_bits(output_animated_data, output_animated_bit_offset, input_animated_data, input_animated_bit_offset, frame.frame_bit_size);
+					memcpy_bits_be(output_animated_data, output_animated_bit_offset, input_animated_data, input_animated_bit_offset, frame.frame_bit_size);
 					output_animated_bit_offset += frame.frame_bit_size;
 				}
 			}
@@ -894,7 +894,7 @@ namespace acl
 				const frame_tier_mapping& frame = frames[frame_index];
 
 				const uint32_t frame_bit_offset = frame.segment_frame_index * frame.frame_bit_size;
-				memcpy_bits(out_segment_data, num_bits_written, frame.animated_data, frame_bit_offset, frame.frame_bit_size);
+				memcpy_bits_be(out_segment_data, num_bits_written, frame.animated_data, frame_bit_offset, frame.frame_bit_size);
 				num_bits_written += frame.frame_bit_size;
 			}
 

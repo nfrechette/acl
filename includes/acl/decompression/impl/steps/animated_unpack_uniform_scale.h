@@ -83,7 +83,7 @@ namespace acl
 			if (!is_variable)
 			{
 				out_num_animated_bits = 32;
-				return rtm::vector_set(unpack_scalarf_32_unsafe(animated_track_data, animated_track_data_bit_offset));
+				return rtm::vector_set(unpack_scalarf_32_unsafe_be(animated_track_data, animated_track_data_bit_offset));
 			}
 
 			rtm::vector4f sample;
@@ -101,9 +101,9 @@ namespace acl
 				num_bits_at_bit_rate = num_bits_at_bit_rate >= 31 ? 32 : num_bits_at_bit_rate;
 
 				if (num_bits_at_bit_rate == 32)
-					sample = rtm::vector_set(unpack_scalarf_32_unsafe(animated_track_data, animated_track_data_bit_offset));
+					sample = rtm::vector_set(unpack_scalarf_32_unsafe_be(animated_track_data, animated_track_data_bit_offset));
 				else
-					sample = rtm::vector_set(unpack_scalarf_uXX_unsafe(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset));
+					sample = rtm::vector_set(unpack_scalarf_uXX_unsafe_be(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset));
 
 				out_num_animated_bits = num_bits_at_bit_rate;
 			}

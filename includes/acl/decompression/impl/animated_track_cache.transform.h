@@ -671,14 +671,14 @@ namespace acl
 					}
 					else if (num_bits_at_bit_rate == num_raw_bit_rate_bits)	// Raw bit rate
 					{
-						rotation_as_vec = unpack_vector3_96_unsafe(animated_track_data, animated_track_data_bit_offset);
+						rotation_as_vec = unpack_vector3_96_unsafe_be(animated_track_data, animated_track_data_bit_offset);
 						animated_track_data_bit_offset += 96;
 						sample_segment_range_ignore_mask = 0xFF;	// Ignore segment range
 						sample_clip_range_ignore_mask = 0xFF;		// Ignore clip range
 					}
 					else
 					{
-						rotation_as_vec = unpack_vector3_uXX_unsafe(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset);
+						rotation_as_vec = unpack_vector3_uXX_unsafe_be(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset);
 						animated_track_data_bit_offset += num_bits_at_bit_rate * 3;
 						sample_segment_range_ignore_mask = 0x00;
 						sample_clip_range_ignore_mask = 0x00;
@@ -692,12 +692,12 @@ namespace acl
 				{
 					if (rotation_format == rotation_format8::quatf_full && decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_full))
 					{
-						rotation_as_vec = unpack_vector4_128_unsafe(animated_track_data, animated_track_data_bit_offset);
+						rotation_as_vec = unpack_vector4_128_unsafe_be(animated_track_data, animated_track_data_bit_offset);
 						animated_track_data_bit_offset += 128;
 					}
 					else // rotation_format8::quatf_drop_w_full or rotation_format8::quatf_drop_largest_full
 					{
-						rotation_as_vec = unpack_vector3_96_unsafe(animated_track_data, animated_track_data_bit_offset);
+						rotation_as_vec = unpack_vector3_96_unsafe_be(animated_track_data, animated_track_data_bit_offset);
 						animated_track_data_bit_offset += 96;
 					}
 				}
@@ -874,13 +874,13 @@ namespace acl
 				}
 				else if (num_bits_at_bit_rate == num_raw_bit_rate_bits)	// Raw bit rate
 				{
-					rotation_as_vec = unpack_vector3_96_unsafe(animated_track_data, animated_track_data_bit_offset);
+					rotation_as_vec = unpack_vector3_96_unsafe_be(animated_track_data, animated_track_data_bit_offset);
 					segment_range_ignore_mask = 0xFF;	// Ignore segment range
 					clip_range_ignore_mask = 0xFF;		// Ignore clip range
 				}
 				else
 				{
-					rotation_as_vec = unpack_vector3_uXX_unsafe(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset);
+					rotation_as_vec = unpack_vector3_uXX_unsafe_be(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset);
 					segment_range_ignore_mask = 0x00;
 					clip_range_ignore_mask = 0x00;
 				}
@@ -890,12 +890,12 @@ namespace acl
 				if (rotation_format == rotation_format8::quatf_full && decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_full))
 				{
 					animated_track_data_bit_offset += unpack_index * 128;
-					rotation_as_vec = unpack_vector4_128_unsafe(animated_track_data, animated_track_data_bit_offset);
+					rotation_as_vec = unpack_vector4_128_unsafe_be(animated_track_data, animated_track_data_bit_offset);
 				}
 				else // rotation_format8::quatf_drop_w_full or rotation_format8::quatf_drop_largest_full
 				{
 					animated_track_data_bit_offset += unpack_index * 96;
-					rotation_as_vec = unpack_vector3_96_unsafe(animated_track_data, animated_track_data_bit_offset);
+					rotation_as_vec = unpack_vector3_96_unsafe_be(animated_track_data, animated_track_data_bit_offset);
 				}
 			}
 

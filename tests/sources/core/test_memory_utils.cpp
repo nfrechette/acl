@@ -138,44 +138,52 @@ TEST_CASE("raw memory support", "[core][memory]")
 	CHECK(unaligned_load<uint32_t>(&unaligned_value_buffer[1]) == value32);
 }
 
-TEST_CASE("memcpy_bits", "[core][memory]")
+TEST_CASE("memcpy_bits_be", "[core][memory]")
 {
 	uint64_t dest = uint64_t(~0ULL);
 	uint64_t src = byte_swap(uint64_t(0x5555555555555555ULL));
-	memcpy_bits(&dest, 1, &src, 0, 64 - 3);
+	memcpy_bits_be(&dest, 1, &src, 0, 64 - 3);
 	CHECK(dest == byte_swap(uint64_t(0xAAAAAAAAAAAAAAABULL)));
 
 	dest = byte_swap(uint64_t(0x0F00FF0000000000ULL));
 	src = byte_swap(uint64_t(0x3800000000000000ULL));
-	memcpy_bits(&dest, 0, &src, 2, 5);
+	memcpy_bits_be(&dest, 0, &src, 2, 5);
 	CHECK(dest == byte_swap(uint64_t(0xE700FF0000000000ULL)));
 
 	dest = byte_swap(uint64_t(0x0F00FF0000000000ULL));
 	src = byte_swap(uint64_t(0x3800000000000000ULL));
-	memcpy_bits(&dest, 1, &src, 2, 5);
+	memcpy_bits_be(&dest, 1, &src, 2, 5);
 	CHECK(dest == byte_swap(uint64_t(0x7300FF0000000000ULL)));
 
 	dest = 0;
 	src = uint64_t(~0ULL);
-	memcpy_bits(&dest, 1, &src, 0, 7);
+	memcpy_bits_be(&dest, 1, &src, 0, 7);
 	CHECK(dest == byte_swap(uint64_t(0x7F00000000000000ULL)));
 
-	memcpy_bits(&dest, 8, &src, 0, 8);
+	memcpy_bits_be(&dest, 8, &src, 0, 8);
 	CHECK(dest == byte_swap(uint64_t(0x7FFF000000000000ULL)));
 
-	memcpy_bits(&dest, 0, &src, 0, 64);
+	memcpy_bits_be(&dest, 0, &src, 0, 64);
 	CHECK(dest == uint64_t(~0ULL));
 
 	dest = 0;
 	src = uint64_t(~0ULL);
-	memcpy_bits(&dest, 0, &src, 0, 0);
+	memcpy_bits_be(&dest, 0, &src, 0, 0);
 	CHECK(dest == 0);
 
-	memcpy_bits(&dest, 0, nullptr, 0, 0);
+	memcpy_bits_be(&dest, 0, nullptr, 0, 0);
 	CHECK(dest == 0);
 
-	memcpy_bits(nullptr, 0, &src, 0, 0);
+	memcpy_bits_be(nullptr, 0, &src, 0, 0);
 	CHECK(dest == 0);
+
+	// Deprecated alias forwards to memcpy_bits_be
+	ACL_IMPL_DEPRECATION_WARNING_PUSH
+	dest = uint64_t(~0ULL);
+	src = byte_swap(uint64_t(0x5555555555555555ULL));
+	memcpy_bits(&dest, 1, &src, 0, 64 - 3);
+	CHECK(dest == byte_swap(uint64_t(0xAAAAAAAAAAAAAAABULL)));
+	ACL_IMPL_DEPRECATION_WARNING_POP
 }
 
 enum class UnsignedEnum : uint32_t

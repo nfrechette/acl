@@ -76,8 +76,8 @@ namespace acl
 		return (unpack_scalar_unsigned(input, num_bits) * 2.0F) - 1.0F;
 	}
 
-	/// Assumes the `vector_data` is in big-endian order and is padded in order to load up to 8 bytes from it
-	ACL_NO_DISCARD inline rtm::scalarf RTM_SIMD_CALL unpack_scalarf_32_unsafe(const uint8_t* vector_data, uint32_t bit_offset)
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 8 bytes from it.
+	ACL_NO_DISCARD inline rtm::scalarf RTM_SIMD_CALL unpack_scalarf_32_unsafe_be(const uint8_t* vector_data, uint32_t bit_offset)
 	{
 #if defined(RTM_SSE2_INTRINSICS)
 		const uint32_t byte_offset = bit_offset / 8;
@@ -131,8 +131,16 @@ namespace acl
 #endif
 	}
 
-	/// Assumes the `vector_data` is in big-endian order and padded in order to load up to 8 bytes from it
-	ACL_NO_DISCARD inline rtm::scalarf RTM_SIMD_CALL unpack_scalarf_uXX_unsafe(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 8 bytes from it.
+	/// \deprecated Use unpack_scalarf_32_unsafe_be instead; to be removed in v2.4.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_scalarf_32_unsafe_be' instead, to be removed in v2.4")
+	inline rtm::scalarf RTM_SIMD_CALL unpack_scalarf_32_unsafe(const uint8_t* vector_data, uint32_t bit_offset)
+	{
+		return unpack_scalarf_32_unsafe_be(vector_data, bit_offset);
+	}
+
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 8 bytes from it.
+	ACL_NO_DISCARD inline rtm::scalarf RTM_SIMD_CALL unpack_scalarf_uXX_unsafe_be(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
 	{
 		ACL_ASSERT(num_bits <= 23, "This function does not support reading more than 23 bits per component");
 
@@ -213,6 +221,14 @@ namespace acl
 
 		return rtm::scalar_set(static_cast<float>(x32) * inv_max_value);
 #endif
+	}
+
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 8 bytes from it.
+	/// \deprecated Use unpack_scalarf_uXX_unsafe_be instead; to be removed in v2.4.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_scalarf_uXX_unsafe_be' instead, to be removed in v2.4")
+	inline rtm::scalarf RTM_SIMD_CALL unpack_scalarf_uXX_unsafe(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
+	{
+		return unpack_scalarf_uXX_unsafe_be(num_bits, vector_data, bit_offset);
 	}
 
 	ACL_IMPL_VERSION_NAMESPACE_END

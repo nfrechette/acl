@@ -56,26 +56,26 @@ TEST_CASE("pack_vector4_128", "[math][vector4][packing]")
 	}
 
 	{
-		UnalignedBuffer tmp0;
+		UnalignedBuffer tmp0_be;
 		UnalignedBuffer tmp1;
 		vector4f vec0 = vector_set(6123.123812F, 19237.01293127F, 1891.019231829F, 0.913912387F);
-		pack_vector4_128(vec0, &tmp0.buffer[0]);
+		pack_vector4_128(vec0, &tmp0_be.buffer[0]);
 
-		uint32_t x = unaligned_load<uint32_t>(&tmp0.buffer[0]);
+		uint32_t x = unaligned_load<uint32_t>(&tmp0_be.buffer[0]);
 		x = byte_swap(x);
-		unaligned_write(x, &tmp0.buffer[0]);
+		unaligned_write(x, &tmp0_be.buffer[0]);
 
-		uint32_t y = unaligned_load<uint32_t>(&tmp0.buffer[4]);
+		uint32_t y = unaligned_load<uint32_t>(&tmp0_be.buffer[4]);
 		y = byte_swap(y);
-		unaligned_write(y, &tmp0.buffer[4]);
+		unaligned_write(y, &tmp0_be.buffer[4]);
 
-		uint32_t z = unaligned_load<uint32_t>(&tmp0.buffer[8]);
+		uint32_t z = unaligned_load<uint32_t>(&tmp0_be.buffer[8]);
 		z = byte_swap(z);
-		unaligned_write(z, &tmp0.buffer[8]);
+		unaligned_write(z, &tmp0_be.buffer[8]);
 
-		uint32_t w = unaligned_load<uint32_t>(&tmp0.buffer[12]);
+		uint32_t w = unaligned_load<uint32_t>(&tmp0_be.buffer[12]);
 		w = byte_swap(w);
-		unaligned_write(w, &tmp0.buffer[12]);
+		unaligned_write(w, &tmp0_be.buffer[12]);
 
 		const uint8_t offsets[] = { 0, 1, 5, 31, 32, 33, 63, 64, 65, 93 };
 		uint32_t num_errors = 0;
@@ -83,8 +83,9 @@ TEST_CASE("pack_vector4_128", "[math][vector4][packing]")
 		{
 			const uint8_t offset = offsets[offset_idx];
 
-			memcpy_bits(&tmp1.buffer[0], offset, &tmp0.buffer[0], 0, 128);
-			vector4f vec1 = unpack_vector4_128_unsafe(&tmp1.buffer[0], offset);
+			std::memset(&tmp1.buffer[0], 0xFF, sizeof(tmp1.buffer));
+			memcpy_bits_be(&tmp1.buffer[0], offset, &tmp0_be.buffer[0], 0, 128);
+			vector4f vec1 = unpack_vector4_128_unsafe_be(&tmp1.buffer[0], offset);
 			if (!vector_all_near_equal(vec0, vec1, 1.0E-6F))
 				num_errors++;
 		}
@@ -169,8 +170,8 @@ static uint32_t test_pack_vector4_XX(uint32_t start_bit_rate, uint32_t end_bit_r
 				unpack_scalar_unsigned(std::min(value + 2, max_value), num_bits),
 				unpack_scalar_unsigned(std::min(value + 3, max_value), num_bits)), vzero, vone);
 
-			pack_vector4_uXX_unsafe(vec0, num_bits, &buffer[0]);
-			vector4f vec1 = unpack_vector4_uXX_unsafe(num_bits, &buffer[0], 0);
+			pack_vector4_uXX_unsafe_be(vec0, num_bits, &buffer[0]);
+			vector4f vec1 = unpack_vector4_uXX_unsafe_be(num_bits, &buffer[0], 0);
 			if (!vector_all_near_equal(vec0, vec1, 1.0E-6F))
 				num_errors++;
 
@@ -178,8 +179,9 @@ static uint32_t test_pack_vector4_XX(uint32_t start_bit_rate, uint32_t end_bit_r
 			{
 				const uint32_t offset = offsets[offset_idx];
 
-				memcpy_bits(&tmp0.buffer[0], offset, &buffer[0], 0, size_t(num_bits) * 4);
-				vec1 = unpack_vector4_uXX_unsafe(num_bits, &tmp0.buffer[0], offset);
+				std::memset(&tmp0.buffer[0], 0xFF, sizeof(tmp0.buffer));
+				memcpy_bits_be(&tmp0.buffer[0], offset, &buffer[0], 0, size_t(num_bits) * 4);
+				vec1 = unpack_vector4_uXX_unsafe_be(num_bits, &tmp0.buffer[0], offset);
 				if (!vector_all_near_equal(vec0, vec1, 1.0E-6F))
 					num_errors++;
 			}
@@ -208,24 +210,24 @@ TEST_CASE("pack_vector4_XX part1", "[math][vector4][packing]")
 TEST_CASE("pack_vector3_96", "[math][vector4][packing]")
 {
 	{
-		UnalignedBuffer tmp0;
+		UnalignedBuffer tmp0_be;
 		UnalignedBuffer tmp1;
 		vector4f vec0 = vector_set(6123.123812F, 19237.01293127F, 0.913912387F);
-		pack_vector3_96(vec0, &tmp0.buffer[0]);
-		vector4f vec1 = unpack_vector3_96_unsafe(&tmp0.buffer[0]);
+		pack_vector3_96(vec0, &tmp0_be.buffer[0]);
+		vector4f vec1 = unpack_vector3_96_unsafe(&tmp0_be.buffer[0]);
 		CHECK(vector_all_near_equal3(vec0, vec1, 1.0E-6F));
 
-		uint32_t x = unaligned_load<uint32_t>(&tmp0.buffer[0]);
+		uint32_t x = unaligned_load<uint32_t>(&tmp0_be.buffer[0]);
 		x = byte_swap(x);
-		unaligned_write(x, &tmp0.buffer[0]);
+		unaligned_write(x, &tmp0_be.buffer[0]);
 
-		uint32_t y = unaligned_load<uint32_t>(&tmp0.buffer[4]);
+		uint32_t y = unaligned_load<uint32_t>(&tmp0_be.buffer[4]);
 		y = byte_swap(y);
-		unaligned_write(y, &tmp0.buffer[4]);
+		unaligned_write(y, &tmp0_be.buffer[4]);
 
-		uint32_t z = unaligned_load<uint32_t>(&tmp0.buffer[8]);
+		uint32_t z = unaligned_load<uint32_t>(&tmp0_be.buffer[8]);
 		z = byte_swap(z);
-		unaligned_write(z, &tmp0.buffer[8]);
+		unaligned_write(z, &tmp0_be.buffer[8]);
 
 		const uint8_t offsets[] = { 0, 1, 5, 31, 32, 33, 63, 64, 65, 93 };
 		uint32_t num_errors = 0;
@@ -233,8 +235,9 @@ TEST_CASE("pack_vector3_96", "[math][vector4][packing]")
 		{
 			const uint8_t offset = offsets[offset_idx];
 
-			memcpy_bits(&tmp1.buffer[0], offset, &tmp0.buffer[0], 0, 96);
-			vec1 = unpack_vector3_96_unsafe(&tmp1.buffer[0], offset);
+			std::memset(&tmp1.buffer[0], 0xFF, sizeof(tmp1.buffer));
+			memcpy_bits_be(&tmp1.buffer[0], offset, &tmp0_be.buffer[0], 0, 96);
+			vec1 = unpack_vector3_96_unsafe_be(&tmp1.buffer[0], offset);
 			if (!vector_all_near_equal3(vec0, vec1, 1.0E-6F))
 				num_errors++;
 		}
@@ -408,8 +411,8 @@ static uint32_t test_pack_vector3_XX(uint32_t start_bit_rate, uint32_t end_bit_r
 				unpack_scalar_unsigned(std::min(value + 1, max_value), num_bits),
 				unpack_scalar_unsigned(std::min(value + 2, max_value), num_bits)), vzero, vone);
 
-			pack_vector3_uXX_unsafe(vec0, num_bits, &buffer[0]);
-			vector4f vec1 = unpack_vector3_uXX_unsafe(num_bits, &buffer[0], 0);
+			pack_vector3_uXX_unsafe_be(vec0, num_bits, &buffer[0]);
+			vector4f vec1 = unpack_vector3_uXX_unsafe_be(num_bits, &buffer[0], 0);
 			if (!vector_all_near_equal3(vec0, vec1, 1.0E-6F))
 				num_errors++;
 
@@ -417,8 +420,9 @@ static uint32_t test_pack_vector3_XX(uint32_t start_bit_rate, uint32_t end_bit_r
 			{
 				const uint32_t offset = offsets[offset_idx];
 
-				memcpy_bits(&tmp0.buffer[0], offset, &buffer[0], 0, size_t(num_bits) * 3);
-				vec1 = unpack_vector3_uXX_unsafe(num_bits, &tmp0.buffer[0], offset);
+				std::memset(&tmp0.buffer[0], 0xFF, sizeof(tmp0.buffer));
+				memcpy_bits_be(&tmp0.buffer[0], offset, &buffer[0], 0, size_t(num_bits) * 3);
+				vec1 = unpack_vector3_uXX_unsafe_be(num_bits, &tmp0.buffer[0], offset);
 				if (!vector_all_near_equal3(vec0, vec1, 1.0E-6F))
 					num_errors++;
 			}
@@ -428,8 +432,8 @@ static uint32_t test_pack_vector3_XX(uint32_t start_bit_rate, uint32_t end_bit_r
 				unpack_scalar_signed(std::min(value + 1, max_value), num_bits),
 				unpack_scalar_signed(std::min(value + 2, max_value), num_bits)), vneg_one, vone);
 
-			pack_vector3_sXX_unsafe(vec0, num_bits, &buffer[0]);
-			vec1 = unpack_vector3_sXX_unsafe(num_bits, &buffer[0], 0);
+			pack_vector3_sXX_unsafe_be(vec0, num_bits, &buffer[0]);
+			vec1 = unpack_vector3_sXX_unsafe_be(num_bits, &buffer[0], 0);
 			if (!vector_all_near_equal3(vec0, vec1, 1.0E-6F))
 				num_errors++;
 
@@ -437,8 +441,9 @@ static uint32_t test_pack_vector3_XX(uint32_t start_bit_rate, uint32_t end_bit_r
 			{
 				const uint32_t offset = offsets[offset_idx];
 
-				memcpy_bits(&tmp0.buffer[0], offset, &buffer[0], 0, size_t(num_bits) * 3);
-				vec1 = unpack_vector3_sXX_unsafe(num_bits, &tmp0.buffer[0], offset);
+				std::memset(&tmp0.buffer[0], 0xFF, sizeof(tmp0.buffer));
+				memcpy_bits_be(&tmp0.buffer[0], offset, &buffer[0], 0, size_t(num_bits) * 3);
+				vec1 = unpack_vector3_sXX_unsafe_be(num_bits, &tmp0.buffer[0], offset);
 				if (!vector_all_near_equal3(vec0, vec1, 1.0E-6F))
 					num_errors++;
 			}
@@ -548,13 +553,14 @@ static uint32_t test_unpack_vector3_mixed(uint32_t start_bit_rate, uint32_t end_
 				unpack_scalar_unsigned(std::min(value + 1, max_value), quantization_num_bits),
 				unpack_scalar_unsigned(std::min(value + 2, max_value), quantization_num_bits)), vzero, vone);
 
+			// Big-endian
 			std::memset(&tmp0.buffer[0], 0xFF, sizeof(tmp0.buffer));
 			if (bit_rate == acl_impl::k_highest_bit_rate)
 				pack_vector3_96_BE(vec0, &buffer[0]);
 			else
-				pack_vector3_uXX_unsafe(vec0, num_bits, &buffer[0]);
+				pack_vector3_uXX_unsafe_be(vec0, num_bits, &buffer[0]);
 
-			vector4f vec1 = acl_impl::unpack_vector3_mixed_unsafe(num_bits, &buffer[0], 0);
+			vector4f vec1 = acl_impl::unpack_vector3_mixed_unsafe_be(num_bits, &buffer[0], 0);
 			if (!vector_all_near_equal3(vec0, vec1, error_threshold))
 				num_errors++;
 
@@ -563,8 +569,8 @@ static uint32_t test_unpack_vector3_mixed(uint32_t start_bit_rate, uint32_t end_
 				const uint32_t offset = offsets[offset_idx];
 
 				std::memset(&tmp0.buffer[0], 0xFF, sizeof(tmp0.buffer));
-				memcpy_bits(&tmp0.buffer[0], offset, &buffer[0], 0, size_t(num_bits) * 3);
-				vec1 = acl_impl::unpack_vector3_mixed_unsafe(num_bits, &tmp0.buffer[0], offset);
+				memcpy_bits_be(&tmp0.buffer[0], offset, &buffer[0], 0, size_t(num_bits) * 3);
+				vec1 = acl_impl::unpack_vector3_mixed_unsafe_be(num_bits, &tmp0.buffer[0], offset);
 				if (!vector_all_near_equal3(vec0, vec1, error_threshold))
 					num_errors++;
 			}
@@ -595,18 +601,18 @@ TEST_CASE("unpack_vector3_mixed part1", "[math][vector4][packing]")
 TEST_CASE("pack_vector2_64", "[math][vector4][packing]")
 {
 	{
-		UnalignedBuffer tmp0;
+		UnalignedBuffer tmp0_be;
 		UnalignedBuffer tmp1;
 		vector4f vec0 = vector_set(6123.123812F, 19237.01293127F, 0.913912387F, 0.1816253F);
-		pack_vector4_128(vec0, &tmp0.buffer[0]);
+		pack_vector4_128(vec0, &tmp0_be.buffer[0]);
 
-		uint32_t x = unaligned_load<uint32_t>(&tmp0.buffer[0]);
+		uint32_t x = unaligned_load<uint32_t>(&tmp0_be.buffer[0]);
 		x = byte_swap(x);
-		unaligned_write(x, &tmp0.buffer[0]);
+		unaligned_write(x, &tmp0_be.buffer[0]);
 
-		uint32_t y = unaligned_load<uint32_t>(&tmp0.buffer[4]);
+		uint32_t y = unaligned_load<uint32_t>(&tmp0_be.buffer[4]);
 		y = byte_swap(y);
-		unaligned_write(y, &tmp0.buffer[4]);
+		unaligned_write(y, &tmp0_be.buffer[4]);
 
 		const uint8_t offsets[] = { 0, 1, 5, 31, 32, 33, 63, 64, 65, 93 };
 		uint32_t num_errors = 0;
@@ -614,8 +620,9 @@ TEST_CASE("pack_vector2_64", "[math][vector4][packing]")
 		{
 			const uint8_t offset = offsets[offset_idx];
 
-			memcpy_bits(&tmp1.buffer[0], offset, &tmp0.buffer[0], 0, 64);
-			vector4f vec1 = unpack_vector2_64_unsafe(&tmp1.buffer[0], offset);
+			std::memset(&tmp1.buffer[0], 0xFF, sizeof(tmp1.buffer));
+			memcpy_bits_be(&tmp1.buffer[0], offset, &tmp0_be.buffer[0], 0, 64);
+			vector4f vec1 = unpack_vector2_64_unsafe_be(&tmp1.buffer[0], offset);
 			if (!vector_all_near_equal2(vec0, vec1, 1.0E-6F))
 				num_errors++;
 		}
@@ -648,8 +655,8 @@ static uint32_t test_pack_vector2_XX(uint32_t start_bit_rate, uint32_t end_bit_r
 				unpack_scalar_unsigned(std::min(value + 1, max_value), num_bits),
 				0.0F), vzero, vone);
 
-			pack_vector2_uXX_unsafe(vec0, num_bits, &buffer[0]);
-			vector4f vec1 = unpack_vector2_uXX_unsafe(num_bits, &buffer[0], 0);
+			pack_vector2_uXX_unsafe_be(vec0, num_bits, &buffer[0]);
+			vector4f vec1 = unpack_vector2_uXX_unsafe_be(num_bits, &buffer[0], 0);
 			if (!vector_all_near_equal2(vec0, vec1, 1.0E-6F))
 				num_errors++;
 
@@ -657,8 +664,9 @@ static uint32_t test_pack_vector2_XX(uint32_t start_bit_rate, uint32_t end_bit_r
 			{
 				const uint32_t offset = offsets[offset_idx];
 
-				memcpy_bits(&tmp0.buffer[0], offset, &buffer[0], 0, size_t(num_bits) * 4);
-				vec1 = unpack_vector2_uXX_unsafe(num_bits, &tmp0.buffer[0], offset);
+				std::memset(&tmp0.buffer[0], 0xFF, sizeof(tmp0.buffer));
+				memcpy_bits_be(&tmp0.buffer[0], offset, &buffer[0], 0, size_t(num_bits) * 2);
+				vec1 = unpack_vector2_uXX_unsafe_be(num_bits, &tmp0.buffer[0], offset);
 				if (!vector_all_near_equal2(vec0, vec1, 1.0E-6F))
 					num_errors++;
 			}
@@ -687,4 +695,34 @@ TEST_CASE("pack_vector2_XX part1", "[math][vector4][packing]")
 TEST_CASE("misc vector4 packing", "[math][vector4][packing]")
 {
 	CHECK(get_packed_vector_size(vector_format8::vector3f_full) == 12);
+
+	// Smoke check deprecated unsuffixed aliases against the explicit _be helpers
+	alignas(16) uint8_t buf0[64] = {};
+	alignas(16) uint8_t buf1[64] = {};
+	const vector4f vec_u = vector_set(0.25F, 0.5F, 0.75F, 0.125F);
+	const vector4f vec_s = vector_set(-0.5F, 0.25F, 0.75F, 0.0F);
+	const vector4f vec_f = vector_set(1.25F, -2.5F, 3.75F, -4.125F);
+
+	ACL_IMPL_DEPRECATION_WARNING_PUSH
+	pack_vector4_uXX_unsafe(vec_u, 11, buf0);
+	CHECK(vector_all_near_equal(unpack_vector4_uXX_unsafe(11, buf0, 0), unpack_vector4_uXX_unsafe_be(11, buf0, 0), 1.0E-6F));
+
+	pack_vector3_uXX_unsafe(vec_u, 11, buf0);
+	CHECK(vector_all_near_equal3(unpack_vector3_uXX_unsafe(11, buf0, 0), unpack_vector3_uXX_unsafe_be(11, buf0, 0), 1.0E-6F));
+
+	pack_vector3_sXX_unsafe(vec_s, 11, buf0);
+	CHECK(vector_all_near_equal3(unpack_vector3_sXX_unsafe(11, buf0, 0), unpack_vector3_sXX_unsafe_be(11, buf0, 0), 1.0E-6F));
+
+	pack_vector2_uXX_unsafe(vec_u, 11, buf0);
+	CHECK(vector_all_near_equal2(unpack_vector2_uXX_unsafe(11, buf0, 0), unpack_vector2_uXX_unsafe_be(11, buf0, 0), 1.0E-6F));
+
+	pack_vector4_128(vec_f, buf0);
+	for (uint32_t i = 0U; i < 4U; ++i)
+		unaligned_write(byte_swap(unaligned_load<uint32_t>(buf0 + i * 4U)), buf0 + i * 4U);
+
+	memcpy_bits_be(buf1, 5, buf0, 0, 128);
+	CHECK(vector_all_near_equal(unpack_vector4_128_unsafe(buf1, 5), unpack_vector4_128_unsafe_be(buf1, 5), 1.0E-6F));
+	CHECK(vector_all_near_equal3(unpack_vector3_96_unsafe(buf1, 5), unpack_vector3_96_unsafe_be(buf1, 5), 1.0E-6F));
+	CHECK(vector_all_near_equal2(unpack_vector2_64_unsafe(buf1, 5), unpack_vector2_64_unsafe_be(buf1, 5), 1.0E-6F));
+	ACL_IMPL_DEPRECATION_WARNING_POP
 }

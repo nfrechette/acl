@@ -360,20 +360,20 @@ namespace acl
 					const uint32_t* raw_sample_u32 = safe_ptr_cast<const uint32_t>(raw_sample_ptr);
 
 					const uint32_t x = byte_swap(raw_sample_u32[0]);
-					memcpy_bits(animated_track_data_begin, out_bit_offset + 0, &x, 0, 32);
+					memcpy_bits_be(animated_track_data_begin, out_bit_offset + 0, &x, 0, 32);
 
 					if (num_components == 3)
 					{
 						const uint32_t y = byte_swap(raw_sample_u32[1]);
-						memcpy_bits(animated_track_data_begin, out_bit_offset + 32, &y, 0, 32);
+						memcpy_bits_be(animated_track_data_begin, out_bit_offset + 32, &y, 0, 32);
 						const uint32_t z = byte_swap(raw_sample_u32[2]);
-						memcpy_bits(animated_track_data_begin, out_bit_offset + 64, &z, 0, 32);
+						memcpy_bits_be(animated_track_data_begin, out_bit_offset + 64, &z, 0, 32);
 					}
 				}
 				else
 				{
 					const uint64_t* raw_sample_u64 = safe_ptr_cast<const uint64_t>(raw_sample_ptr);
-					memcpy_bits(animated_track_data_begin, out_bit_offset, raw_sample_u64, 0, num_bits_at_bit_rate);
+					memcpy_bits_be(animated_track_data_begin, out_bit_offset, raw_sample_u64, 0, num_bits_at_bit_rate);
 				}
 
 				out_bit_offset += num_bits_at_bit_rate;
@@ -383,7 +383,7 @@ namespace acl
 				const uint32_t* raw_sample_u32 = safe_ptr_cast<const uint32_t>(raw_sample_ptr);
 
 				const uint32_t x = byte_swap(raw_sample_u32[0]);
-				memcpy_bits(animated_track_data_begin, out_bit_offset + 0, &x, 0, 32);
+				memcpy_bits_be(animated_track_data_begin, out_bit_offset + 0, &x, 0, 32);
 
 				out_bit_offset += 32;
 			}
@@ -392,18 +392,18 @@ namespace acl
 				const uint32_t* raw_sample_u32 = safe_ptr_cast<const uint32_t>(raw_sample_ptr);
 
 				const uint32_t x = byte_swap(raw_sample_u32[0]);
-				memcpy_bits(animated_track_data_begin, out_bit_offset + 0, &x, 0, 32);
+				memcpy_bits_be(animated_track_data_begin, out_bit_offset + 0, &x, 0, 32);
 				const uint32_t y = byte_swap(raw_sample_u32[1]);
-				memcpy_bits(animated_track_data_begin, out_bit_offset + 32, &y, 0, 32);
+				memcpy_bits_be(animated_track_data_begin, out_bit_offset + 32, &y, 0, 32);
 				const uint32_t z = byte_swap(raw_sample_u32[2]);
-				memcpy_bits(animated_track_data_begin, out_bit_offset + 64, &z, 0, 32);
+				memcpy_bits_be(animated_track_data_begin, out_bit_offset + 64, &z, 0, 32);
 
 				const uint32_t sample_size = track_stream.get_packed_sample_size();
 				const bool has_w_component = sample_size == (sizeof(float) * 4);
 				if (has_w_component)
 				{
 					const uint32_t w = byte_swap(raw_sample_u32[3]);
-					memcpy_bits(animated_track_data_begin, out_bit_offset + 96, &w, 0, 32);
+					memcpy_bits_be(animated_track_data_begin, out_bit_offset + 96, &w, 0, 32);
 				}
 
 				out_bit_offset += has_w_component ? 128 : 96;
@@ -454,7 +454,7 @@ namespace acl
 				(void)group_type;
 				(void)group_size;
 
-				memcpy_bits(animated_track_data_begin, bit_offset, &group_animated_track_data[0], 0, group_bit_offset);
+				memcpy_bits_be(animated_track_data_begin, bit_offset, &group_animated_track_data[0], 0, group_bit_offset);
 
 				bit_offset += group_bit_offset;
 				group_bit_offset = 0;

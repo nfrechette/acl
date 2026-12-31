@@ -183,7 +183,7 @@ namespace acl
 							interpolator_u32 = interpolator_u32 << (32 - interpolator_num_bits);
 							interpolator_u32 = byte_swap(interpolator_u32);
 
-							memcpy_bits(output_buffer, output_bit_offset, &interpolator_u32, 0, interpolator_num_bits);
+							memcpy_bits_be(output_buffer, output_bit_offset, &interpolator_u32, 0, interpolator_num_bits);
 						}
 
 						output_bit_offset += interpolator_num_bits;
@@ -207,7 +207,7 @@ namespace acl
 								value = byte_swap(value);
 							}
 
-							memcpy_bits(output_buffer, output_bit_offset, &value, 0, num_bits_per_component);
+							memcpy_bits_be(output_buffer, output_bit_offset, &value, 0, num_bits_per_component);
 						}
 
 						output_bit_offset += num_bits_per_component;

@@ -320,8 +320,8 @@ namespace acl
 #endif
 	}
 
-	/// We copy bits assuming big-endian ordering for `dest` and `src`
-	inline void memcpy_bits(void* dest, uint64_t dest_bit_offset, const void* src, uint64_t src_bit_offset, uint64_t num_bits_to_copy)
+	/// Copies bits in big-endian bit order from `src` to `dest`.
+	inline void memcpy_bits_be(void* dest, uint64_t dest_bit_offset, const void* src, uint64_t src_bit_offset, uint64_t num_bits_to_copy)
 	{
 		if (num_bits_to_copy == 0)
 			return;	// Nothing to copy
@@ -361,6 +361,14 @@ namespace acl
 			dest_bit_offset += num_bits_copied;
 			src_bit_offset += num_bits_copied;
 		}
+	}
+
+	/// Copies bits in big-endian bit order from `src` to `dest`.
+	/// \deprecated Use memcpy_bits_be instead; to be removed in v2.4.
+	ACL_DEPRECATED("Use 'memcpy_bits_be' instead, to be removed in v2.4")
+	inline void memcpy_bits(void* dest, uint64_t dest_bit_offset, const void* src, uint64_t src_bit_offset, uint64_t num_bits_to_copy)
+	{
+		memcpy_bits_be(dest, dest_bit_offset, src, src_bit_offset, num_bits_to_copy);
 	}
 
 	/// Reads a value from memory that can be unaligned.

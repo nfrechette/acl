@@ -36,8 +36,8 @@ rtm::vector4f RTM_SIMD_CALL unpack_vector3_mixed_ref(
 	const uint8_t* vector_data,
 	uint32_t bit_offset)
 {
-	rtm::vector4f raw_sample = acl::unpack_vector3_96_unsafe(vector_data, bit_offset);
-	rtm::vector4f lossy_sample = acl::unpack_vector3_uXX_unsafe(num_bits, vector_data, bit_offset);
+	rtm::vector4f raw_sample = acl::unpack_vector3_96_unsafe_be(vector_data, bit_offset);
+	rtm::vector4f lossy_sample = acl::unpack_vector3_uXX_unsafe_be(num_bits, vector_data, bit_offset);
 	return num_bits >= 31 ? raw_sample : lossy_sample;
 }
 

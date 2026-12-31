@@ -78,21 +78,21 @@ TEST_CASE("scalar packing math", "[math][scalar][packing]")
 	}
 }
 
-TEST_CASE("unpack_scalarf_96_unsafe", "[math][scalar][packing]")
+TEST_CASE("unpack_scalarf_32_unsafe", "[math][scalar][packing]")
 {
 	{
-		UnalignedBuffer tmp0;
+		UnalignedBuffer tmp0_be;
 		UnalignedBuffer tmp1;
 		vector4f vec0 = vector_set(6123.123812F, 19237.01293127F, 0.913912387F, 0.1816253F);
-		pack_vector4_128(vec0, &tmp0.buffer[0]);
+		pack_vector4_128(vec0, &tmp0_be.buffer[0]);
 
-		uint32_t x = unaligned_load<uint32_t>(&tmp0.buffer[0]);
+		uint32_t x = unaligned_load<uint32_t>(&tmp0_be.buffer[0]);
 		x = byte_swap(x);
-		unaligned_write(x, &tmp0.buffer[0]);
+		unaligned_write(x, &tmp0_be.buffer[0]);
 
-		uint32_t y = unaligned_load<uint32_t>(&tmp0.buffer[4]);
+		uint32_t y = unaligned_load<uint32_t>(&tmp0_be.buffer[4]);
 		y = byte_swap(y);
-		unaligned_write(y, &tmp0.buffer[4]);
+		unaligned_write(y, &tmp0_be.buffer[4]);
 
 		const uint8_t offsets[] = { 0, 1, 5, 31, 32, 33, 63, 64, 65, 93 };
 		uint32_t num_errors = 0;
@@ -100,13 +100,21 @@ TEST_CASE("unpack_scalarf_96_unsafe", "[math][scalar][packing]")
 		{
 			const uint8_t offset = offsets[offset_idx];
 
-			memcpy_bits(&tmp1.buffer[0], offset, &tmp0.buffer[0], 0, 32);
-			scalarf scalar1 = unpack_scalarf_32_unsafe(&tmp1.buffer[0], offset);
+			std::memset(&tmp1.buffer[0], 0xFF, sizeof(tmp1.buffer));
+			memcpy_bits_be(&tmp1.buffer[0], offset, &tmp0_be.buffer[0], 0, 32);
+			scalarf scalar1 = unpack_scalarf_32_unsafe_be(&tmp1.buffer[0], offset);
 			if (!scalar_near_equal(vector_get_x(vec0), scalar_cast(scalar1), 1.0E-6F))
 				num_errors++;
 
-			memcpy_bits(&tmp1.buffer[0], offset, &tmp0.buffer[4], 0, 32);
-			scalar1 = unpack_scalarf_32_unsafe(&tmp1.buffer[0], offset);
+			ACL_IMPL_DEPRECATION_WARNING_PUSH
+			scalarf scalar_deprecated = unpack_scalarf_32_unsafe(&tmp1.buffer[0], offset);
+			ACL_IMPL_DEPRECATION_WARNING_POP
+			if (!scalar_near_equal(vector_get_x(vec0), scalar_cast(scalar_deprecated), 1.0E-6F))
+				num_errors++;
+
+			std::memset(&tmp1.buffer[0], 0xFF, sizeof(tmp1.buffer));
+			memcpy_bits_be(&tmp1.buffer[0], offset, &tmp0_be.buffer[4], 0, 32);
+			scalar1 = unpack_scalarf_32_unsafe_be(&tmp1.buffer[0], offset);
 			if (!scalar_near_equal(vector_get_y(vec0), scalar_cast(scalar1), 1.0E-6F))
 				num_errors++;
 		}
@@ -119,7 +127,7 @@ static uint32_t test_unpack_scalarf_uXX_unsafe(uint32_t start_bit_rate, uint32_t
 	const uint32_t offsets[] = { 0, 1, 5, 31, 32, 33, 63, 64, 65, 93 };
 
 	UnalignedBuffer tmp0;
-	alignas(16) uint8_t buffer[64];
+	alignas(16) uint8_t buffer[64] = {};
 
 	uint32_t num_errors = 0;
 
@@ -130,10 +138,11 @@ static uint32_t test_unpack_scalarf_uXX_unsafe(uint32_t start_bit_rate, uint32_t
 		for (uint32_t value = 0; value <= max_value; ++value)
 		{
 			const float value_unsigned = scalar_clamp(unpack_scalar_unsigned(value, num_bits), 0.0F, 1.0F);
-
 			vector4f vec0 = vector_set(value_unsigned, value_unsigned, value_unsigned);
-			pack_vector2_uXX_unsafe(vec0, num_bits, &buffer[0]);
-			scalarf scalar1 = unpack_scalarf_uXX_unsafe(num_bits, &buffer[0], 0);
+
+			// Big-endian
+			pack_vector2_uXX_unsafe_be(vec0, num_bits, &buffer[0]);
+			scalarf scalar1 = unpack_scalarf_uXX_unsafe_be(num_bits, &buffer[0], 0);
 			if (!scalar_near_equal(vector_get_x(vec0), scalar_cast(scalar1), 1.0E-6F))
 				num_errors++;
 
@@ -141,12 +150,25 @@ static uint32_t test_unpack_scalarf_uXX_unsafe(uint32_t start_bit_rate, uint32_t
 			{
 				const uint32_t offset = offsets[offset_idx];
 
-				memcpy_bits(&tmp0.buffer[0], offset, &buffer[0], 0, size_t(num_bits) * 4);
-				scalar1 = unpack_scalarf_uXX_unsafe(num_bits, &tmp0.buffer[0], offset);
+				std::memset(&tmp0.buffer[0], 0xFF, sizeof(tmp0.buffer));
+				memcpy_bits_be(&tmp0.buffer[0], offset, &buffer[0], 0, size_t(num_bits) * 2);
+				scalar1 = unpack_scalarf_uXX_unsafe_be(num_bits, &tmp0.buffer[0], offset);
 				if (!scalar_near_equal(vector_get_x(vec0), scalar_cast(scalar1), 1.0E-6F))
 					num_errors++;
 			}
 		}
+	}
+
+	// Deprecated alias smoke check
+	{
+		const uint32_t num_bits = 11U;
+		const vector4f vec0 = vector_set(0.375F, 0.75F, 0.0F);
+		pack_vector2_uXX_unsafe_be(vec0, num_bits, &buffer[0]);
+		ACL_IMPL_DEPRECATION_WARNING_PUSH
+		const scalarf scalar1 = unpack_scalarf_uXX_unsafe(num_bits, &buffer[0], 0);
+		ACL_IMPL_DEPRECATION_WARNING_POP
+		if (!scalar_near_equal(vector_get_x(vec0), scalar_cast(scalar1), 1.0E-3F))
+			num_errors++;
 	}
 
 	return num_errors;

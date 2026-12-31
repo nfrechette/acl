@@ -60,8 +60,8 @@ namespace acl
 		return rtm::vector_load(vector_data);
 	}
 
-	/// Assumes the `vector_data` is in big-endian order and is padded in order to load up to 23 bytes from it
-	ACL_NO_DISCARD inline rtm::vector4f RTM_SIMD_CALL unpack_vector4_128_unsafe(const uint8_t* vector_data, uint32_t bit_offset)
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 23 bytes from it.
+	ACL_NO_DISCARD inline rtm::vector4f RTM_SIMD_CALL unpack_vector4_128_unsafe_be(const uint8_t* vector_data, uint32_t bit_offset)
 	{
 #if defined(RTM_SSE2_INTRINSICS)
 		const uint32_t byte_offset = bit_offset / 8;
@@ -190,6 +190,14 @@ namespace acl
 #endif
 	}
 
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 23 bytes from it.
+	/// \deprecated Use unpack_vector4_128_unsafe_be instead; to be removed in v2.4.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector4_128_unsafe_be' instead, to be removed in v2.4")
+	inline rtm::vector4f RTM_SIMD_CALL unpack_vector4_128_unsafe(const uint8_t* vector_data, uint32_t bit_offset)
+	{
+		return unpack_vector4_128_unsafe_be(vector_data, bit_offset);
+	}
+
 	/// Writes the four components of a vector with 16 bits each (8 bytes).
 	/// The components must be in the range [0.0, 1.0] when `is_unsigned` is true, otherwise in the range [-1.0, 1.0].
 	inline void RTM_SIMD_CALL pack_vector4_64(rtm::vector4f_arg0 vector, bool is_unsigned, uint8_t* out_vector_data)
@@ -250,8 +258,8 @@ namespace acl
 		return rtm::vector_set(x, y, z, w);
 	}
 
-	/// Packs data in big-endian order and assumes the `out_vector_data` is padded in order to write up to 16 bytes to it
-	inline void RTM_SIMD_CALL pack_vector4_uXX_unsafe(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
+	/// Packs data in big-endian bit order and assumes `out_vector_data` is padded to write up to 16 bytes to it.
+	inline void RTM_SIMD_CALL pack_vector4_uXX_unsafe_be(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
 	{
 		uint32_t vector_x = pack_scalar_unsigned(rtm::vector_get_x(vector), num_bits);
 		uint32_t vector_y = pack_scalar_unsigned(rtm::vector_get_y(vector), num_bits);
@@ -271,7 +279,7 @@ namespace acl
 			vector_u64 |= static_cast<uint64_t>(vector_w) << (64 - num_bits * 2);
 			vector_u64 = byte_swap(vector_u64);
 
-			memcpy_bits(out_vector_data, uint64_t(num_bits) * 2, &vector_u64, 0, uint64_t(num_bits) * 2);
+			memcpy_bits_be(out_vector_data, uint64_t(num_bits) * 2, &vector_u64, 0, uint64_t(num_bits) * 2);
 		}
 		else
 		{
@@ -287,12 +295,20 @@ namespace acl
 			vector_u32 = byte_swap(vector_u32);
 
 			const uint32_t bit_offset = num_bits * 3;
-			memcpy_bits(out_vector_data, bit_offset, &vector_u32, 0, num_bits);
+			memcpy_bits_be(out_vector_data, bit_offset, &vector_u32, 0, num_bits);
 		}
 	}
 
-	/// Assumes the `vector_data` is in big-endian order and padded in order to load up to 16 bytes from it
-	ACL_NO_DISCARD inline rtm::vector4f RTM_SIMD_CALL unpack_vector4_uXX_unsafe(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
+	/// Packs data in big-endian bit order and assumes `out_vector_data` is padded to write up to 16 bytes to it.
+	/// \deprecated Use pack_vector4_uXX_unsafe_be instead; to be removed in v2.4.
+	ACL_DEPRECATED("Use 'pack_vector4_uXX_unsafe_be' instead, to be removed in v2.4")
+	inline void RTM_SIMD_CALL pack_vector4_uXX_unsafe(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
+	{
+		pack_vector4_uXX_unsafe_be(vector, num_bits, out_vector_data);
+	}
+
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
+	ACL_NO_DISCARD inline rtm::vector4f RTM_SIMD_CALL unpack_vector4_uXX_unsafe_be(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
 	{
 		ACL_ASSERT(num_bits <= 23, "This function does not support reading more than 23 bits per component");
 
@@ -467,8 +483,16 @@ namespace acl
 #endif
 	}
 
-	/// Assumes the `vector_data` is in big-endian order and is padded in order to load up to 16 bytes from it
-	ACL_NO_DISCARD inline rtm::vector4f RTM_SIMD_CALL unpack_vector2_64_unsafe(const uint8_t* vector_data, uint32_t bit_offset)
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
+	/// \deprecated Use unpack_vector4_uXX_unsafe_be instead; to be removed in v2.4.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector4_uXX_unsafe_be' instead, to be removed in v2.4")
+	inline rtm::vector4f RTM_SIMD_CALL unpack_vector4_uXX_unsafe(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
+	{
+		return unpack_vector4_uXX_unsafe_be(num_bits, vector_data, bit_offset);
+	}
+
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
+	ACL_NO_DISCARD inline rtm::vector4f RTM_SIMD_CALL unpack_vector2_64_unsafe_be(const uint8_t* vector_data, uint32_t bit_offset)
 	{
 #if defined(RTM_SSE2_INTRINSICS)
 		const uint32_t byte_offset = bit_offset / 8;
@@ -550,6 +574,14 @@ namespace acl
 #endif
 	}
 
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
+	/// \deprecated Use unpack_vector2_64_unsafe_be instead; to be removed in v2.4.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector2_64_unsafe_be' instead, to be removed in v2.4")
+	inline rtm::vector4f RTM_SIMD_CALL unpack_vector2_64_unsafe(const uint8_t* vector_data, uint32_t bit_offset)
+	{
+		return unpack_vector2_64_unsafe_be(vector_data, bit_offset);
+	}
+
 	//////////////////////////////////////////////////////////////////////////
 	// vector3 packing and decay
 
@@ -566,9 +598,9 @@ namespace acl
 	}
 
 #if defined(RTM_SSE2_INTRINSICS)
-	/// Assumes the `vector_data` is in big-endian order and is padded in order to load up to 19 bytes from it
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 19 bytes from it.
 	ACL_NO_DISCARD ACL_IMPL_DEBUG_FORCE_INLINE
-	rtm::vector4f RTM_SIMD_CALL unpack_vector3_96_unsafe(
+	rtm::vector4f RTM_SIMD_CALL unpack_vector3_96_unsafe_be(
 		const uint8_t* vector_data,
 		uint32_t bit_offset)
 	{
@@ -614,9 +646,9 @@ namespace acl
 		return _mm_shuffle_ps(_mm_castsi128_ps(xy), _mm_castsi128_ps(zw), _MM_SHUFFLE(3, 1, 3, 1));
 	}
 #elif defined(RTM_WASM128_INTRINSICS)
-	/// Assumes the `vector_data` is in big-endian order and is padded in order to load up to 19 bytes from it
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 19 bytes from it.
 	ACL_NO_DISCARD ACL_IMPL_DEBUG_FORCE_INLINE
-	rtm::vector4f RTM_SIMD_CALL unpack_vector3_96_unsafe(
+	rtm::vector4f RTM_SIMD_CALL unpack_vector3_96_unsafe_be(
 		const uint8_t* vector_data,
 		uint32_t bit_offset)
 	{
@@ -643,9 +675,9 @@ namespace acl
 		return wasm_i32x4_shuffle(xy, zw, 1, 3, 5, 7);
 	}
 #elif defined(RTM_NEON_INTRINSICS)
-	/// Assumes the `vector_data` is in big-endian order and is padded in order to load up to 19 bytes from it
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 19 bytes from it.
 	ACL_NO_DISCARD ACL_IMPL_DEBUG_FORCE_INLINE
-	rtm::vector4f RTM_SIMD_CALL unpack_vector3_96_unsafe(
+	rtm::vector4f RTM_SIMD_CALL unpack_vector3_96_unsafe_be(
 		const uint8_t* vector_data,
 		uint32_t bit_offset)
 	{
@@ -681,9 +713,9 @@ namespace acl
 		return vreinterpretq_f32_u32(xyzw_u32);
 	}
 #else
-	/// Assumes the `vector_data` is in big-endian order and is padded in order to load up to 19 bytes from it
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 19 bytes from it.
 	ACL_NO_DISCARD ACL_IMPL_DEBUG_FORCE_INLINE
-	rtm::vector4f RTM_SIMD_CALL unpack_vector3_96_unsafe(
+	rtm::vector4f RTM_SIMD_CALL unpack_vector3_96_unsafe_be(
 		const uint8_t* vector_data,
 		uint32_t bit_offset)
 	{
@@ -717,6 +749,14 @@ namespace acl
 		return rtm::vector_set(x, y, z);
 	}
 #endif
+
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 19 bytes from it.
+	/// \deprecated Use unpack_vector3_96_unsafe_be instead; to be removed in v2.4.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector3_96_unsafe_be' instead, to be removed in v2.4")
+	inline rtm::vector4f RTM_SIMD_CALL unpack_vector3_96_unsafe(const uint8_t* vector_data, uint32_t bit_offset)
+	{
+		return unpack_vector3_96_unsafe_be(vector_data, bit_offset);
+	}
 
 	/// Assumes the `out_vector_data` is padded in order to write up to 16 bytes to it
 	inline void RTM_SIMD_CALL pack_vector3_u48_unsafe(rtm::vector4f_arg0 vector, uint8_t* out_vector_data)
@@ -981,8 +1021,8 @@ namespace acl
 		return rtm::vector_neg_mul_sub(unsigned_value, -2.0F, rtm::vector_set(-1.0F));
 	}
 
-	/// Packs data in big-endian order and assumes the `out_vector_data` is padded in order to write up to 16 bytes to it
-	inline void RTM_SIMD_CALL pack_vector3_uXX_unsafe(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
+	/// Packs data in big-endian bit order and assumes `out_vector_data` is padded to write up to 16 bytes to it.
+	inline void RTM_SIMD_CALL pack_vector3_uXX_unsafe_be(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
 	{
 		uint32_t vector_x = pack_scalar_unsigned(rtm::vector_get_x(vector), num_bits);
 		uint32_t vector_y = pack_scalar_unsigned(rtm::vector_get_y(vector), num_bits);
@@ -1000,7 +1040,7 @@ namespace acl
 			uint32_t vector_u32 = vector_z << (32 - num_bits);
 			vector_u32 = byte_swap(vector_u32);
 
-			memcpy_bits(out_vector_data, uint64_t(num_bits) * 2, &vector_u32, 0, num_bits);
+			memcpy_bits_be(out_vector_data, uint64_t(num_bits) * 2, &vector_u32, 0, num_bits);
 		}
 		else
 		{
@@ -1014,8 +1054,16 @@ namespace acl
 		}
 	}
 
-	/// Packs data in big-endian order and assumes the `out_vector_data` is padded in order to write up to 16 bytes to it
-	inline void RTM_SIMD_CALL pack_vector3_sXX_unsafe(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
+	/// Packs data in big-endian bit order and assumes `out_vector_data` is padded to write up to 16 bytes to it.
+	/// \deprecated Use pack_vector3_uXX_unsafe_be instead; to be removed in v2.4.
+	ACL_DEPRECATED("Use 'pack_vector3_uXX_unsafe_be' instead, to be removed in v2.4")
+	inline void RTM_SIMD_CALL pack_vector3_uXX_unsafe(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
+	{
+		pack_vector3_uXX_unsafe_be(vector, num_bits, out_vector_data);
+	}
+
+	/// Packs data in big-endian bit order and assumes `out_vector_data` is padded to write up to 16 bytes to it.
+	inline void RTM_SIMD_CALL pack_vector3_sXX_unsafe_be(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
 	{
 		uint32_t vector_x = pack_scalar_signed(rtm::vector_get_x(vector), num_bits);
 		uint32_t vector_y = pack_scalar_signed(rtm::vector_get_y(vector), num_bits);
@@ -1033,7 +1081,7 @@ namespace acl
 			uint32_t vector_u32 = vector_z << (32 - num_bits);
 			vector_u32 = byte_swap(vector_u32);
 
-			memcpy_bits(out_vector_data, uint64_t(num_bits) * 2, &vector_u32, 0, num_bits);
+			memcpy_bits_be(out_vector_data, uint64_t(num_bits) * 2, &vector_u32, 0, num_bits);
 		}
 		else
 		{
@@ -1045,6 +1093,14 @@ namespace acl
 
 			unaligned_write(vector_u64, out_vector_data);
 		}
+	}
+
+	/// Packs data in big-endian bit order and assumes `out_vector_data` is padded to write up to 16 bytes to it.
+	/// \deprecated Use pack_vector3_sXX_unsafe_be instead; to be removed in v2.4.
+	ACL_DEPRECATED("Use 'pack_vector3_sXX_unsafe_be' instead, to be removed in v2.4")
+	inline void RTM_SIMD_CALL pack_vector3_sXX_unsafe(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
+	{
+		pack_vector3_sXX_unsafe_be(vector, num_bits, out_vector_data);
 	}
 
 	/// Returns the [x,y,z] components of a vector after a quantization to `num_bits` bits each, without a write to memory.
@@ -1079,9 +1135,9 @@ namespace acl
 	}
 
 #if defined(RTM_SSE4_INTRINSICS)
-	/// Assumes the `vector_data` is in big-endian order and padded in order to load up to 16 bytes from it
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
 	ACL_NO_DISCARD ACL_IMPL_DEBUG_FORCE_INLINE
-	rtm::vector4f RTM_SIMD_CALL unpack_vector3_uXX_unsafe(
+	rtm::vector4f RTM_SIMD_CALL unpack_vector3_uXX_unsafe_be(
 		uint32_t num_bits,
 		const uint8_t* vector_data,
 		uint32_t bit_offset)
@@ -1173,9 +1229,9 @@ namespace acl
 		return _mm_shuffle_ps(zxzy_f32, zxzy_f32, _MM_SHUFFLE(0, 0, 3, 1));
 	}
 #elif defined(RTM_SSE2_INTRINSICS)
-	/// Assumes the `vector_data` is in big-endian order and padded in order to load up to 16 bytes from it
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
 	ACL_NO_DISCARD ACL_IMPL_DEBUG_FORCE_INLINE
-	rtm::vector4f RTM_SIMD_CALL unpack_vector3_uXX_unsafe(
+	rtm::vector4f RTM_SIMD_CALL unpack_vector3_uXX_unsafe_be(
 		uint32_t num_bits,
 		const uint8_t* vector_data,
 		uint32_t bit_offset)
@@ -1232,9 +1288,9 @@ namespace acl
 		return _mm_mul_ps(value, inv_max_value);
 	}
 #elif defined(RTM_WASM128_INTRINSICS)
-	/// Assumes the `vector_data` is in big-endian order and padded in order to load up to 16 bytes from it
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
 	ACL_NO_DISCARD ACL_IMPL_DEBUG_FORCE_INLINE
-	rtm::vector4f RTM_SIMD_CALL unpack_vector3_uXX_unsafe(
+	rtm::vector4f RTM_SIMD_CALL unpack_vector3_uXX_unsafe_be(
 		uint32_t num_bits,
 		const uint8_t* vector_data,
 		uint32_t bit_offset)
@@ -1289,9 +1345,9 @@ namespace acl
 		return wasm_f32x4_mul(xyz_f32, wasm_f32x4_splat(k_inv_max_values[num_bits]));
 	}
 #elif defined(RTM_NEON_INTRINSICS)
-	/// Assumes the `vector_data` is in big-endian order and padded in order to load up to 16 bytes from it
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
 	ACL_NO_DISCARD ACL_IMPL_DEBUG_FORCE_INLINE
-	rtm::vector4f RTM_SIMD_CALL unpack_vector3_uXX_unsafe(
+	rtm::vector4f RTM_SIMD_CALL unpack_vector3_uXX_unsafe_be(
 		uint32_t num_bits,
 		const uint8_t* vector_data,
 		uint32_t bit_offset)
@@ -1477,9 +1533,9 @@ namespace acl
 		return vmulq_n_f32(xyzw_f32, vget_lane_f32(vreinterpret_f32_s8(raw_constant_bytes_s8), 0));
 	}
 #else
-	/// Assumes the `vector_data` is in big-endian order and padded in order to load up to 16 bytes from it
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
 	ACL_NO_DISCARD ACL_IMPL_DEBUG_FORCE_INLINE
-	rtm::vector4f RTM_SIMD_CALL unpack_vector3_uXX_unsafe(
+	rtm::vector4f RTM_SIMD_CALL unpack_vector3_uXX_unsafe_be(
 		uint32_t num_bits,
 		const uint8_t* vector_data,
 		uint32_t bit_offset)
@@ -1534,18 +1590,34 @@ namespace acl
 	}
 #endif
 
-	/// Assumes the `vector_data` is in big-endian order and padded in order to load up to 16 bytes from it
-	ACL_NO_DISCARD inline rtm::vector4f RTM_SIMD_CALL unpack_vector3_sXX_unsafe(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
+	/// \deprecated Use unpack_vector3_uXX_unsafe_be instead; to be removed in v2.4.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector3_uXX_unsafe_be' instead, to be removed in v2.4")
+	inline rtm::vector4f RTM_SIMD_CALL unpack_vector3_uXX_unsafe(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
 	{
-		const rtm::vector4f unsigned_value = unpack_vector3_uXX_unsafe(num_bits, vector_data, bit_offset);
+		return unpack_vector3_uXX_unsafe_be(num_bits, vector_data, bit_offset);
+	}
+
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
+	ACL_NO_DISCARD inline rtm::vector4f RTM_SIMD_CALL unpack_vector3_sXX_unsafe_be(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
+	{
+		const rtm::vector4f unsigned_value = unpack_vector3_uXX_unsafe_be(num_bits, vector_data, bit_offset);
 		return rtm::vector_neg_mul_sub(unsigned_value, -2.0F, rtm::vector_set(-1.0F));
+	}
+
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
+	/// \deprecated Use unpack_vector3_sXX_unsafe_be instead; to be removed in v2.4.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector3_sXX_unsafe_be' instead, to be removed in v2.4")
+	inline rtm::vector4f RTM_SIMD_CALL unpack_vector3_sXX_unsafe(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
+	{
+		return unpack_vector3_sXX_unsafe_be(num_bits, vector_data, bit_offset);
 	}
 
 	//////////////////////////////////////////////////////////////////////////
 	// vector2 packing and decay
 
-	/// Packs data in big-endian order and assumes the `out_vector_data` is padded in order to write up to 16 bytes to it
-	inline void RTM_SIMD_CALL pack_vector2_uXX_unsafe(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
+	/// Packs data in big-endian bit order and assumes `out_vector_data` is padded to write up to 16 bytes to it.
+	inline void RTM_SIMD_CALL pack_vector2_uXX_unsafe_be(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
 	{
 		uint32_t vector_x = pack_scalar_unsigned(rtm::vector_get_x(vector), num_bits);
 		uint32_t vector_y = pack_scalar_unsigned(rtm::vector_get_y(vector), num_bits);
@@ -1557,8 +1629,16 @@ namespace acl
 		unaligned_write(vector_u64, out_vector_data);
 	}
 
-	/// Assumes the `vector_data` is in big-endian order and padded in order to load up to 16 bytes from it
-	ACL_NO_DISCARD inline rtm::vector4f RTM_SIMD_CALL unpack_vector2_uXX_unsafe(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
+	/// Packs data in big-endian bit order and assumes `out_vector_data` is padded to write up to 16 bytes to it.
+	/// \deprecated Use pack_vector2_uXX_unsafe_be instead; to be removed in v2.4.
+	ACL_DEPRECATED("Use 'pack_vector2_uXX_unsafe_be' instead, to be removed in v2.4")
+	inline void RTM_SIMD_CALL pack_vector2_uXX_unsafe(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
+	{
+		pack_vector2_uXX_unsafe_be(vector, num_bits, out_vector_data);
+	}
+
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
+	ACL_NO_DISCARD inline rtm::vector4f RTM_SIMD_CALL unpack_vector2_uXX_unsafe_be(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
 	{
 		ACL_ASSERT(num_bits != 0 && num_bits <= 23, "This function does not support reading more than 23 bits per component");
 
@@ -1678,15 +1758,23 @@ namespace acl
 #endif
 	}
 
+	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
+	/// \deprecated Use unpack_vector2_uXX_unsafe_be instead; to be removed in v2.4.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector2_uXX_unsafe_be' instead, to be removed in v2.4")
+	inline rtm::vector4f RTM_SIMD_CALL unpack_vector2_uXX_unsafe(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
+	{
+		return unpack_vector2_uXX_unsafe_be(num_bits, vector_data, bit_offset);
+	}
+
 	namespace acl_impl
 	{
 #if defined(RTM_SSE4_INTRINSICS)
 		static const __m128i k_sse_selection_masks[2] = { _mm_set_epi32(0x00000000U, 0x00000000U, 0x00000000U, 0x00000000U), _mm_set_epi32(0xFFFFFFFFU, 0xFFFFFFFFU, 0xFFFFFFFFU, 0xFFFFFFFFU) };
 
-		// Merges from unpack_vector3_uXX_unsafe with unpack_vector3_96_unsafe to handle both variants together
+		// Merges from unpack_vector3_uXX_unsafe_be with unpack_vector3_96_unsafe_be to handle both variants together
 		// Assumes the 'vector_data' is in big-endian order and padded in order to load up to 16 bytes from it
 		ACL_IMPL_DEBUG_FORCE_INLINE
-		rtm::vector4f RTM_SIMD_CALL unpack_vector3_mixed_unsafe(
+		rtm::vector4f RTM_SIMD_CALL unpack_vector3_mixed_unsafe_be(
 			uint32_t num_bits,
 			const uint8_t* vector_data,
 			uint32_t bit_offset)
@@ -1797,10 +1885,10 @@ namespace acl
 			return _mm_blendv_ps(lossy_value, raw_value, is_raw_value);
 		}
 #elif defined(RTM_WASM128_INTRINSICS)
-		// Merges from unpack_vector3_uXX_unsafe with unpack_vector3_96_unsafe to handle both variants together
+		// Merges from unpack_vector3_uXX_unsafe_be with unpack_vector3_96_unsafe_be to handle both variants together
 		// Assumes the 'vector_data' is in big-endian order and padded in order to load up to 16 bytes from it
 		ACL_IMPL_DEBUG_FORCE_INLINE
-		rtm::vector4f RTM_SIMD_CALL unpack_vector3_mixed_unsafe(
+		rtm::vector4f RTM_SIMD_CALL unpack_vector3_mixed_unsafe_be(
 			uint32_t num_bits,
 			const uint8_t* vector_data,
 			uint32_t bit_offset)
@@ -1861,10 +1949,10 @@ namespace acl
 			return wasm_v128_bitselect(raw_value, lossy_value, is_raw_mask);
 		}
 #elif defined(RTM_NEON64_INTRINSICS)
-		// Merges from unpack_vector3_uXX_unsafe with unpack_vector3_96_unsafe to handle both variants together
+		// Merges from unpack_vector3_uXX_unsafe_be with unpack_vector3_96_unsafe_be to handle both variants together
 		// Assumes the 'vector_data' is in big-endian order and padded in order to load up to 16 bytes from it
 		ACL_IMPL_DEBUG_FORCE_INLINE
-		rtm::vector4f RTM_SIMD_CALL unpack_vector3_mixed_unsafe(
+		rtm::vector4f RTM_SIMD_CALL unpack_vector3_mixed_unsafe_be(
 			uint32_t num_bits,
 			const uint8_t* vector_data,
 			uint32_t bit_offset)
@@ -1914,10 +2002,10 @@ namespace acl
 			return RTM_VECTOR4F_SELECT(is_raw_mask, vreinterpretq_f32_u32(xyzw_u32), lossy_xyzw_f32);
 		}
 #elif defined(RTM_NEON_INTRINSICS)
-		// Merges from unpack_vector3_uXX_unsafe with unpack_vector3_96_unsafe to handle both variants together
+		// Merges from unpack_vector3_uXX_unsafe_be with unpack_vector3_96_unsafe_be to handle both variants together
 		// Assumes the 'vector_data' is in big-endian order and padded in order to load up to 16 bytes from it
 		ACL_IMPL_DEBUG_FORCE_INLINE
-		rtm::vector4f RTM_SIMD_CALL unpack_vector3_mixed_unsafe(
+		rtm::vector4f RTM_SIMD_CALL unpack_vector3_mixed_unsafe_be(
 			uint32_t num_bits,
 			const uint8_t* vector_data,
 			uint32_t bit_offset)
@@ -2132,10 +2220,10 @@ namespace acl
 			return RTM_VECTOR4F_SELECT(is_raw_mask, vreinterpretq_f32_u32(xyzw_u32), lossy_xyzw_f32);
 		}
 #else
-		// Merges from unpack_vector3_uXX_unsafe with unpack_vector3_96_unsafe to handle both variants together
+		// Merges from unpack_vector3_uXX_unsafe_be with unpack_vector3_96_unsafe_be to handle both variants together
 		// Assumes the 'vector_data' is in big-endian order and padded in order to load up to 16 bytes from it
 		ACL_IMPL_DEBUG_FORCE_INLINE
-		rtm::vector4f RTM_SIMD_CALL unpack_vector3_mixed_unsafe(
+		rtm::vector4f RTM_SIMD_CALL unpack_vector3_mixed_unsafe_be(
 			uint32_t num_bits,
 			const uint8_t* vector_data,
 			uint32_t bit_offset)
@@ -2143,11 +2231,12 @@ namespace acl
 			ACL_ASSERT((num_bits != 0 && num_bits <= 23) || num_bits == 32, "This function does not support reading more than 23 (or 32) bits per component");
 
 			if (num_bits >= 31)
-				return unpack_vector3_96_unsafe(vector_data, bit_offset);
+				return unpack_vector3_96_unsafe_be(vector_data, bit_offset);
 			else
-				return unpack_vector3_uXX_unsafe(num_bits, vector_data, bit_offset);
+				return unpack_vector3_uXX_unsafe_be(num_bits, vector_data, bit_offset);
 		}
 #endif
+
 	}
 
 	// TODO: constexpr

@@ -110,14 +110,14 @@ namespace acl
 					}
 					else if (num_bits_at_bit_rate == num_raw_bit_rate_bits)	// Raw bit rate
 					{
-						sample = unpack_vector3_96_unsafe(animated_track_data, animated_track_data_bit_offset);
+						sample = unpack_vector3_96_unsafe_be(animated_track_data, animated_track_data_bit_offset);
 						animated_track_data_bit_offset += 96;
 						segment_range_data += sizeof(uint16_t) * 3;	// Raw bit rates have unused range data, skip it
 						range_ignore_flags = 0x03;	// Skip clip and segment
 					}
 					else
 					{
-						sample = unpack_vector3_uXX_unsafe(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset);
+						sample = unpack_vector3_uXX_unsafe_be(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset);
 						animated_track_data_bit_offset += num_bits_at_bit_rate * 3;
 						range_ignore_flags = 0x00;	// Don't skip range reduction
 					}
@@ -125,7 +125,7 @@ namespace acl
 				else if (decompression_settings_adapter_type::is_vector_format_supported(vector_format8::vector3f_full))
 				{
 					ACL_ASSERT(format == vector_format8::vector3f_full, "Unexpected vector format");
-					sample = unpack_vector3_96_unsafe(animated_track_data, animated_track_data_bit_offset);
+					sample = unpack_vector3_96_unsafe_be(animated_track_data, animated_track_data_bit_offset);
 					animated_track_data_bit_offset += 96;
 					range_ignore_flags = 0x03;	// Skip clip and segment
 				}
@@ -247,7 +247,7 @@ namespace acl
 
 					const rtm::vector4f constant_sample = unpack_vector3_u48_unsafe(segment_range_data);
 
-					sample = unpack_vector3_mixed_unsafe(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset);
+					sample = unpack_vector3_mixed_unsafe_be(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset);
 
 				#if defined(RTM_NEON64_INTRINSICS) && 0
 					// This should be 2 instructions but Apple Clang generates 6 for it, disable for now
@@ -310,7 +310,7 @@ namespace acl
 				else if (decompression_settings_adapter_type::is_vector_format_supported(vector_format8::vector3f_full))
 				{
 					ACL_ASSERT(format == vector_format8::vector3f_full, "Unexpected vector format");
-					sample = unpack_vector3_96_unsafe(animated_track_data, animated_track_data_bit_offset);
+					sample = unpack_vector3_96_unsafe_be(animated_track_data, animated_track_data_bit_offset);
 					animated_track_data_bit_offset += 96;
 				}
 				else
@@ -395,7 +395,7 @@ namespace acl
 						// See write_format_per_track_data(..) for details
 						num_bits_at_bit_rate = num_bits_at_bit_rate >= 31 ? 32 : num_bits_at_bit_rate;
 
-						sample = unpack_vector3_mixed_unsafe(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset);
+						sample = unpack_vector3_mixed_unsafe_be(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset);
 						animated_track_data_bit_offset += num_bits_at_bit_rate * 3;
 					}
 
@@ -445,7 +445,7 @@ namespace acl
 				else if (decompression_settings_adapter_type::is_vector_format_supported(vector_format8::vector3f_full))
 				{
 					ACL_ASSERT(format == vector_format8::vector3f_full, "Unexpected vector format");
-					sample = unpack_vector3_96_unsafe(animated_track_data, animated_track_data_bit_offset);
+					sample = unpack_vector3_96_unsafe_be(animated_track_data, animated_track_data_bit_offset);
 					animated_track_data_bit_offset += 96;
 				}
 				else
@@ -558,19 +558,19 @@ namespace acl
 				}
 				else if (num_bits_at_bit_rate == num_raw_bit_rate_bits)	// Raw bit rate
 				{
-					sample = unpack_vector3_96_unsafe(animated_track_data, animated_track_data_bit_offset);
+					sample = unpack_vector3_96_unsafe_be(animated_track_data, animated_track_data_bit_offset);
 					range_ignore_flags = 0x03;	// Skip clip and segment
 				}
 				else
 				{
-					sample = unpack_vector3_uXX_unsafe(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset);
+					sample = unpack_vector3_uXX_unsafe_be(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset);
 					range_ignore_flags = 0x00;	// Don't skip range reduction
 				}
 			}
 			else // vector_format8::vector3f_full
 			{
 				animated_track_data_bit_offset += unpack_index * 96;
-				sample = unpack_vector3_96_unsafe(animated_track_data, animated_track_data_bit_offset);
+				sample = unpack_vector3_96_unsafe_be(animated_track_data, animated_track_data_bit_offset);
 				range_ignore_flags = 0x03;	// Skip clip and segment
 			}
 
