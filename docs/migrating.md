@@ -28,8 +28,22 @@ The compressed data version is now `v02_03_99_0`. `tracks_header` stays at 24 by
 *  `sample_rate` is a 48-bit rational (`uint32_t` numerator and `uint16_t` denominator). Denominator `0` indicates that the numerator holds an IEEE 754 `float`.
 *  The `v02_03_99_0` header omits `algorithm_type8` (`compressed_tracks::get_algorithm_type()` returns `algorithm_type8::uniformly_sampled`).
 *  `track_type8` moves into `misc_packed` bits `[21, 29)`.
+*  Each segment range component uses the 9/7 scaled squared format (2 bytes per component).
+*  Transform sub-track types pack from LSB to MSB.
+*  Animated sample bit streams for transform and scalar tracks pack in little-endian bit order.
 
 ACL 2.3 continues to decompress `v02_00_00` through `v02_02_00` clips without conversion.
+
+### Bit-copy and variable bit-packing helpers
+
+The bit-copy helper in `acl/core/memory_utils.h` and the variable bit-packing helpers in `acl/math/scalar_packing.h` and `acl/math/vector4_packing.h` now have explicit `_be` (big-endian) and `_le` (little-endian) variants:
+
+*  `memcpy_bits_be` and `memcpy_bits_le`
+*  `unpack_scalarf_32_unsafe_be` / `_le` and `unpack_scalarf_uXX_unsafe_be` / `_le`
+*  `unpack_vector4_128_unsafe_be` / `_le`, `unpack_vector3_96_unsafe_be` / `_le` (two-argument bit-offset overload), and `unpack_vector2_64_unsafe_be` / `_le`
+*  `pack_vector4_uXX_unsafe_be` / `_le`, `unpack_vector4_uXX_unsafe_be` / `_le`, `pack_vector3_uXX_unsafe_be` / `_le`, `pack_vector3_sXX_unsafe_be` / `_le`, `unpack_vector3_uXX_unsafe_be` / `_le`, `unpack_vector3_sXX_unsafe_be` / `_le`, `pack_vector2_uXX_unsafe_be` / `_le`, and `unpack_vector2_uXX_unsafe_be` / `_le`
+
+The unsuffixed big-endian helpers are deprecated and will be removed in v2.4. Update callers to use the `_be` or `_le` variant.
 
 ## Migrating to ACL 2.2 from 2.1
 

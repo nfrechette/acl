@@ -55,6 +55,8 @@ namespace acl
 			uint32_t frame_bit_size = 0;			// Size in bits of this frame
 
 			float contributing_error = 0.0F;
+
+			bool is_little_endian = false;
 		};
 
 		struct database_tier_mapping
@@ -299,6 +301,7 @@ namespace acl
 						best_mapping.clip_frame_index = next_keyframe_to_strip.keyframe_index;
 						best_mapping.segment_frame_index = next_keyframe_to_strip.keyframe_index - segment_start_frame_index;
 						best_mapping.contributing_error = next_keyframe_to_strip.stripping_error;
+						best_mapping.is_little_endian = tracks->get_version() >= compressed_tracks_version16::v02_03_99_0;
 					}
 				}
 
@@ -549,7 +552,10 @@ namespace acl
 
 					// Append this frame
 					const uint32_t input_animated_bit_offset = frame.segment_frame_index * frame.frame_bit_size;
-					memcpy_bits_be(output_animated_data, output_animated_bit_offset, input_animated_data, input_animated_bit_offset, frame.frame_bit_size);
+					if (frame.is_little_endian)
+						memcpy_bits_le(output_animated_data, output_animated_bit_offset, input_animated_data, input_animated_bit_offset, frame.frame_bit_size);
+					else
+						memcpy_bits_be(output_animated_data, output_animated_bit_offset, input_animated_data, input_animated_bit_offset, frame.frame_bit_size);
 					output_animated_bit_offset += frame.frame_bit_size;
 				}
 			}
@@ -894,7 +900,10 @@ namespace acl
 				const frame_tier_mapping& frame = frames[frame_index];
 
 				const uint32_t frame_bit_offset = frame.segment_frame_index * frame.frame_bit_size;
-				memcpy_bits_be(out_segment_data, num_bits_written, frame.animated_data, frame_bit_offset, frame.frame_bit_size);
+				if (frame.is_little_endian)
+					memcpy_bits_le(out_segment_data, num_bits_written, frame.animated_data, frame_bit_offset, frame.frame_bit_size);
+				else
+					memcpy_bits_be(out_segment_data, num_bits_written, frame.animated_data, frame_bit_offset, frame.frame_bit_size);
 				num_bits_written += frame.frame_bit_size;
 			}
 

@@ -75,7 +75,7 @@ namespace acl
 				else
 				{
 					const uint32_t num_bits_at_bit_rate = get_num_bits_at_bit_rate(bit_rate);
-					return unpack_vector3_uXX_unsafe_be(num_bits_at_bit_rate, ptr, 0);
+					return unpack_vector3_uXX_unsafe_le(num_bits_at_bit_rate, ptr, 0);
 				}
 			default:
 				ACL_ASSERT(false, "Invalid or unsupported rotation format: " ACL_ASSERT_STRING_FORMAT_SPECIFIER, get_rotation_format_name(format));
@@ -98,7 +98,7 @@ namespace acl
 				else
 				{
 					const uint32_t num_bits_at_bit_rate = get_num_bits_at_bit_rate(bit_rate);
-					return unpack_vector3_uXX_unsafe_be(num_bits_at_bit_rate, ptr, 0);
+					return unpack_vector3_uXX_unsafe_le(num_bits_at_bit_rate, ptr, 0);
 				}
 			default:
 				ACL_ASSERT(false, "Invalid or unsupported vector format: " ACL_ASSERT_STRING_FORMAT_SPECIFIER, get_vector_format_name(format));

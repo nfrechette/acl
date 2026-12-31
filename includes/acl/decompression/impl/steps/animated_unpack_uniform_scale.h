@@ -69,8 +69,8 @@ namespace acl
 		// Unpacks a uniform scale sample.
 		// Returns the value in [xyzw] and the number of bits of the animated sample.
 		// 'num_bits_at_bit_rate' is the value in the per track metadata, or 32 with full precision.
+		template<bool is_v1>
 		inline RTM_DISABLE_SECURITY_COOKIE_CHECK rtm::vector4f RTM_SIMD_CALL unpack_uniform_scale_sample(
-			compressed_tracks_version16 version,
 			uint32_t num_bits_at_bit_rate,
 			bool has_segments,
 			bool is_variable,
@@ -83,7 +83,10 @@ namespace acl
 			if (!is_variable)
 			{
 				out_num_animated_bits = 32;
-				return rtm::vector_set(unpack_scalarf_32_unsafe_be(animated_track_data, animated_track_data_bit_offset));
+				if (static_condition<is_v1>::test())
+					return rtm::vector_set(unpack_scalarf_32_unsafe_le(animated_track_data, animated_track_data_bit_offset));
+				else
+					return rtm::vector_set(unpack_scalarf_32_unsafe_be(animated_track_data, animated_track_data_bit_offset));
 			}
 
 			rtm::vector4f sample;
@@ -101,9 +104,19 @@ namespace acl
 				num_bits_at_bit_rate = num_bits_at_bit_rate >= 31 ? 32 : num_bits_at_bit_rate;
 
 				if (num_bits_at_bit_rate == 32)
-					sample = rtm::vector_set(unpack_scalarf_32_unsafe_be(animated_track_data, animated_track_data_bit_offset));
+				{
+					if (static_condition<is_v1>::test())
+						sample = rtm::vector_set(unpack_scalarf_32_unsafe_le(animated_track_data, animated_track_data_bit_offset));
+					else
+						sample = rtm::vector_set(unpack_scalarf_32_unsafe_be(animated_track_data, animated_track_data_bit_offset));
+				}
 				else
-					sample = rtm::vector_set(unpack_scalarf_uXX_unsafe_be(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset));
+				{
+					if (static_condition<is_v1>::test())
+						sample = rtm::vector_set(unpack_scalarf_uXX_unsafe_le(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset));
+					else
+						sample = rtm::vector_set(unpack_scalarf_uXX_unsafe_be(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset));
+				}
 
 				out_num_animated_bits = num_bits_at_bit_rate;
 			}
@@ -115,7 +128,7 @@ namespace acl
 				rtm::vector4f segment_range_min;
 				rtm::vector4f segment_range_extent;
 
-				if (version >= compressed_tracks_version16::v02_03_99_0)
+				if (static_condition<is_v1>::test())
 				{
 					float min_flt;
 					float extent_flt;
@@ -159,7 +172,6 @@ namespace acl
 			segment_animated_sampling_context_v0& segment_sampling_context)
 		{
 			const vector_format8 format = get_vector_format<decompression_settings_adapter_type>(decompression_settings_adapter_type::get_vector_format(decomp_context));
-			const compressed_tracks_version16 version = get_version<decompression_settings_adapter_type>(decomp_context.get_version());
 			const bool is_variable = format == vector_format8::vector3f_variable && decompression_settings_adapter_type::is_vector_format_supported(vector_format8::vector3f_variable);
 			const bool has_segments = decomp_context.has_segments;
 
@@ -180,7 +192,7 @@ namespace acl
 				}
 
 				uint32_t num_animated_bits;
-				const rtm::vector4f sample = unpack_uniform_scale_sample(version, num_bits_at_bit_rate, has_segments, is_variable, segment_range_data, animated_track_data, animated_track_data_bit_offset, clip_range_data, num_animated_bits);
+				const rtm::vector4f sample = unpack_uniform_scale_sample<decompression_settings_adapter_type::is_format_v1()>(num_bits_at_bit_rate, has_segments, is_variable, segment_range_data, animated_track_data, animated_track_data_bit_offset, clip_range_data, num_animated_bits);
 
 				ACL_ASSERT(rtm::vector_is_finite3(sample), "Scale is not valid!");
 
@@ -220,7 +232,6 @@ namespace acl
 			const segment_animated_sampling_context_v0& segment_sampling_context)
 		{
 			const vector_format8 format = get_vector_format<decompression_settings_adapter_type>(decompression_settings_adapter_type::get_vector_format(decomp_context));
-			const compressed_tracks_version16 version = get_version<decompression_settings_adapter_type>(decomp_context.get_version());
 			const bool is_variable = format == vector_format8::vector3f_variable && decompression_settings_adapter_type::is_vector_format_supported(vector_format8::vector3f_variable);
 			const bool has_segments = decomp_context.has_segments;
 
@@ -252,7 +263,7 @@ namespace acl
 				animated_track_data_bit_offset += unpack_index * 32;
 
 			uint32_t num_animated_bits;
-			const rtm::vector4f sample = unpack_uniform_scale_sample(version, num_bits_at_bit_rate, has_segments, is_variable, segment_range_data, animated_track_data, animated_track_data_bit_offset, clip_range_data, num_animated_bits);
+			const rtm::vector4f sample = unpack_uniform_scale_sample<decompression_settings_adapter_type::is_format_v1()>(num_bits_at_bit_rate, has_segments, is_variable, segment_range_data, animated_track_data, animated_track_data_bit_offset, clip_range_data, num_animated_bits);
 			(void)num_animated_bits;
 
 			ACL_ASSERT(rtm::vector_is_finite3(sample), "Scale is not valid!");

@@ -239,17 +239,37 @@ namespace acl
 			context.key_frame_bit_offsets[1] = key_frame1 * scalars_header.num_bits_per_frame;
 		}
 
-		inline sample_interpolator_t unpack_sample_interpolator(const uint8_t* packed_data, uint32_t bit_offset)
+		inline sample_interpolator_t unpack_sample_interpolator_be(const uint8_t* packed_data, uint32_t bit_offset)
 		{
-			const uint32_t byte_offset = bit_offset / 8;
+			const uint32_t byte_offset = bit_offset / 8U;
 			uint32_t packed_u32 = unaligned_load<uint32_t>(packed_data + byte_offset);
 			packed_u32 = byte_swap(packed_u32);
 
 			constexpr uint32_t num_bits = k_num_sample_interpolator_bits;
-			constexpr uint32_t interpolator_mask = (1 << num_bits) - 1;
-			constexpr uint32_t bit_shift = 32 - num_bits;
-			const uint32_t interpolator = (packed_u32 >> (bit_shift - (bit_offset % 8))) & interpolator_mask;
+			constexpr uint32_t interpolator_mask = (1U << num_bits) - 1U;
+			constexpr uint32_t bit_shift = 32U - num_bits;
+			const uint32_t interpolator = (packed_u32 >> (bit_shift - (bit_offset % 8U))) & interpolator_mask;
 			return static_cast<sample_interpolator_t>(interpolator);
+		}
+
+		inline sample_interpolator_t unpack_sample_interpolator_le(const uint8_t* packed_data, uint32_t bit_offset)
+		{
+			const uint32_t byte_offset = bit_offset / 8U;
+			const uint32_t packed_u32 = unaligned_load<uint32_t>(packed_data + byte_offset);
+
+			constexpr uint32_t num_bits = k_num_sample_interpolator_bits;
+			constexpr uint32_t interpolator_mask = (1U << num_bits) - 1U;
+			const uint32_t interpolator = (packed_u32 >> (bit_offset % 8U)) & interpolator_mask;
+			return static_cast<sample_interpolator_t>(interpolator);
+		}
+
+		template<bool is_v1>
+		inline sample_interpolator_t unpack_sample_interpolator(const uint8_t* packed_data, uint32_t bit_offset)
+		{
+			if (static_condition<is_v1>::test())
+				return unpack_sample_interpolator_le(packed_data, bit_offset);
+			else
+				return unpack_sample_interpolator_be(packed_data, bit_offset);
 		}
 
 		// Returns the interpolator of a sample of compressed scalar tracks.
@@ -287,11 +307,14 @@ namespace acl
 			}
 
 			const uint32_t bit_offset = (sample_index * scalars_header.num_bits_per_frame) + track_bit_offset;
-			return unpack_sample_interpolator(scalars_header.get_track_animated_values(), bit_offset);
+			if (tracks.get_version() >= compressed_tracks_version16::v02_03_99_0)
+				return unpack_sample_interpolator_le(scalars_header.get_track_animated_values(), bit_offset);
+			else
+				return unpack_sample_interpolator_be(scalars_header.get_track_animated_values(), bit_offset);
 		}
 
-		template<class decompression_settings_type, class track_writer_type>
-		inline void decompress_tracks_v0(const persistent_scalar_decompression_context_v0& context, track_writer_type& writer)
+		template<class decompression_settings_type, bool is_v1, class track_writer_type>
+		inline void decompress_tracks_impl(const persistent_scalar_decompression_context_v0& context, track_writer_type& writer)
 		{
 			const acl_impl::tracks_header_t& header = acl_impl::get_tracks_header(*context.tracks);
 			const uint32_t num_tracks = header.get_num_tracks();
@@ -356,11 +379,16 @@ namespace acl
 			const track_type8 track_type = header.get_track_type();
 
 			const compressed_tracks_version16 version = context.get_version();
-			const uint8_t* num_bits_at_bit_rate = version == compressed_tracks_version16::v02_00_00 ? k_bit_rate_num_bits_v0 : k_bit_rate_num_bits;
+			const uint8_t* num_bits_at_bit_rate = static_condition<is_v1>::test()
+				? k_bit_rate_num_bits
+				: (version == compressed_tracks_version16::v02_00_00 ? k_bit_rate_num_bits_v0 : k_bit_rate_num_bits);
 
 #if defined(ACL_HAS_ASSERT_CHECKS)
-			const uint32_t max_bit_rate = version == compressed_tracks_version16::v02_00_00 ? sizeof(k_bit_rate_num_bits_v0) : sizeof(k_bit_rate_num_bits);
+			const uint32_t max_bit_rate = static_condition<is_v1>::test()
+				? uint32_t(sizeof(k_bit_rate_num_bits))
+				: (version == compressed_tracks_version16::v02_00_00 ? uint32_t(sizeof(k_bit_rate_num_bits_v0)) : uint32_t(sizeof(k_bit_rate_num_bits)));
 #endif
+			(void)version;
 
 			for (uint32_t track_index = 0; track_index < num_tracks; ++track_index)
 			{
@@ -399,7 +427,7 @@ namespace acl
 						if (has_sample_interpolators)
 						{
 							// Our first sample always dictates how we interpolate across to the next sample
-							interpolator = unpack_sample_interpolator(animated_values, track_bit_offset0);
+							interpolator = unpack_sample_interpolator<is_v1>(animated_values, track_bit_offset0);
 							track_bit_offset0 += k_num_sample_interpolator_bits;
 							track_bit_offset1 += k_num_sample_interpolator_bits;
 						}
@@ -408,13 +436,29 @@ namespace acl
 						rtm::scalarf value1;
 						if (num_bits_per_component == 32)	// Raw bit rate
 						{
-							value0 = unpack_scalarf_32_unsafe_be(animated_values, track_bit_offset0);
-							value1 = unpack_scalarf_32_unsafe_be(animated_values, track_bit_offset1);
+							if (static_condition<is_v1>::test())
+							{
+								value0 = unpack_scalarf_32_unsafe_le(animated_values, track_bit_offset0);
+								value1 = unpack_scalarf_32_unsafe_le(animated_values, track_bit_offset1);
+							}
+							else
+							{
+								value0 = unpack_scalarf_32_unsafe_be(animated_values, track_bit_offset0);
+								value1 = unpack_scalarf_32_unsafe_be(animated_values, track_bit_offset1);
+							}
 						}
 						else
 						{
-							value0 = unpack_scalarf_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset0);
-							value1 = unpack_scalarf_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset1);
+							if (static_condition<is_v1>::test())
+							{
+								value0 = unpack_scalarf_uXX_unsafe_le(num_bits_per_component, animated_values, track_bit_offset0);
+								value1 = unpack_scalarf_uXX_unsafe_le(num_bits_per_component, animated_values, track_bit_offset1);
+							}
+							else
+							{
+								value0 = unpack_scalarf_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset0);
+								value1 = unpack_scalarf_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset1);
+							}
 
 							const rtm::scalarf range_min = rtm::scalar_load_as_scalar(range_values);
 							const rtm::scalarf range_extent = rtm::scalar_load_as_scalar(range_values + 1);
@@ -448,7 +492,7 @@ namespace acl
 						if (has_sample_interpolators)
 						{
 							// Our first sample always dictates how we interpolate across to the next sample
-							interpolator = unpack_sample_interpolator(animated_values, track_bit_offset0);
+							interpolator = unpack_sample_interpolator<is_v1>(animated_values, track_bit_offset0);
 							track_bit_offset0 += k_num_sample_interpolator_bits;
 							track_bit_offset1 += k_num_sample_interpolator_bits;
 						}
@@ -457,13 +501,29 @@ namespace acl
 						rtm::vector4f value1;
 						if (num_bits_per_component == 32)	// Raw bit rate
 						{
-							value0 = unpack_vector2_64_unsafe_be(animated_values, track_bit_offset0);
-							value1 = unpack_vector2_64_unsafe_be(animated_values, track_bit_offset1);
+							if (static_condition<is_v1>::test())
+							{
+								value0 = unpack_vector2_64_unsafe_le(animated_values, track_bit_offset0);
+								value1 = unpack_vector2_64_unsafe_le(animated_values, track_bit_offset1);
+							}
+							else
+							{
+								value0 = unpack_vector2_64_unsafe_be(animated_values, track_bit_offset0);
+								value1 = unpack_vector2_64_unsafe_be(animated_values, track_bit_offset1);
+							}
 						}
 						else
 						{
-							value0 = unpack_vector2_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset0);
-							value1 = unpack_vector2_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset1);
+							if (static_condition<is_v1>::test())
+							{
+								value0 = unpack_vector2_uXX_unsafe_le(num_bits_per_component, animated_values, track_bit_offset0);
+								value1 = unpack_vector2_uXX_unsafe_le(num_bits_per_component, animated_values, track_bit_offset1);
+							}
+							else
+							{
+								value0 = unpack_vector2_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset0);
+								value1 = unpack_vector2_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset1);
+							}
 
 							const rtm::vector4f range_min = rtm::vector_load(range_values);
 							const rtm::vector4f range_extent = rtm::vector_load(range_values + 2);
@@ -497,7 +557,7 @@ namespace acl
 						if (has_sample_interpolators)
 						{
 							// Our first sample always dictates how we interpolate across to the next sample
-							interpolator = unpack_sample_interpolator(animated_values, track_bit_offset0);
+							interpolator = unpack_sample_interpolator<is_v1>(animated_values, track_bit_offset0);
 							track_bit_offset0 += k_num_sample_interpolator_bits;
 							track_bit_offset1 += k_num_sample_interpolator_bits;
 						}
@@ -506,13 +566,29 @@ namespace acl
 						rtm::vector4f value1;
 						if (num_bits_per_component == 32)	// Raw bit rate
 						{
-							value0 = unpack_vector3_96_unsafe_be(animated_values, track_bit_offset0);
-							value1 = unpack_vector3_96_unsafe_be(animated_values, track_bit_offset1);
+							if (static_condition<is_v1>::test())
+							{
+								value0 = unpack_vector3_96_unsafe_le(animated_values, track_bit_offset0);
+								value1 = unpack_vector3_96_unsafe_le(animated_values, track_bit_offset1);
+							}
+							else
+							{
+								value0 = unpack_vector3_96_unsafe_be(animated_values, track_bit_offset0);
+								value1 = unpack_vector3_96_unsafe_be(animated_values, track_bit_offset1);
+							}
 						}
 						else
 						{
-							value0 = unpack_vector3_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset0);
-							value1 = unpack_vector3_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset1);
+							if (static_condition<is_v1>::test())
+							{
+								value0 = unpack_vector3_uXX_unsafe_le(num_bits_per_component, animated_values, track_bit_offset0);
+								value1 = unpack_vector3_uXX_unsafe_le(num_bits_per_component, animated_values, track_bit_offset1);
+							}
+							else
+							{
+								value0 = unpack_vector3_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset0);
+								value1 = unpack_vector3_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset1);
+							}
 
 							const rtm::vector4f range_min = rtm::vector_load(range_values);
 							const rtm::vector4f range_extent = rtm::vector_load(range_values + 3);
@@ -546,7 +622,7 @@ namespace acl
 						if (has_sample_interpolators)
 						{
 							// Our first sample always dictates how we interpolate across to the next sample
-							interpolator = unpack_sample_interpolator(animated_values, track_bit_offset0);
+							interpolator = unpack_sample_interpolator<is_v1>(animated_values, track_bit_offset0);
 							track_bit_offset0 += k_num_sample_interpolator_bits;
 							track_bit_offset1 += k_num_sample_interpolator_bits;
 						}
@@ -555,13 +631,29 @@ namespace acl
 						rtm::vector4f value1;
 						if (num_bits_per_component == 32)	// Raw bit rate
 						{
-							value0 = unpack_vector4_128_unsafe_be(animated_values, track_bit_offset0);
-							value1 = unpack_vector4_128_unsafe_be(animated_values, track_bit_offset1);
+							if (static_condition<is_v1>::test())
+							{
+								value0 = unpack_vector4_128_unsafe_le(animated_values, track_bit_offset0);
+								value1 = unpack_vector4_128_unsafe_le(animated_values, track_bit_offset1);
+							}
+							else
+							{
+								value0 = unpack_vector4_128_unsafe_be(animated_values, track_bit_offset0);
+								value1 = unpack_vector4_128_unsafe_be(animated_values, track_bit_offset1);
+							}
 						}
 						else
 						{
-							value0 = unpack_vector4_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset0);
-							value1 = unpack_vector4_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset1);
+							if (static_condition<is_v1>::test())
+							{
+								value0 = unpack_vector4_uXX_unsafe_le(num_bits_per_component, animated_values, track_bit_offset0);
+								value1 = unpack_vector4_uXX_unsafe_le(num_bits_per_component, animated_values, track_bit_offset1);
+							}
+							else
+							{
+								value0 = unpack_vector4_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset0);
+								value1 = unpack_vector4_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset1);
+							}
 
 							const rtm::vector4f range_min = rtm::vector_load(range_values);
 							const rtm::vector4f range_extent = rtm::vector_load(range_values + 4);
@@ -595,7 +687,7 @@ namespace acl
 						if (has_sample_interpolators)
 						{
 							// Our first sample always dictates how we interpolate across to the next sample
-							interpolator = unpack_sample_interpolator(animated_values, track_bit_offset0);
+							interpolator = unpack_sample_interpolator<is_v1>(animated_values, track_bit_offset0);
 							track_bit_offset0 += k_num_sample_interpolator_bits;
 							track_bit_offset1 += k_num_sample_interpolator_bits;
 						}
@@ -604,13 +696,29 @@ namespace acl
 						rtm::vector4f value1;
 						if (num_bits_per_component == 32)	// Raw bit rate
 						{
-							value0 = unpack_vector4_128_unsafe_be(animated_values, track_bit_offset0);
-							value1 = unpack_vector4_128_unsafe_be(animated_values, track_bit_offset1);
+							if (static_condition<is_v1>::test())
+							{
+								value0 = unpack_vector4_128_unsafe_le(animated_values, track_bit_offset0);
+								value1 = unpack_vector4_128_unsafe_le(animated_values, track_bit_offset1);
+							}
+							else
+							{
+								value0 = unpack_vector4_128_unsafe_be(animated_values, track_bit_offset0);
+								value1 = unpack_vector4_128_unsafe_be(animated_values, track_bit_offset1);
+							}
 						}
 						else
 						{
-							value0 = unpack_vector4_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset0);
-							value1 = unpack_vector4_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset1);
+							if (static_condition<is_v1>::test())
+							{
+								value0 = unpack_vector4_uXX_unsafe_le(num_bits_per_component, animated_values, track_bit_offset0);
+								value1 = unpack_vector4_uXX_unsafe_le(num_bits_per_component, animated_values, track_bit_offset1);
+							}
+							else
+							{
+								value0 = unpack_vector4_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset0);
+								value1 = unpack_vector4_uXX_unsafe_be(num_bits_per_component, animated_values, track_bit_offset1);
+							}
 
 							const rtm::vector4f range_min = rtm::vector_load(range_values);
 							const rtm::vector4f range_extent = rtm::vector_load(range_values + 4);
@@ -636,7 +744,21 @@ namespace acl
 		}
 
 		template<class decompression_settings_type, class track_writer_type>
-		inline void decompress_track_v0(const persistent_scalar_decompression_context_v0& context, uint32_t track_index, track_writer_type& writer)
+		inline void decompress_tracks_v0(const persistent_scalar_decompression_context_v0& context, track_writer_type& writer)
+		{
+			ACL_ASSERT(context.get_version() < compressed_tracks_version16::v02_03_99_0, "Unexpected version for decompress_tracks_v0");
+			decompress_tracks_impl<decompression_settings_type, false>(context, writer);
+		}
+
+		template<class decompression_settings_type, class track_writer_type>
+		inline void decompress_tracks_v1(const persistent_scalar_decompression_context_v0& context, track_writer_type& writer)
+		{
+			ACL_ASSERT(context.get_version() >= compressed_tracks_version16::v02_03_99_0, "Unexpected version for decompress_tracks_v1");
+			decompress_tracks_impl<decompression_settings_type, true>(context, writer);
+		}
+
+		template<class decompression_settings_type, bool is_v1, class track_writer_type>
+		inline void decompress_track_impl(const persistent_scalar_decompression_context_v0& context, uint32_t track_index, track_writer_type& writer)
 		{
 			const tracks_header_t& header = get_tracks_header(*context.tracks);
 			const uint32_t num_tracks = header.get_num_tracks();
@@ -677,11 +799,16 @@ namespace acl
 			}
 
 			const compressed_tracks_version16 version = context.get_version();
-			const uint8_t* num_bits_at_bit_rate = version == compressed_tracks_version16::v02_00_00 ? k_bit_rate_num_bits_v0 : k_bit_rate_num_bits;
+			const uint8_t* num_bits_at_bit_rate = static_condition<is_v1>::test()
+				? k_bit_rate_num_bits
+				: (version == compressed_tracks_version16::v02_00_00 ? k_bit_rate_num_bits_v0 : k_bit_rate_num_bits);
 
 #if defined(ACL_HAS_ASSERT_CHECKS)
-			const uint32_t max_bit_rate = version == compressed_tracks_version16::v02_00_00 ? sizeof(k_bit_rate_num_bits_v0) : sizeof(k_bit_rate_num_bits);
+			const uint32_t max_bit_rate = static_condition<is_v1>::test()
+				? uint32_t(sizeof(k_bit_rate_num_bits))
+				: (version == compressed_tracks_version16::v02_00_00 ? uint32_t(sizeof(k_bit_rate_num_bits_v0)) : uint32_t(sizeof(k_bit_rate_num_bits)));
 #endif
+			(void)version;
 
 			const float* constant_values = scalars_header.get_track_constant_values();
 			const float* range_values = scalars_header.get_track_range_values();
@@ -729,7 +856,7 @@ namespace acl
 					if (has_sample_interpolators)
 					{
 						// Our first sample always dictates how we interpolate across to the next sample
-						interpolator = unpack_sample_interpolator(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+						interpolator = unpack_sample_interpolator<is_v1>(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
 						track_bit_offset += k_num_sample_interpolator_bits;
 					}
 
@@ -737,13 +864,29 @@ namespace acl
 					rtm::scalarf value1;
 					if (num_bits_per_component == 32)	// Raw bit rate
 					{
-						value0 = unpack_scalarf_32_unsafe_be(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
-						value1 = unpack_scalarf_32_unsafe_be(animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						if (static_condition<is_v1>::test())
+						{
+							value0 = unpack_scalarf_32_unsafe_le(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_scalarf_32_unsafe_le(animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
+						else
+						{
+							value0 = unpack_scalarf_32_unsafe_be(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_scalarf_32_unsafe_be(animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
 					}
 					else
 					{
-						value0 = unpack_scalarf_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
-						value1 = unpack_scalarf_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						if (static_condition<is_v1>::test())
+						{
+							value0 = unpack_scalarf_uXX_unsafe_le(num_bits_per_component, animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_scalarf_uXX_unsafe_le(num_bits_per_component, animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
+						else
+						{
+							value0 = unpack_scalarf_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_scalarf_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
 
 						const rtm::scalarf range_min = rtm::scalar_load_as_scalar(range_values);
 						const rtm::scalarf range_extent = rtm::scalar_load_as_scalar(range_values + num_element_components);
@@ -768,7 +911,7 @@ namespace acl
 					if (has_sample_interpolators)
 					{
 						// Our first sample always dictates how we interpolate across to the next sample
-						interpolator = unpack_sample_interpolator(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+						interpolator = unpack_sample_interpolator<is_v1>(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
 						track_bit_offset += k_num_sample_interpolator_bits;
 					}
 
@@ -776,13 +919,29 @@ namespace acl
 					rtm::vector4f value1;
 					if (num_bits_per_component == 32)	// Raw bit rate
 					{
-						value0 = unpack_vector2_64_unsafe_be(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
-						value1 = unpack_vector2_64_unsafe_be(animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						if (static_condition<is_v1>::test())
+						{
+							value0 = unpack_vector2_64_unsafe_le(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_vector2_64_unsafe_le(animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
+						else
+						{
+							value0 = unpack_vector2_64_unsafe_be(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_vector2_64_unsafe_be(animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
 					}
 					else
 					{
-						value0 = unpack_vector2_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
-						value1 = unpack_vector2_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						if (static_condition<is_v1>::test())
+						{
+							value0 = unpack_vector2_uXX_unsafe_le(num_bits_per_component, animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_vector2_uXX_unsafe_le(num_bits_per_component, animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
+						else
+						{
+							value0 = unpack_vector2_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_vector2_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
 
 						const rtm::vector4f range_min = rtm::vector_load(range_values);
 						const rtm::vector4f range_extent = rtm::vector_load(range_values + num_element_components);
@@ -807,7 +966,7 @@ namespace acl
 					if (has_sample_interpolators)
 					{
 						// Our first sample always dictates how we interpolate across to the next sample
-						interpolator = unpack_sample_interpolator(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+						interpolator = unpack_sample_interpolator<is_v1>(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
 						track_bit_offset += k_num_sample_interpolator_bits;
 					}
 
@@ -815,13 +974,29 @@ namespace acl
 					rtm::vector4f value1;
 					if (num_bits_per_component == 32)	// Raw bit rate
 					{
-						value0 = unpack_vector3_96_unsafe_be(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
-						value1 = unpack_vector3_96_unsafe_be(animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						if (static_condition<is_v1>::test())
+						{
+							value0 = unpack_vector3_96_unsafe_le(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_vector3_96_unsafe_le(animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
+						else
+						{
+							value0 = unpack_vector3_96_unsafe_be(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_vector3_96_unsafe_be(animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
 					}
 					else
 					{
-						value0 = unpack_vector3_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
-						value1 = unpack_vector3_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						if (static_condition<is_v1>::test())
+						{
+							value0 = unpack_vector3_uXX_unsafe_le(num_bits_per_component, animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_vector3_uXX_unsafe_le(num_bits_per_component, animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
+						else
+						{
+							value0 = unpack_vector3_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_vector3_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
 
 						const rtm::vector4f range_min = rtm::vector_load(range_values);
 						const rtm::vector4f range_extent = rtm::vector_load(range_values + num_element_components);
@@ -846,7 +1021,7 @@ namespace acl
 					if (has_sample_interpolators)
 					{
 						// Our first sample always dictates how we interpolate across to the next sample
-						interpolator = unpack_sample_interpolator(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+						interpolator = unpack_sample_interpolator<is_v1>(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
 						track_bit_offset += k_num_sample_interpolator_bits;
 					}
 
@@ -854,13 +1029,29 @@ namespace acl
 					rtm::vector4f value1;
 					if (num_bits_per_component == 32)	// Raw bit rate
 					{
-						value0 = unpack_vector4_128_unsafe_be(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
-						value1 = unpack_vector4_128_unsafe_be(animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						if (static_condition<is_v1>::test())
+						{
+							value0 = unpack_vector4_128_unsafe_le(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_vector4_128_unsafe_le(animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
+						else
+						{
+							value0 = unpack_vector4_128_unsafe_be(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_vector4_128_unsafe_be(animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
 					}
 					else
 					{
-						value0 = unpack_vector4_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
-						value1 = unpack_vector4_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						if (static_condition<is_v1>::test())
+						{
+							value0 = unpack_vector4_uXX_unsafe_le(num_bits_per_component, animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_vector4_uXX_unsafe_le(num_bits_per_component, animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
+						else
+						{
+							value0 = unpack_vector4_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_vector4_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
 
 						const rtm::vector4f range_min = rtm::vector_load(range_values);
 						const rtm::vector4f range_extent = rtm::vector_load(range_values + num_element_components);
@@ -885,7 +1076,7 @@ namespace acl
 					if (has_sample_interpolators)
 					{
 						// Our first sample always dictates how we interpolate across to the next sample
-						interpolator = unpack_sample_interpolator(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+						interpolator = unpack_sample_interpolator<is_v1>(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
 						track_bit_offset += k_num_sample_interpolator_bits;
 					}
 
@@ -893,13 +1084,29 @@ namespace acl
 					rtm::vector4f value1;
 					if (num_bits_per_component == 32)	// Raw bit rate
 					{
-						value0 = unpack_vector4_128_unsafe_be(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
-						value1 = unpack_vector4_128_unsafe_be(animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						if (static_condition<is_v1>::test())
+						{
+							value0 = unpack_vector4_128_unsafe_le(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_vector4_128_unsafe_le(animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
+						else
+						{
+							value0 = unpack_vector4_128_unsafe_be(animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_vector4_128_unsafe_be(animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
 					}
 					else
 					{
-						value0 = unpack_vector4_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
-						value1 = unpack_vector4_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						if (static_condition<is_v1>::test())
+						{
+							value0 = unpack_vector4_uXX_unsafe_le(num_bits_per_component, animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_vector4_uXX_unsafe_le(num_bits_per_component, animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
+						else
+						{
+							value0 = unpack_vector4_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[0] + track_bit_offset);
+							value1 = unpack_vector4_uXX_unsafe_be(num_bits_per_component, animated_values, context.key_frame_bit_offsets[1] + track_bit_offset);
+						}
 
 						const rtm::vector4f range_min = rtm::vector_load(range_values);
 						const rtm::vector4f range_extent = rtm::vector_load(range_values + num_element_components);
@@ -915,6 +1122,20 @@ namespace acl
 
 			if (decompression_settings_type::disable_fp_exeptions())
 				restore_fp_exceptions(fp_env);
+		}
+
+		template<class decompression_settings_type, class track_writer_type>
+		inline void decompress_track_v0(const persistent_scalar_decompression_context_v0& context, uint32_t track_index, track_writer_type& writer)
+		{
+			ACL_ASSERT(context.get_version() < compressed_tracks_version16::v02_03_99_0, "Unexpected version for decompress_track_v0");
+			decompress_track_impl<decompression_settings_type, false>(context, track_index, writer);
+		}
+
+		template<class decompression_settings_type, class track_writer_type>
+		inline void decompress_track_v1(const persistent_scalar_decompression_context_v0& context, uint32_t track_index, track_writer_type& writer)
+		{
+			ACL_ASSERT(context.get_version() >= compressed_tracks_version16::v02_03_99_0, "Unexpected version for decompress_track_v1");
+			decompress_track_impl<decompression_settings_type, true>(context, track_index, writer);
 		}
 	}
 

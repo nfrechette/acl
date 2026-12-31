@@ -82,8 +82,10 @@ TEST_CASE("unpack_scalarf_32_unsafe", "[math][scalar][packing]")
 {
 	{
 		UnalignedBuffer tmp0_be;
+		UnalignedBuffer tmp0_le;
 		UnalignedBuffer tmp1;
 		vector4f vec0 = vector_set(6123.123812F, 19237.01293127F, 0.913912387F, 0.1816253F);
+		pack_vector4_128(vec0, &tmp0_le.buffer[0]);
 		pack_vector4_128(vec0, &tmp0_be.buffer[0]);
 
 		uint32_t x = unaligned_load<uint32_t>(&tmp0_be.buffer[0]);
@@ -115,6 +117,18 @@ TEST_CASE("unpack_scalarf_32_unsafe", "[math][scalar][packing]")
 			std::memset(&tmp1.buffer[0], 0xFF, sizeof(tmp1.buffer));
 			memcpy_bits_be(&tmp1.buffer[0], offset, &tmp0_be.buffer[4], 0, 32);
 			scalar1 = unpack_scalarf_32_unsafe_be(&tmp1.buffer[0], offset);
+			if (!scalar_near_equal(vector_get_y(vec0), scalar_cast(scalar1), 1.0E-6F))
+				num_errors++;
+
+			std::memset(&tmp1.buffer[0], 0xFF, sizeof(tmp1.buffer));
+			memcpy_bits_le(&tmp1.buffer[0], offset, &tmp0_le.buffer[0], 0, 32);
+			scalar1 = unpack_scalarf_32_unsafe_le(&tmp1.buffer[0], offset);
+			if (!scalar_near_equal(vector_get_x(vec0), scalar_cast(scalar1), 1.0E-6F))
+				num_errors++;
+
+			std::memset(&tmp1.buffer[0], 0xFF, sizeof(tmp1.buffer));
+			memcpy_bits_le(&tmp1.buffer[0], offset, &tmp0_le.buffer[4], 0, 32);
+			scalar1 = unpack_scalarf_32_unsafe_le(&tmp1.buffer[0], offset);
 			if (!scalar_near_equal(vector_get_y(vec0), scalar_cast(scalar1), 1.0E-6F))
 				num_errors++;
 		}
@@ -153,6 +167,23 @@ static uint32_t test_unpack_scalarf_uXX_unsafe(uint32_t start_bit_rate, uint32_t
 				std::memset(&tmp0.buffer[0], 0xFF, sizeof(tmp0.buffer));
 				memcpy_bits_be(&tmp0.buffer[0], offset, &buffer[0], 0, size_t(num_bits) * 2);
 				scalar1 = unpack_scalarf_uXX_unsafe_be(num_bits, &tmp0.buffer[0], offset);
+				if (!scalar_near_equal(vector_get_x(vec0), scalar_cast(scalar1), 1.0E-6F))
+					num_errors++;
+			}
+
+			// Little-endian
+			pack_vector2_uXX_unsafe_le(vec0, num_bits, &buffer[0]);
+			scalar1 = unpack_scalarf_uXX_unsafe_le(num_bits, &buffer[0], 0);
+			if (!scalar_near_equal(vector_get_x(vec0), scalar_cast(scalar1), 1.0E-6F))
+				num_errors++;
+
+			for (size_t offset_idx = 0; offset_idx < get_array_size(offsets); ++offset_idx)
+			{
+				const uint32_t offset = offsets[offset_idx];
+
+				std::memset(&tmp0.buffer[0], 0xFF, sizeof(tmp0.buffer));
+				memcpy_bits_le(&tmp0.buffer[0], offset, &buffer[0], 0, size_t(num_bits) * 2);
+				scalar1 = unpack_scalarf_uXX_unsafe_le(num_bits, &tmp0.buffer[0], offset);
 				if (!scalar_near_equal(vector_get_x(vec0), scalar_cast(scalar1), 1.0E-6F))
 					num_errors++;
 			}

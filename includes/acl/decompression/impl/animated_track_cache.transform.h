@@ -25,6 +25,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 #include "acl/version.h"
+#include "acl/core/memory_utils.h"
 #include "acl/core/impl/bit_cast.impl.h"
 #include "acl/core/impl/compiler_utils.h"
 #include "acl/core/impl/segment_range_packing.h"
@@ -99,7 +100,7 @@ namespace acl
 		template<class decompression_settings_type>
 		inline RTM_DISABLE_SECURITY_COOKIE_CHECK void unpack_segment_range_data(const persistent_transform_decompression_context_v0& decomp_context, const uint8_t* segment_range_data, uint32_t scratch_offset, segment_animated_scratch_v0& output_scratch)
 		{
-			const compressed_tracks_version16 version = get_version<decompression_settings_type>(decomp_context.get_version());
+			(void)decomp_context;
 
 			rtm::vector4f segment_range_min_xxxx;
 			rtm::vector4f segment_range_min_yyyy;
@@ -109,7 +110,7 @@ namespace acl
 			rtm::vector4f segment_range_extent_yyyy;
 			rtm::vector4f segment_range_extent_zzzz;
 
-			if (version >= compressed_tracks_version16::v02_03_99_0)
+			if (static_condition<decompression_settings_type::is_format_v1()>::test())
 			{
 				unpack_segment_range_group_9_7(segment_range_data,
 					segment_range_min_xxxx, segment_range_min_yyyy, segment_range_min_zzzz,
@@ -598,7 +599,7 @@ namespace acl
 			const compressed_tracks_version16 version = get_version<decompression_settings_type>(decomp_context.get_version());
 
 			// See write_format_per_track_data(..) for details
-			const uint32_t num_raw_bit_rate_bits = version >= compressed_tracks_version16::v02_01_99_1 ? 31U : 32U;
+			const uint32_t num_raw_bit_rate_bits = (static_condition<decompression_settings_type::is_format_v1()>::test() || version >= compressed_tracks_version16::v02_01_99_1) ? 31U : 32U;
 
 			uint32_t segment_range_ignore_mask = 0;
 			uint32_t clip_range_ignore_mask = 0;
@@ -671,14 +672,22 @@ namespace acl
 					}
 					else if (num_bits_at_bit_rate == num_raw_bit_rate_bits)	// Raw bit rate
 					{
-						rotation_as_vec = unpack_vector3_96_unsafe_be(animated_track_data, animated_track_data_bit_offset);
+						if (static_condition<decompression_settings_type::is_format_v1()>::test())
+							rotation_as_vec = unpack_vector3_96_unsafe_le(animated_track_data, animated_track_data_bit_offset);
+						else
+							rotation_as_vec = unpack_vector3_96_unsafe_be(animated_track_data, animated_track_data_bit_offset);
+
 						animated_track_data_bit_offset += 96;
 						sample_segment_range_ignore_mask = 0xFF;	// Ignore segment range
 						sample_clip_range_ignore_mask = 0xFF;		// Ignore clip range
 					}
 					else
 					{
-						rotation_as_vec = unpack_vector3_uXX_unsafe_be(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset);
+						if (static_condition<decompression_settings_type::is_format_v1()>::test())
+							rotation_as_vec = unpack_vector3_uXX_unsafe_le(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset);
+						else
+							rotation_as_vec = unpack_vector3_uXX_unsafe_be(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset);
+
 						animated_track_data_bit_offset += num_bits_at_bit_rate * 3;
 						sample_segment_range_ignore_mask = 0x00;
 						sample_clip_range_ignore_mask = 0x00;
@@ -692,12 +701,20 @@ namespace acl
 				{
 					if (rotation_format == rotation_format8::quatf_full && decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_full))
 					{
-						rotation_as_vec = unpack_vector4_128_unsafe_be(animated_track_data, animated_track_data_bit_offset);
+						if (static_condition<decompression_settings_type::is_format_v1()>::test())
+							rotation_as_vec = unpack_vector4_128_unsafe_le(animated_track_data, animated_track_data_bit_offset);
+						else
+							rotation_as_vec = unpack_vector4_128_unsafe_be(animated_track_data, animated_track_data_bit_offset);
+
 						animated_track_data_bit_offset += 128;
 					}
 					else // rotation_format8::quatf_drop_w_full or rotation_format8::quatf_drop_largest_full
 					{
-						rotation_as_vec = unpack_vector3_96_unsafe_be(animated_track_data, animated_track_data_bit_offset);
+						if (static_condition<decompression_settings_type::is_format_v1()>::test())
+							rotation_as_vec = unpack_vector3_96_unsafe_le(animated_track_data, animated_track_data_bit_offset);
+						else
+							rotation_as_vec = unpack_vector3_96_unsafe_be(animated_track_data, animated_track_data_bit_offset);
+
 						animated_track_data_bit_offset += 96;
 					}
 				}
@@ -783,7 +800,7 @@ namespace acl
 			const compressed_tracks_version16 version = get_version<decompression_settings_type>(decomp_context.get_version());
 
 			// See write_format_per_track_data(..) for details
-			const uint32_t num_raw_bit_rate_bits = version >= compressed_tracks_version16::v02_01_99_1 ? 31U : 32U;
+			const uint32_t num_raw_bit_rate_bits = (static_condition<decompression_settings_type::is_format_v1()>::test() || version >= compressed_tracks_version16::v02_01_99_1) ? 31U : 32U;
 
 			uint32_t segment_range_ignore_mask = 0;
 			uint32_t clip_range_ignore_mask = 0;
@@ -874,13 +891,21 @@ namespace acl
 				}
 				else if (num_bits_at_bit_rate == num_raw_bit_rate_bits)	// Raw bit rate
 				{
-					rotation_as_vec = unpack_vector3_96_unsafe_be(animated_track_data, animated_track_data_bit_offset);
+					if (static_condition<decompression_settings_type::is_format_v1()>::test())
+						rotation_as_vec = unpack_vector3_96_unsafe_le(animated_track_data, animated_track_data_bit_offset);
+					else
+						rotation_as_vec = unpack_vector3_96_unsafe_be(animated_track_data, animated_track_data_bit_offset);
+
 					segment_range_ignore_mask = 0xFF;	// Ignore segment range
 					clip_range_ignore_mask = 0xFF;		// Ignore clip range
 				}
 				else
 				{
-					rotation_as_vec = unpack_vector3_uXX_unsafe_be(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset);
+					if (static_condition<decompression_settings_type::is_format_v1()>::test())
+						rotation_as_vec = unpack_vector3_uXX_unsafe_le(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset);
+					else
+						rotation_as_vec = unpack_vector3_uXX_unsafe_be(num_bits_at_bit_rate, animated_track_data, animated_track_data_bit_offset);
+
 					segment_range_ignore_mask = 0x00;
 					clip_range_ignore_mask = 0x00;
 				}
@@ -890,12 +915,18 @@ namespace acl
 				if (rotation_format == rotation_format8::quatf_full && decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_full))
 				{
 					animated_track_data_bit_offset += unpack_index * 128;
-					rotation_as_vec = unpack_vector4_128_unsafe_be(animated_track_data, animated_track_data_bit_offset);
+					if (static_condition<decompression_settings_type::is_format_v1()>::test())
+						rotation_as_vec = unpack_vector4_128_unsafe_le(animated_track_data, animated_track_data_bit_offset);
+					else
+						rotation_as_vec = unpack_vector4_128_unsafe_be(animated_track_data, animated_track_data_bit_offset);
 				}
 				else // rotation_format8::quatf_drop_w_full or rotation_format8::quatf_drop_largest_full
 				{
 					animated_track_data_bit_offset += unpack_index * 96;
-					rotation_as_vec = unpack_vector3_96_unsafe_be(animated_track_data, animated_track_data_bit_offset);
+					if (static_condition<decompression_settings_type::is_format_v1()>::test())
+						rotation_as_vec = unpack_vector3_96_unsafe_le(animated_track_data, animated_track_data_bit_offset);
+					else
+						rotation_as_vec = unpack_vector3_96_unsafe_be(animated_track_data, animated_track_data_bit_offset);
 				}
 			}
 
@@ -907,7 +938,7 @@ namespace acl
 					rtm::vector4f segment_range_min;
 					rtm::vector4f segment_range_extent;
 
-					if (version >= compressed_tracks_version16::v02_03_99_0)
+					if (static_condition<decompression_settings_type::is_format_v1()>::test())
 					{
 						unpack_segment_range_single_rotation_9_7(segment_range_data, unpack_index, segment_range_min, segment_range_extent);
 					}
@@ -986,7 +1017,8 @@ namespace acl
 			const compressed_tracks_version16 version = get_version<decompression_settings_adapter_type>(decomp_context.get_version());
 
 			// See write_format_per_track_data(..) for details
-			const uint32_t num_raw_bit_rate_bits = version >= compressed_tracks_version16::v02_01_99_1 ? 31U : 32U;
+			const bool has_remapped_raw_bits = static_condition<decompression_settings_adapter_type::is_format_v1()>::test() || version >= compressed_tracks_version16::v02_01_99_1;
+			const uint32_t num_raw_bit_rate_bits = has_remapped_raw_bits ? 31U : 32U;
 
 #if defined(RTM_SSE3_INTRINSICS)
 			const __m128i zero = _mm_setzero_si128();
@@ -1006,7 +1038,7 @@ namespace acl
 				__m128i group_bit_size_per_component0_u32 = _mm_and_si128(_mm_unpacklo_epi16(_mm_unpacklo_epi8(group_bit_size_per_component0_u8, zero), zero), num_bits_mask);
 				__m128i group_bit_size_per_component1_u32 = _mm_and_si128(_mm_unpacklo_epi16(_mm_unpacklo_epi8(group_bit_size_per_component1_u8, zero), zero), num_bits_mask);
 
-				if (version >= compressed_tracks_version16::v02_01_99_1)
+				if (has_remapped_raw_bits)
 				{
 					// If the number of bits is 31, we are the raw bit rate and we need to add 1 (we'll add 31 below, and 1 more for a total of 32 bits)
 					// If the number of bits is 31, our mask's value will be 0xFFFFFFFF which is -1, otherwise it is 0x00000000
@@ -1049,7 +1081,7 @@ namespace acl
 				v128_t group_bit_size_per_component0_u32 = wasm_v128_and(wasm_u32x4_extend_low_u16x8(wasm_u16x8_extend_low_u8x16(group_bit_size_per_component0_u8)), num_bits_mask);
 				v128_t group_bit_size_per_component1_u32 = wasm_v128_and(wasm_u32x4_extend_low_u16x8(wasm_u16x8_extend_low_u8x16(group_bit_size_per_component1_u8)), num_bits_mask);
 
-				if (version >= compressed_tracks_version16::v02_01_99_1)
+				if (has_remapped_raw_bits)
 				{
 					// If the number of bits is 31, we are the raw bit rate and we need to add 1 (we'll add 31 below, and 1 more for a total of 32 bits)
 					// If the number of bits is 31, our mask's value will be 0xFFFFFFFF which is -1, otherwise it is 0x00000000
@@ -1091,7 +1123,7 @@ namespace acl
 				uint8x16_t bits0 = vld1q_u8(format_per_track_data0 + group_offset);
 				uint8x16_t bits1 = vld1q_u8(format_per_track_data1 + group_offset);
 
-				if (version >= compressed_tracks_version16::v02_01_99_1)
+				if (has_remapped_raw_bits)
 				{
 					bits0 = vandq_u8(bits0, num_bits_mask_q);
 					bits1 = vandq_u8(bits1, num_bits_mask_q);
@@ -1123,7 +1155,7 @@ namespace acl
 				uint8x8_t bits0 = vreinterpret_u8_u32(vld1_lane_u32(bit_cast<const uint32_t*>(format_per_track_data0 + group_offset), zero_d, 0));
 				uint8x8_t bits1 = vreinterpret_u8_u32(vld1_lane_u32(bit_cast<const uint32_t*>(format_per_track_data1 + group_offset), zero_d, 0));
 
-				if (version >= compressed_tracks_version16::v02_01_99_1)
+				if (has_remapped_raw_bits)
 				{
 					bits0 = vand_u8(bits0, num_bits_mask_d);
 					bits1 = vand_u8(bits1, num_bits_mask_d);

@@ -36,6 +36,7 @@
 
 #include <cstdint>
 #include <utility>
+#include <vector>
 
 using namespace acl;
 using namespace acl::acl_impl;
@@ -870,7 +871,7 @@ TEST_CASE("legacy v02_02_00 tracks_header backward compatibility", "[core][utils
 	REQUIRE(compress_track_list(allocator, raw_tracks, settings, tracks, stats).empty());
 	REQUIRE(tracks != nullptr);
 
-	// Rewrite tracks_header in-place to the v02_02_00 layout and recompute the buffer hash.
+	// Rewrite scalar animated samples from LE to BE, rewrite tracks_header to v02_02_00, and recompute the buffer hash.
 	uint8_t* raw_bytes = reinterpret_cast<uint8_t*>(tracks);
 	acl_impl::tracks_header_v2_t v2_header = {};
 	std::memcpy(&v2_header, raw_bytes + sizeof(acl_impl::raw_buffer_header), sizeof(v2_header));
@@ -878,6 +879,61 @@ TEST_CASE("legacy v02_02_00 tracks_header backward compatibility", "[core][utils
 	const uint32_t num_tracks = v2_header.num_tracks;
 	const uint32_t header_num_samples = v2_header.num_samples;
 	const float header_sample_rate = float(v2_header.get_sample_rate());
+
+	{
+		const acl_impl::scalar_tracks_header& scalar_header = acl_impl::get_scalar_tracks_header(*tracks);
+		const acl_impl::track_metadata* metadata = scalar_header.get_track_metadata();
+		uint8_t* animated_data = const_cast<uint8_t*>(scalar_header.get_track_animated_values());
+		const uint32_t num_components = get_track_num_sample_elements(track_type);
+
+		uint64_t total_bits = 0U;
+		for (uint32_t sample_index = 0U; sample_index < header_num_samples; ++sample_index)
+		{
+			for (uint32_t track_index = 0U; track_index < num_tracks; ++track_index)
+			{
+				const uint8_t bit_rate = metadata[track_index].get_bit_rate();
+				if (bit_rate == 0U)
+					continue;
+				if (metadata[track_index].get_sample_interpolation_mode() == sample_interpolation_mode_t::mixed)
+					total_bits += acl_impl::k_num_sample_interpolator_bits;
+				total_bits += uint64_t(acl_impl::get_num_bits_at_bit_rate(bit_rate)) * num_components;
+			}
+		}
+
+		const uint32_t animated_byte_size = align_to(uint32_t(total_bits), 8U) / 8U;
+		if (animated_byte_size != 0U)
+		{
+			std::vector<uint8_t> be_animated(animated_byte_size, 0U);
+			uint64_t bit_offset = 0U;
+			for (uint32_t sample_index = 0U; sample_index < header_num_samples; ++sample_index)
+			{
+				for (uint32_t track_index = 0U; track_index < num_tracks; ++track_index)
+				{
+					const uint8_t bit_rate = metadata[track_index].get_bit_rate();
+					if (bit_rate == 0U)
+						continue;
+					if (metadata[track_index].get_sample_interpolation_mode() == sample_interpolation_mode_t::mixed)
+					{
+						uint32_t value = 0U;
+						memcpy_bits_le(&value, 0U, animated_data, bit_offset, acl_impl::k_num_sample_interpolator_bits);
+						uint32_t value_be = byte_swap(value << (32U - acl_impl::k_num_sample_interpolator_bits));
+						memcpy_bits_be(be_animated.data(), bit_offset, &value_be, 0U, acl_impl::k_num_sample_interpolator_bits);
+						bit_offset += acl_impl::k_num_sample_interpolator_bits;
+					}
+					const uint32_t num_bits = acl_impl::get_num_bits_at_bit_rate(bit_rate);
+					for (uint32_t comp = 0U; comp < num_components; ++comp)
+					{
+						uint32_t value = 0U;
+						memcpy_bits_le(&value, 0U, animated_data, bit_offset, num_bits);
+						uint32_t value_be = byte_swap(value << (32U - num_bits));
+						memcpy_bits_be(be_animated.data(), bit_offset, &value_be, 0U, num_bits);
+						bit_offset += num_bits;
+					}
+				}
+			}
+			std::memcpy(animated_data, be_animated.data(), animated_byte_size);
+		}
+	}
 
 	acl_impl::tracks_header_v1_t v1_header = {};
 	v1_header.tag = v2_header.tag;
@@ -969,7 +1025,7 @@ TEST_CASE("legacy v02_02_00 transform tracks_header backward compatibility", "[c
 	REQUIRE(compress_track_list(allocator, raw_tracks, settings, tracks, stats).empty());
 	REQUIRE(tracks != nullptr);
 
-	// Rewrite tracks_header and sub-track types in-place to the v02_02_00 layout and recompute the buffer hash.
+	// Rewrite animated samples from LE to BE, sub-track types to MSB-first, tracks_header to v02_02_00, and recompute the buffer hash.
 	uint8_t* raw_bytes = reinterpret_cast<uint8_t*>(tracks);
 	acl_impl::tracks_header_v2_t v2_header = {};
 	std::memcpy(&v2_header, raw_bytes + sizeof(acl_impl::raw_buffer_header), sizeof(v2_header));
@@ -979,6 +1035,86 @@ TEST_CASE("legacy v02_02_00 transform tracks_header backward compatibility", "[c
 	const float header_sample_rate = float(v2_header.get_sample_rate());
 
 	acl_impl::transform_tracks_header& transform_header = acl_impl::get_transform_tracks_header(*tracks);
+	{
+		const uint32_t num_rot = transform_header.num_animated_rotation_sub_tracks;
+		const uint32_t num_rot_padded = align_to(num_rot, 4U);
+		const uint32_t num_trans = transform_header.num_animated_translation_sub_tracks;
+		const uint32_t num_scale = transform_header.num_animated_scale_sub_tracks;
+
+		acl_impl::segment_header& seg = transform_header.get_segment_headers()[0];
+		uint8_t* format_per_track_data = nullptr;
+		uint8_t* range_data = nullptr;
+		uint8_t* animated_data = nullptr;
+		transform_header.get_segment_data(v2_header, seg, format_per_track_data, range_data, animated_data);
+
+		const uint32_t pose_bit_size = seg.animated_pose_bit_size;
+		const uint32_t animated_byte_size = align_to(pose_bit_size * header_num_samples, 8U) / 8U;
+		if (animated_byte_size != 0U)
+		{
+			std::vector<uint8_t> be_animated(animated_byte_size, 0U);
+			uint64_t bit_offset = 0U;
+			for (uint32_t sample_index = 0U; sample_index < header_num_samples; ++sample_index)
+			{
+				const uint8_t* fmt_ptr = format_per_track_data;
+				for (uint32_t i = 0U; i < num_rot; ++i)
+				{
+					uint32_t bits = fmt_ptr[i] & 0x1FU;
+					if (bits == 31U)
+						bits = 32U;
+					if (bits != 0U)
+					{
+						for (uint32_t c = 0U; c < 3U; ++c)
+						{
+							uint32_t value = 0U;
+							memcpy_bits_le(&value, 0U, animated_data, bit_offset, bits);
+							uint32_t value_be = byte_swap(value << (32U - bits));
+							memcpy_bits_be(be_animated.data(), bit_offset, &value_be, 0U, bits);
+							bit_offset += bits;
+						}
+					}
+				}
+				fmt_ptr += num_rot_padded;
+
+				for (uint32_t i = 0U; i < num_trans; ++i)
+				{
+					uint32_t bits = fmt_ptr[i];
+					if (bits == 31U)
+						bits = 32U;
+					if (bits != 0U)
+					{
+						for (uint32_t c = 0U; c < 3U; ++c)
+						{
+							uint32_t value = 0U;
+							memcpy_bits_le(&value, 0U, animated_data, bit_offset, bits);
+							uint32_t value_be = byte_swap(value << (32U - bits));
+							memcpy_bits_be(be_animated.data(), bit_offset, &value_be, 0U, bits);
+							bit_offset += bits;
+						}
+					}
+				}
+				fmt_ptr += num_trans;
+
+				for (uint32_t i = 0U; i < num_scale; ++i)
+				{
+					uint32_t bits = fmt_ptr[i];
+					if (bits == 31U)
+						bits = 32U;
+					if (bits != 0U)
+					{
+						for (uint32_t c = 0U; c < 3U; ++c)
+						{
+							uint32_t value = 0U;
+							memcpy_bits_le(&value, 0U, animated_data, bit_offset, bits);
+							uint32_t value_be = byte_swap(value << (32U - bits));
+							memcpy_bits_be(be_animated.data(), bit_offset, &value_be, 0U, bits);
+							bit_offset += bits;
+						}
+					}
+				}
+			}
+			std::memcpy(animated_data, be_animated.data(), animated_byte_size);
+		}
+	}
 	const uint32_t num_sub_tracks_per_bone = v2_header.get_has_scale() ? 3U : 2U;
 	const uint32_t num_sub_track_entries = ((num_tracks + acl_impl::k_num_sub_tracks_per_packed_entry - 1U) / acl_impl::k_num_sub_tracks_per_packed_entry) * num_sub_tracks_per_bone;
 	acl_impl::packed_sub_track_types* sub_track_types = transform_header.get_sub_track_types();

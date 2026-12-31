@@ -44,6 +44,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 using namespace acl;
 using namespace acl::acl_impl;
@@ -70,7 +71,15 @@ namespace
 		static constexpr compressed_tracks_version16 version_supported() { return compressed_tracks_version16::v02_02_00; }
 	};
 
-	// Converts a compressed multi-segment clip from v02_03_99_0 (9/7 scl_sq) to v02_02_00 (8/8 linear) in-place.
+	void copy_field_le_to_be(uint8_t* dst, const uint8_t* src, uint64_t bit_offset, uint32_t num_bits)
+	{
+		uint32_t value = 0U;
+		memcpy_bits_le(&value, 0U, src, bit_offset, num_bits);
+		uint32_t value_be = byte_swap(value << (32U - num_bits));
+		memcpy_bits_be(dst, bit_offset, &value_be, 0U, num_bits);
+	}
+
+	// Converts a compressed multi-segment clip from v02_03_99_0 (9/7 scl_sq, LE) to v02_02_00 (8/8 linear, BE) in-place.
 	// This lets us test legacy 8/8 segment range decoding on rotations, translations, and scales.
 	void convert_clip_v23_to_v22_8_8(compressed_tracks* tracks)
 	{
@@ -194,6 +203,72 @@ namespace
 					}
 					range_ptr += 6U;
 				}
+			}
+
+			// Convert animated samples in this segment from little-endian to big-endian
+			const uint32_t* seg_start_indices = transform_header.get_segment_start_indices();
+			const uint32_t seg_num_samples = (seg_index + 1U < transform_header.num_segments)
+				? (seg_start_indices[seg_index + 1U] - seg_start_indices[seg_index])
+				: (num_samples - seg_start_indices[seg_index]);
+			const uint32_t pose_bit_size = segment_headers[seg_index].animated_pose_bit_size;
+			const uint32_t animated_byte_size = align_to(pose_bit_size * seg_num_samples, 8U) / 8U;
+			if (animated_byte_size != 0U)
+			{
+				const uint32_t num_scale_components = is_uniform_scale ? 1U : 3U;
+				std::vector<uint8_t> be_animated(animated_byte_size, 0U);
+				uint64_t bit_offset = 0U;
+				for (uint32_t sample_index = 0U; sample_index < seg_num_samples; ++sample_index)
+				{
+					const uint8_t* seg_fmt_ptr = format_per_track_data;
+					for (uint32_t i = 0U; i < num_rot; ++i)
+					{
+						uint32_t bits = seg_fmt_ptr[i] & 0x1FU;
+						if (bits == 31U)
+							bits = 32U;
+						if (bits != 0U)
+						{
+							for (uint32_t c = 0U; c < 3U; ++c)
+							{
+								copy_field_le_to_be(be_animated.data(), animated_data, bit_offset, bits);
+								bit_offset += bits;
+							}
+						}
+					}
+					seg_fmt_ptr += num_rot_padded;
+
+					for (uint32_t i = 0U; i < num_trans; ++i)
+					{
+						uint32_t bits = seg_fmt_ptr[i];
+						if (bits == 31U)
+							bits = 32U;
+						if (bits != 0U)
+						{
+							for (uint32_t c = 0U; c < 3U; ++c)
+							{
+								copy_field_le_to_be(be_animated.data(), animated_data, bit_offset, bits);
+								bit_offset += bits;
+							}
+						}
+					}
+					seg_fmt_ptr += num_trans;
+
+					for (uint32_t i = 0U; i < num_scale; ++i)
+					{
+						uint32_t bits = seg_fmt_ptr[i];
+						if (bits == 31U)
+							bits = 32U;
+						if (bits != 0U)
+						{
+							for (uint32_t c = 0U; c < num_scale_components; ++c)
+							{
+								copy_field_le_to_be(be_animated.data(), animated_data, bit_offset, bits);
+								bit_offset += bits;
+							}
+						}
+					}
+				}
+				REQUIRE(bit_offset == uint64_t(pose_bit_size) * seg_num_samples);
+				std::memcpy(animated_data, be_animated.data(), animated_byte_size);
 			}
 		}
 

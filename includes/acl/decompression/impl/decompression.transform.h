@@ -1026,7 +1026,7 @@ namespace acl
 
 
 		template<class decompression_settings_type, class track_writer_type>
-		inline void decompress_tracks_v0(const persistent_transform_decompression_context_v0& context, track_writer_type& writer)
+		inline void decompress_tracks_impl(const persistent_transform_decompression_context_v0& context, track_writer_type& writer)
 		{
 			const compressed_tracks* tracks = context.tracks;
 			const tracks_header_t& header = get_tracks_header(*tracks);
@@ -1054,8 +1054,7 @@ namespace acl
 			// A VQS track has a uniform scale, we write it with 'write_scale(uint32_t, rtm::scalarf_arg0)' when the writer has it
 			const bool is_uniform_scale = decompression_settings_type::is_track_type_supported(track_type8::vqsf) && has_uniform_scale(header);
 
-			const compressed_tracks_version16 version = get_version<decompression_settings_type>(context.get_version());
-			const bool is_legacy_sub_track_types = version < compressed_tracks_version16::v02_03_99_0;
+			const bool is_legacy_sub_track_types = !decompression_settings_type::is_format_v1();
 
 			const transform_tracks_header& transforms_header = get_transform_tracks_header(*tracks);
 			const packed_sub_track_types* sub_track_types = transforms_header.get_sub_track_types();
@@ -1336,6 +1335,20 @@ namespace acl
 				restore_fp_exceptions(fp_env);
 		}
 
+		template<class decompression_settings_type, class track_writer_type>
+		inline void decompress_tracks_v0(const persistent_transform_decompression_context_v0& context, track_writer_type& writer)
+		{
+			ACL_ASSERT(context.get_version() < compressed_tracks_version16::v02_03_99_0, "Unexpected version for decompress_tracks_v0");
+			decompress_tracks_impl<version_decompression_settings_adapter<decompression_settings_type, false>>(context, writer);
+		}
+
+		template<class decompression_settings_type, class track_writer_type>
+		inline void decompress_tracks_v1(const persistent_transform_decompression_context_v0& context, track_writer_type& writer)
+		{
+			ACL_ASSERT(context.get_version() >= compressed_tracks_version16::v02_03_99_0, "Unexpected version for decompress_tracks_v1");
+			decompress_tracks_impl<version_decompression_settings_adapter<decompression_settings_type, true>>(context, writer);
+		}
+
 		// We only initialize some variables when we need them which prompts the compiler to complain
 		// The usage is perfectly safe and because this code is VERY hot and needs to be as fast as possible,
 		// we disable the warning to avoid zeroing out things we don't need
@@ -1351,7 +1364,7 @@ namespace acl
 #endif
 
 		template<class decompression_settings_type, class track_writer_type>
-		inline void decompress_track_v0(const persistent_transform_decompression_context_v0& context, uint32_t track_index, track_writer_type& writer)
+		inline void decompress_track_impl(const persistent_transform_decompression_context_v0& context, uint32_t track_index, track_writer_type& writer)
 		{
 			const compressed_tracks* tracks = context.tracks;
 			const tracks_header_t& tracks_header_ = get_tracks_header(*tracks);
@@ -1417,8 +1430,7 @@ namespace acl
 			// Equivalent to: has_scale ? 0xFFFFFFFF : 0x00000000
 			const uint32_t scale_sub_track_mask = static_cast<uint32_t>(-int32_t(has_scale));
 
-			const compressed_tracks_version16 version = get_version<decompression_settings_type>(context.get_version());
-			const bool is_legacy_sub_track_types = version < compressed_tracks_version16::v02_03_99_0;
+			const bool is_legacy_sub_track_types = !decompression_settings_type::is_format_v1();
 
 			const uint32_t sub_track_entry_index = track_index / 16U;
 			const uint32_t packed_index = track_index % 16U;
@@ -1644,6 +1656,20 @@ namespace acl
 
 			if (decompression_settings_type::disable_fp_exeptions())
 				restore_fp_exceptions(fp_env);
+		}
+
+		template<class decompression_settings_type, class track_writer_type>
+		inline void decompress_track_v0(const persistent_transform_decompression_context_v0& context, uint32_t track_index, track_writer_type& writer)
+		{
+			ACL_ASSERT(context.get_version() < compressed_tracks_version16::v02_03_99_0, "Unexpected version for decompress_track_v0");
+			decompress_track_impl<version_decompression_settings_adapter<decompression_settings_type, false>>(context, track_index, writer);
+		}
+
+		template<class decompression_settings_type, class track_writer_type>
+		inline void decompress_track_v1(const persistent_transform_decompression_context_v0& context, uint32_t track_index, track_writer_type& writer)
+		{
+			ACL_ASSERT(context.get_version() >= compressed_tracks_version16::v02_03_99_0, "Unexpected version for decompress_track_v1");
+			decompress_track_impl<version_decompression_settings_adapter<decompression_settings_type, true>>(context, track_index, writer);
 		}
 
 		// Restore our warnings

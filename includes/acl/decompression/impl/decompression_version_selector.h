@@ -129,9 +129,19 @@ namespace acl
 		//////////////////////////////////////////////////////////////////////////
 		// Optimized for ACL 2.3.0
 		//////////////////////////////////////////////////////////////////////////
+		template<compressed_tracks_version16 version>
+		struct decompression_version_selector_v1 : decompression_version_selector_v0<version>
+		{
+			template<class decompression_settings_type, class track_writer_type, class context_type>
+			RTM_FORCE_INLINE static void decompress_tracks(context_type& context, track_writer_type& writer) { acl_impl::decompress_tracks_v1<decompression_settings_type>(context, writer); }
+
+			template<class decompression_settings_type, class track_writer_type, class context_type>
+			RTM_FORCE_INLINE static void decompress_track(context_type& context, uint32_t track_index, track_writer_type& writer) { acl_impl::decompress_track_v1<decompression_settings_type>(context, track_index, writer); }
+		};
+
 		template<>
 		struct decompression_version_selector<compressed_tracks_version16::v02_03_99_0>
-			: decompression_version_selector_v0<compressed_tracks_version16::v02_03_99_0>
+			: decompression_version_selector_v1<compressed_tracks_version16::v02_03_99_0>
 		{};
 
 		//////////////////////////////////////////////////////////////////////////
@@ -299,8 +309,10 @@ namespace acl
 				case compressed_tracks_version16::v02_02_99_0:
 				case compressed_tracks_version16::v02_02_99_1:
 				case compressed_tracks_version16::v02_02_00:
-				case compressed_tracks_version16::v02_03_99_0:
 					acl_impl::decompress_tracks_v0<decompression_settings_type>(context, writer);
+					break;
+				case compressed_tracks_version16::v02_03_99_0:
+					acl_impl::decompress_tracks_v1<decompression_settings_type>(context, writer);
 					break;
 				case compressed_tracks_version16::none:
 				case compressed_tracks_version16::any:
@@ -323,8 +335,10 @@ namespace acl
 				case compressed_tracks_version16::v02_02_99_0:
 				case compressed_tracks_version16::v02_02_99_1:
 				case compressed_tracks_version16::v02_02_00:
-				case compressed_tracks_version16::v02_03_99_0:
 					acl_impl::decompress_track_v0<decompression_settings_type>(context, track_index, writer);
+					break;
+				case compressed_tracks_version16::v02_03_99_0:
+					acl_impl::decompress_track_v1<decompression_settings_type>(context, track_index, writer);
 					break;
 				case compressed_tracks_version16::none:
 				case compressed_tracks_version16::any:

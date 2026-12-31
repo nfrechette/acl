@@ -118,6 +118,29 @@ namespace acl
 		static_assert(sizeof(persistent_transform_decompression_context_v0) == 128, "Unexpected size");
 		static_assert(offsetof(persistent_transform_decompression_context_v0, tracks) == 0, "tracks pointer needs to be the first member");
 
+		// Wraps decompression_settings to pin whether the compressed tracks use the v1 (v02_03_99_0+) format.
+		// Forwards members instead of inheriting so callers can mark their settings struct 'final'.
+		template<class decompression_settings_type, bool is_v1>
+		struct version_decompression_settings_adapter
+		{
+			using database_settings_type = typename decompression_settings_type::database_settings_type;
+
+			static constexpr bool clamp_sample_time() { return decompression_settings_type::clamp_sample_time(); }
+			static constexpr bool is_track_type_supported(track_type8 type) { return decompression_settings_type::is_track_type_supported(type); }
+			static constexpr bool disable_fp_exeptions() { return decompression_settings_type::disable_fp_exeptions(); }
+			static constexpr compressed_tracks_version16 version_supported() { return decompression_settings_type::version_supported(); }
+			static constexpr bool skip_initialize_safety_checks() { return decompression_settings_type::skip_initialize_safety_checks(); }
+			static constexpr bool is_wrapping_supported() { return decompression_settings_type::is_wrapping_supported(); }
+			static constexpr bool is_per_track_rounding_supported() { return decompression_settings_type::is_per_track_rounding_supported(); }
+			static constexpr bool is_rotation_format_supported(rotation_format8 format) { return decompression_settings_type::is_rotation_format_supported(format); }
+			static constexpr bool is_translation_format_supported(vector_format8 format) { return decompression_settings_type::is_translation_format_supported(format); }
+			static constexpr bool is_scale_format_supported(vector_format8 format) { return decompression_settings_type::is_scale_format_supported(format); }
+			static constexpr bool normalize_rotations() { return decompression_settings_type::normalize_rotations(); }
+			static constexpr rotation_normalization_policy_t get_rotation_normalization_policy() { return decompression_settings_type::get_rotation_normalization_policy(); }
+			static constexpr bool are_extended_samples_supported() { return decompression_settings_type::are_extended_samples_supported(); }
+			static constexpr bool is_format_v1() { return is_v1; }
+		};
+
 		// We use adapters to wrap the decompression_settings
 		// This allows us to re-use the code for skipping and decompressing Vector3 samples
 		// Code generation will generate specialized code for each specialization
@@ -130,6 +153,7 @@ namespace acl
 			static constexpr bool is_vector_format_supported(vector_format8 format) { return decompression_settings_type::is_translation_format_supported(format); }
 			static constexpr bool is_per_track_rounding_supported() { return decompression_settings_type::is_per_track_rounding_supported(); }
 			static constexpr compressed_tracks_version16 version_supported() { return decompression_settings_type::version_supported(); }
+			static constexpr bool is_format_v1() { return decompression_settings_type::is_format_v1(); }
 		};
 
 		template<class decompression_settings_type>
@@ -141,6 +165,7 @@ namespace acl
 			static constexpr bool is_vector_format_supported(vector_format8 format) { return decompression_settings_type::is_scale_format_supported(format); }
 			static constexpr bool is_per_track_rounding_supported() { return decompression_settings_type::is_per_track_rounding_supported(); }
 			static constexpr compressed_tracks_version16 version_supported() { return decompression_settings_type::version_supported(); }
+			static constexpr bool is_format_v1() { return decompression_settings_type::is_format_v1(); }
 		};
 
 		// Returns the statically known number of rotation formats supported by the decompression settings

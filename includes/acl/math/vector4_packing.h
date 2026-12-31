@@ -190,9 +190,71 @@ namespace acl
 #endif
 	}
 
+	/// Assumes `vector_data` is in little-endian bit order and is padded to load up to 23 bytes from it.
+	ACL_NO_DISCARD inline rtm::vector4f RTM_SIMD_CALL unpack_vector4_128_unsafe_le(const uint8_t* vector_data, uint32_t bit_offset)
+	{
+#if defined(RTM_SSE2_INTRINSICS)
+		const uint32_t byte_offset = bit_offset / 8U;
+		const uint32_t shift_offset = bit_offset % 8U;
+
+		const __m128i raw_bytes0 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(vector_data + byte_offset));
+		const __m128i raw_bytes1 = _mm_loadl_epi64(reinterpret_cast<const __m128i*>(vector_data + byte_offset + 12U));
+
+		__m128i xy = _mm_shuffle_epi32(raw_bytes0, _MM_SHUFFLE(2, 1, 1, 0));
+		__m128i zw = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(raw_bytes0), _mm_castsi128_pd(raw_bytes1), _MM_SHUFFLE2(0, 1)));
+
+		const __m128i shift_offset_u64 = _mm_cvtsi32_si128(static_cast<int32_t>(shift_offset));
+		xy = _mm_srl_epi64(xy, shift_offset_u64);
+		zw = _mm_srl_epi64(zw, shift_offset_u64);
+
+		return _mm_shuffle_ps(_mm_castsi128_ps(xy), _mm_castsi128_ps(zw), _MM_SHUFFLE(2, 0, 2, 0));
+#elif defined(RTM_NEON_INTRINSICS)
+		const uint32_t byte_offset = bit_offset / 8U;
+		const uint32_t shift_offset = bit_offset % 8U;
+
+		const uint32_t x32 = static_cast<uint32_t>(unaligned_load<uint64_t>(vector_data + byte_offset + 0U) >> shift_offset);
+		const uint32_t y32 = static_cast<uint32_t>(unaligned_load<uint64_t>(vector_data + byte_offset + 4U) >> shift_offset);
+		const uint32_t z32 = static_cast<uint32_t>(unaligned_load<uint64_t>(vector_data + byte_offset + 8U) >> shift_offset);
+		const uint32_t w32 = static_cast<uint32_t>(unaligned_load<uint64_t>(vector_data + byte_offset + 12U) >> shift_offset);
+
+		const uint32x2_t xy = vcreate_u32(static_cast<uint64_t>(x32) | (static_cast<uint64_t>(y32) << 32U));
+		const uint32x2_t zw = vcreate_u32(static_cast<uint64_t>(z32) | (static_cast<uint64_t>(w32) << 32U));
+		return vreinterpretq_f32_u32(vcombine_u32(xy, zw));
+#elif defined(RTM_WASM128_INTRINSICS)
+		const uint32_t byte_offset = bit_offset / 8U;
+		const uint32_t shift_offset = bit_offset % 8U;
+
+		const v128_t raw_bytes0 = wasm_v128_load(vector_data + byte_offset);
+		const v128_t raw_bytes1 = wasm_v128_load64_zero(vector_data + byte_offset + 12U);
+
+		v128_t xy = wasm_i32x4_shuffle(raw_bytes0, raw_bytes0, 0, 1, 1, 2);
+		v128_t zw = wasm_i32x4_shuffle(raw_bytes0, raw_bytes1, 2, 3, 4, 5);
+
+		xy = wasm_u64x2_shr(xy, shift_offset);
+		zw = wasm_u64x2_shr(zw, shift_offset);
+
+		return wasm_i32x4_shuffle(xy, zw, 0, 2, 4, 6);
+#else
+		const uint32_t byte_offset = bit_offset / 8U;
+		const uint32_t shift_offset = bit_offset % 8U;
+
+		const uint32_t x32 = static_cast<uint32_t>(unaligned_load<uint64_t>(vector_data + byte_offset + 0U) >> shift_offset);
+		const uint32_t y32 = static_cast<uint32_t>(unaligned_load<uint64_t>(vector_data + byte_offset + 4U) >> shift_offset);
+		const uint32_t z32 = static_cast<uint32_t>(unaligned_load<uint64_t>(vector_data + byte_offset + 8U) >> shift_offset);
+		const uint32_t w32 = static_cast<uint32_t>(unaligned_load<uint64_t>(vector_data + byte_offset + 12U) >> shift_offset);
+
+		float x, y, z, w;
+		std::memcpy(&x, &x32, sizeof(float));
+		std::memcpy(&y, &y32, sizeof(float));
+		std::memcpy(&z, &z32, sizeof(float));
+		std::memcpy(&w, &w32, sizeof(float));
+		return rtm::vector_set(x, y, z, w);
+#endif
+	}
+
 	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 23 bytes from it.
-	/// \deprecated Use unpack_vector4_128_unsafe_be instead; to be removed in v2.4.
-	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector4_128_unsafe_be' instead, to be removed in v2.4")
+	/// \deprecated Use unpack_vector4_128_unsafe_be or unpack_vector4_128_unsafe_le instead; to be removed in v2.4.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector4_128_unsafe_be' or 'unpack_vector4_128_unsafe_le' instead, to be removed in v2.4")
 	inline rtm::vector4f RTM_SIMD_CALL unpack_vector4_128_unsafe(const uint8_t* vector_data, uint32_t bit_offset)
 	{
 		return unpack_vector4_128_unsafe_be(vector_data, bit_offset);
@@ -299,9 +361,35 @@ namespace acl
 		}
 	}
 
+	/// Packs data in little-endian bit order and assumes `out_vector_data` is padded to write up to 16 bytes to it.
+	inline void RTM_SIMD_CALL pack_vector4_uXX_unsafe_le(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
+	{
+		ACL_ASSERT(num_bits != 0U && num_bits <= 23U, "This function supports between 1 and 23 bits per component");
+
+		const uint64_t vector_x = pack_scalar_unsigned(rtm::vector_get_x(vector), num_bits);
+		const uint64_t vector_y = pack_scalar_unsigned(rtm::vector_get_y(vector), num_bits);
+		const uint64_t vector_z = pack_scalar_unsigned(rtm::vector_get_z(vector), num_bits);
+		const uint64_t vector_w = pack_scalar_unsigned(rtm::vector_get_w(vector), num_bits);
+
+		if (num_bits * 3U >= 64U)
+		{
+			const uint64_t lo = vector_x | (vector_y << num_bits) | (vector_z << (num_bits * 2U));
+			const uint64_t hi = (vector_z >> (64U - num_bits * 2U)) | (vector_w << (num_bits * 3U - 64U));
+			unaligned_write(lo, out_vector_data);
+			unaligned_write(hi, out_vector_data + 8U);
+		}
+		else
+		{
+			const uint64_t lo = vector_x | (vector_y << num_bits) | (vector_z << (num_bits * 2U)) | (vector_w << (num_bits * 3U));
+			const uint64_t hi = vector_w >> (64U - num_bits * 3U);
+			unaligned_write(lo, out_vector_data);
+			unaligned_write(hi, out_vector_data + 8U);
+		}
+	}
+
 	/// Packs data in big-endian bit order and assumes `out_vector_data` is padded to write up to 16 bytes to it.
-	/// \deprecated Use pack_vector4_uXX_unsafe_be instead; to be removed in v2.4.
-	ACL_DEPRECATED("Use 'pack_vector4_uXX_unsafe_be' instead, to be removed in v2.4")
+	/// \deprecated Use pack_vector4_uXX_unsafe_be or pack_vector4_uXX_unsafe_le instead; to be removed in v2.4.
+	ACL_DEPRECATED("Use 'pack_vector4_uXX_unsafe_be' or 'pack_vector4_uXX_unsafe_le' instead, to be removed in v2.4")
 	inline void RTM_SIMD_CALL pack_vector4_uXX_unsafe(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
 	{
 		pack_vector4_uXX_unsafe_be(vector, num_bits, out_vector_data);
@@ -483,9 +571,112 @@ namespace acl
 #endif
 	}
 
+	/// Assumes `vector_data` is in little-endian bit order and is padded to load up to 16 bytes from it.
+	ACL_NO_DISCARD inline rtm::vector4f RTM_SIMD_CALL unpack_vector4_uXX_unsafe_le(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
+	{
+		ACL_ASSERT(num_bits <= 23U, "This function does not support reading more than 23 bits per component");
+
+		struct PackedTableEntry
+		{
+			explicit constexpr PackedTableEntry(uint8_t num_bits_)
+				: max_value(num_bits_ == 0U ? 1.0F : (1.0F / float((1U << num_bits_) - 1U)))
+				, mask((1U << num_bits_) - 1U)
+			{}
+
+			float max_value;
+			uint32_t mask;
+		};
+
+		alignas(64) static constexpr PackedTableEntry k_packed_constants[24] =
+		{
+			PackedTableEntry(0), PackedTableEntry(1), PackedTableEntry(2), PackedTableEntry(3),
+			PackedTableEntry(4), PackedTableEntry(5), PackedTableEntry(6), PackedTableEntry(7),
+			PackedTableEntry(8), PackedTableEntry(9), PackedTableEntry(10), PackedTableEntry(11),
+			PackedTableEntry(12), PackedTableEntry(13), PackedTableEntry(14), PackedTableEntry(15),
+			PackedTableEntry(16), PackedTableEntry(17), PackedTableEntry(18), PackedTableEntry(19),
+			PackedTableEntry(20), PackedTableEntry(21), PackedTableEntry(22), PackedTableEntry(23),
+		};
+
+#if defined(RTM_SSE2_INTRINSICS)
+		const __m128i mask = _mm_castps_si128(_mm_load_ps1(reinterpret_cast<const float*>(&k_packed_constants[num_bits].mask)));
+		const __m128 inv_max_value = _mm_load_ps1(&k_packed_constants[num_bits].max_value);
+
+		const uint32_t x32 = unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U);
+		bit_offset += num_bits;
+		const uint32_t y32 = unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U);
+		bit_offset += num_bits;
+		const uint32_t z32 = unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U);
+		bit_offset += num_bits;
+		const uint32_t w32 = unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U);
+
+		__m128i int_value = _mm_set_epi32(static_cast<int32_t>(w32), static_cast<int32_t>(z32), static_cast<int32_t>(y32), static_cast<int32_t>(x32));
+		int_value = _mm_and_si128(int_value, mask);
+		const __m128 value = _mm_cvtepi32_ps(int_value);
+		return _mm_mul_ps(value, inv_max_value);
+#elif defined(RTM_NEON_INTRINSICS)
+#if defined(RTM_COMPILER_MSVC)
+		const uint32x4_t mask = vdupq_n_u32(static_cast<int32_t>(k_packed_constants[num_bits].mask));
+#else
+		const uint32x4_t mask = vdupq_n_u32(k_packed_constants[num_bits].mask);
+#endif
+		const float inv_max_value = k_packed_constants[num_bits].max_value;
+
+		const uint32_t x32 = unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U);
+		bit_offset += num_bits;
+		const uint32_t y32 = unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U);
+		bit_offset += num_bits;
+		const uint32_t z32 = unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U);
+		bit_offset += num_bits;
+		const uint32_t w32 = unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U);
+
+		const uint32x2_t xy = vcreate_u32(static_cast<uint64_t>(x32) | (static_cast<uint64_t>(y32) << 32U));
+		const uint32x2_t zw = vcreate_u32(static_cast<uint64_t>(z32) | (static_cast<uint64_t>(w32) << 32U));
+		uint32x4_t value_u32 = vcombine_u32(xy, zw);
+		value_u32 = vandq_u32(value_u32, mask);
+		const float32x4_t value_f32 = vcvtq_f32_u32(value_u32);
+		return vmulq_n_f32(value_f32, inv_max_value);
+#elif defined(RTM_WASM128_INTRINSICS)
+		const uint32_t byte_offset = bit_offset / 8U;
+		const uint32_t shift_offset = bit_offset % 8U;
+
+		const uint32_t zw_bit_offset = num_bits * 2U;
+		const uint32_t zw_byte_offset = zw_bit_offset / 8U;
+		const uint32_t zw_shift_offset = shift_offset + (zw_bit_offset % 8U);
+
+		v128_t raw_bytes = wasm_v128_load64_zero(vector_data + byte_offset);
+		raw_bytes = wasm_v128_load64_lane(vector_data + byte_offset + zw_byte_offset, raw_bytes, 1);
+
+		const v128_t x64 = wasm_u64x2_shr(raw_bytes, shift_offset);
+		const v128_t y64 = wasm_u64x2_shr(raw_bytes, shift_offset + num_bits);
+		const v128_t z64 = wasm_u64x2_shr(raw_bytes, zw_shift_offset);
+		const v128_t w64 = wasm_u64x2_shr(raw_bytes, zw_shift_offset + num_bits);
+
+		const v128_t xy32 = wasm_i32x4_shuffle(x64, y64, 0, 4, 0, 4);
+		const v128_t zw32 = wasm_i32x4_shuffle(z64, w64, 2, 6, 2, 6);
+		v128_t value_u32 = wasm_i32x4_shuffle(xy32, zw32, 0, 1, 4, 5);
+		value_u32 = wasm_v128_and(value_u32, wasm_u32x4_splat(k_packed_constants[num_bits].mask));
+
+		const v128_t value_f32 = wasm_f32x4_convert_i32x4(value_u32);
+		return wasm_f32x4_mul(value_f32, wasm_f32x4_splat(k_packed_constants[num_bits].max_value));
+#else
+		const uint32_t mask = k_packed_constants[num_bits].mask;
+		const float inv_max_value = k_packed_constants[num_bits].max_value;
+
+		const uint32_t x32 = (unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U)) & mask;
+		bit_offset += num_bits;
+		const uint32_t y32 = (unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U)) & mask;
+		bit_offset += num_bits;
+		const uint32_t z32 = (unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U)) & mask;
+		bit_offset += num_bits;
+		const uint32_t w32 = (unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U)) & mask;
+
+		return rtm::vector_mul(rtm::vector_set(float(x32), float(y32), float(z32), float(w32)), inv_max_value);
+#endif
+	}
+
 	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
-	/// \deprecated Use unpack_vector4_uXX_unsafe_be instead; to be removed in v2.4.
-	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector4_uXX_unsafe_be' instead, to be removed in v2.4")
+	/// \deprecated Use unpack_vector4_uXX_unsafe_be or unpack_vector4_uXX_unsafe_le instead; to be removed in v2.4.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector4_uXX_unsafe_be' or 'unpack_vector4_uXX_unsafe_le' instead, to be removed in v2.4")
 	inline rtm::vector4f RTM_SIMD_CALL unpack_vector4_uXX_unsafe(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
 	{
 		return unpack_vector4_uXX_unsafe_be(num_bits, vector_data, bit_offset);
@@ -574,9 +765,54 @@ namespace acl
 #endif
 	}
 
+	/// Assumes `vector_data` is in little-endian bit order and is padded to load up to 16 bytes from it.
+	ACL_NO_DISCARD inline rtm::vector4f RTM_SIMD_CALL unpack_vector2_64_unsafe_le(const uint8_t* vector_data, uint32_t bit_offset)
+	{
+#if defined(RTM_SSE2_INTRINSICS)
+		const uint32_t byte_offset = bit_offset / 8U;
+		const uint32_t shift_offset = bit_offset % 8U;
+
+		const __m128i raw_bytes = _mm_loadu_si128(reinterpret_cast<const __m128i*>(vector_data + byte_offset));
+		__m128i xy = _mm_shuffle_epi32(raw_bytes, _MM_SHUFFLE(2, 1, 1, 0));
+		xy = _mm_srl_epi64(xy, _mm_cvtsi32_si128(static_cast<int32_t>(shift_offset)));
+
+		const __m128 xy_f32 = _mm_castsi128_ps(xy);
+		return _mm_shuffle_ps(xy_f32, xy_f32, _MM_SHUFFLE(2, 0, 2, 0));
+#elif defined(RTM_NEON_INTRINSICS)
+		const uint32_t byte_offset = bit_offset / 8U;
+		const uint32_t shift_offset = bit_offset % 8U;
+
+		const uint32_t x32 = static_cast<uint32_t>(unaligned_load<uint64_t>(vector_data + byte_offset + 0U) >> shift_offset);
+		const uint32_t y32 = static_cast<uint32_t>(unaligned_load<uint64_t>(vector_data + byte_offset + 4U) >> shift_offset);
+
+		const uint32x2_t xy = vcreate_u32(static_cast<uint64_t>(x32) | (static_cast<uint64_t>(y32) << 32U));
+		return vreinterpretq_f32_u32(vcombine_u32(xy, xy));
+#elif defined(RTM_WASM128_INTRINSICS)
+		const uint32_t byte_offset = bit_offset / 8U;
+		const uint32_t shift_offset = bit_offset % 8U;
+
+		const v128_t raw_bytes = wasm_v128_load(vector_data + byte_offset);
+		v128_t xy = wasm_i32x4_shuffle(raw_bytes, raw_bytes, 0, 1, 1, 2);
+		xy = wasm_u64x2_shr(xy, shift_offset);
+
+		return wasm_i32x4_shuffle(xy, xy, 0, 2, 0, 2);
+#else
+		const uint32_t byte_offset = bit_offset / 8U;
+		const uint32_t shift_offset = bit_offset % 8U;
+
+		const uint32_t x32 = static_cast<uint32_t>(unaligned_load<uint64_t>(vector_data + byte_offset + 0U) >> shift_offset);
+		const uint32_t y32 = static_cast<uint32_t>(unaligned_load<uint64_t>(vector_data + byte_offset + 4U) >> shift_offset);
+
+		float x, y;
+		std::memcpy(&x, &x32, sizeof(float));
+		std::memcpy(&y, &y32, sizeof(float));
+		return rtm::vector_set(x, y, x, y);
+#endif
+	}
+
 	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
-	/// \deprecated Use unpack_vector2_64_unsafe_be instead; to be removed in v2.4.
-	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector2_64_unsafe_be' instead, to be removed in v2.4")
+	/// \deprecated Use unpack_vector2_64_unsafe_be or unpack_vector2_64_unsafe_le instead; to be removed in v2.4.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector2_64_unsafe_be' or 'unpack_vector2_64_unsafe_le' instead, to be removed in v2.4")
 	inline rtm::vector4f RTM_SIMD_CALL unpack_vector2_64_unsafe(const uint8_t* vector_data, uint32_t bit_offset)
 	{
 		return unpack_vector2_64_unsafe_be(vector_data, bit_offset);
@@ -750,9 +986,76 @@ namespace acl
 	}
 #endif
 
+	/// Assumes `vector_data` is in little-endian bit order and is padded to load up to 19 bytes from it.
+	ACL_NO_DISCARD ACL_IMPL_DEBUG_FORCE_INLINE
+	rtm::vector4f RTM_SIMD_CALL unpack_vector3_96_unsafe_le(
+		const uint8_t* vector_data,
+		uint32_t bit_offset)
+	{
+#if defined(RTM_SSE2_INTRINSICS)
+		const uint32_t byte_offset = bit_offset / 8U;
+		const uint32_t shift_offset = bit_offset % 8U;
+
+		const __m128i raw_bytes = _mm_loadu_si128(reinterpret_cast<const __m128i*>(vector_data + byte_offset));
+		__m128i xy = _mm_shuffle_epi32(raw_bytes, _MM_SHUFFLE(2, 1, 1, 0));
+		__m128i zw = _mm_shuffle_epi32(raw_bytes, _MM_SHUFFLE(3, 2, 3, 2));
+
+		const __m128i shift_offset_u64 = _mm_cvtsi32_si128(static_cast<int32_t>(shift_offset));
+		xy = _mm_srl_epi64(xy, shift_offset_u64);
+		zw = _mm_srl_epi64(zw, shift_offset_u64);
+
+		return _mm_shuffle_ps(_mm_castsi128_ps(xy), _mm_castsi128_ps(zw), _MM_SHUFFLE(2, 0, 2, 0));
+#elif defined(RTM_WASM128_INTRINSICS)
+		const uint32_t byte_offset = bit_offset / 8U;
+		const uint32_t shift_offset = bit_offset % 8U;
+
+		const v128_t raw_bytes = wasm_v128_load(vector_data + byte_offset);
+		v128_t xy = wasm_i32x4_shuffle(raw_bytes, raw_bytes, 0, 1, 1, 2);
+		v128_t zw = wasm_i32x4_shuffle(raw_bytes, raw_bytes, 2, 3, 2, 3);
+
+		xy = wasm_u64x2_shr(xy, shift_offset);
+		zw = wasm_u64x2_shr(zw, shift_offset);
+
+		return wasm_i32x4_shuffle(xy, zw, 0, 2, 4, 6);
+#elif defined(RTM_NEON_INTRINSICS)
+		const uint32_t byte_offset = bit_offset / 8U;
+		const int64_t neg_shift_offset = -static_cast<int64_t>(bit_offset % 8U);
+
+		const uint8x16_t raw_bytes = vld1q_u8(vector_data + byte_offset);
+		const uint8x16_t y_ = vextq_u8(raw_bytes, raw_bytes, 4);
+
+		uint64x2_t xy = vcombine_u64(vget_low_u64(vreinterpretq_u64_u8(raw_bytes)), vget_low_u64(vreinterpretq_u64_u8(y_)));
+		uint64x2_t zz = vdupq_lane_u64(vget_high_u64(vreinterpretq_u64_u8(raw_bytes)), 0);
+
+		const int64x2_t shift_s64 = vdupq_n_s64(neg_shift_offset);
+		xy = vshlq_u64(xy, shift_s64);
+		zz = vshlq_u64(zz, shift_s64);
+
+	#if defined(RTM_NEON64_INTRINSICS)
+		const uint32x4_t xyzw_u32 = vuzp1q_u32(vreinterpretq_u32_u64(xy), vreinterpretq_u32_u64(zz));
+	#else
+		const uint32x4_t xyzw_u32 = vuzpq_u32(vreinterpretq_u32_u64(xy), vreinterpretq_u32_u64(zz)).val[0];
+	#endif
+		return vreinterpretq_f32_u32(xyzw_u32);
+#else
+		const uint32_t byte_offset = bit_offset / 8U;
+		const uint32_t shift_offset = bit_offset % 8U;
+
+		const uint32_t x32 = static_cast<uint32_t>(unaligned_load<uint64_t>(vector_data + byte_offset + 0U) >> shift_offset);
+		const uint32_t y32 = static_cast<uint32_t>(unaligned_load<uint64_t>(vector_data + byte_offset + 4U) >> shift_offset);
+		const uint32_t z32 = static_cast<uint32_t>(unaligned_load<uint64_t>(vector_data + byte_offset + 8U) >> shift_offset);
+
+		float x, y, z;
+		std::memcpy(&x, &x32, sizeof(float));
+		std::memcpy(&y, &y32, sizeof(float));
+		std::memcpy(&z, &z32, sizeof(float));
+		return rtm::vector_set(x, y, z);
+#endif
+	}
+
 	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 19 bytes from it.
-	/// \deprecated Use unpack_vector3_96_unsafe_be instead; to be removed in v2.4.
-	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector3_96_unsafe_be' instead, to be removed in v2.4")
+	/// \deprecated Use unpack_vector3_96_unsafe_be or unpack_vector3_96_unsafe_le instead; to be removed in v2.4.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector3_96_unsafe_be' or 'unpack_vector3_96_unsafe_le' instead, to be removed in v2.4")
 	inline rtm::vector4f RTM_SIMD_CALL unpack_vector3_96_unsafe(const uint8_t* vector_data, uint32_t bit_offset)
 	{
 		return unpack_vector3_96_unsafe_be(vector_data, bit_offset);
@@ -1054,9 +1357,25 @@ namespace acl
 		}
 	}
 
+	/// Packs data in little-endian bit order and assumes `out_vector_data` is padded to write up to 16 bytes to it.
+	inline void RTM_SIMD_CALL pack_vector3_uXX_unsafe_le(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
+	{
+		ACL_ASSERT(num_bits != 0U && num_bits <= 23U, "This function supports between 1 and 23 bits per component");
+
+		const uint64_t vector_x = pack_scalar_unsigned(rtm::vector_get_x(vector), num_bits);
+		const uint64_t vector_y = pack_scalar_unsigned(rtm::vector_get_y(vector), num_bits);
+		const uint64_t vector_z = pack_scalar_unsigned(rtm::vector_get_z(vector), num_bits);
+
+		const uint64_t lo = vector_x | (vector_y << num_bits) | (vector_z << (num_bits * 2U));
+		const uint64_t hi = vector_z >> (64U - num_bits * 2U);
+
+		unaligned_write(lo, out_vector_data);
+		unaligned_write(hi, out_vector_data + 8U);
+	}
+
 	/// Packs data in big-endian bit order and assumes `out_vector_data` is padded to write up to 16 bytes to it.
-	/// \deprecated Use pack_vector3_uXX_unsafe_be instead; to be removed in v2.4.
-	ACL_DEPRECATED("Use 'pack_vector3_uXX_unsafe_be' instead, to be removed in v2.4")
+	/// \deprecated Use pack_vector3_uXX_unsafe_be or pack_vector3_uXX_unsafe_le instead; to be removed in v2.4.
+	ACL_DEPRECATED("Use 'pack_vector3_uXX_unsafe_be' or 'pack_vector3_uXX_unsafe_le' instead, to be removed in v2.4")
 	inline void RTM_SIMD_CALL pack_vector3_uXX_unsafe(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
 	{
 		pack_vector3_uXX_unsafe_be(vector, num_bits, out_vector_data);
@@ -1095,9 +1414,25 @@ namespace acl
 		}
 	}
 
+	/// Packs data in little-endian bit order and assumes `out_vector_data` is padded to write up to 16 bytes to it.
+	inline void RTM_SIMD_CALL pack_vector3_sXX_unsafe_le(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
+	{
+		ACL_ASSERT(num_bits != 0U && num_bits <= 23U, "This function supports between 1 and 23 bits per component");
+
+		const uint64_t vector_x = pack_scalar_signed(rtm::vector_get_x(vector), num_bits);
+		const uint64_t vector_y = pack_scalar_signed(rtm::vector_get_y(vector), num_bits);
+		const uint64_t vector_z = pack_scalar_signed(rtm::vector_get_z(vector), num_bits);
+
+		const uint64_t lo = vector_x | (vector_y << num_bits) | (vector_z << (num_bits * 2U));
+		const uint64_t hi = vector_z >> (64U - num_bits * 2U);
+
+		unaligned_write(lo, out_vector_data);
+		unaligned_write(hi, out_vector_data + 8U);
+	}
+
 	/// Packs data in big-endian bit order and assumes `out_vector_data` is padded to write up to 16 bytes to it.
-	/// \deprecated Use pack_vector3_sXX_unsafe_be instead; to be removed in v2.4.
-	ACL_DEPRECATED("Use 'pack_vector3_sXX_unsafe_be' instead, to be removed in v2.4")
+	/// \deprecated Use pack_vector3_sXX_unsafe_be or pack_vector3_sXX_unsafe_le instead; to be removed in v2.4.
+	ACL_DEPRECATED("Use 'pack_vector3_sXX_unsafe_be' or 'pack_vector3_sXX_unsafe_le' instead, to be removed in v2.4")
 	inline void RTM_SIMD_CALL pack_vector3_sXX_unsafe(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
 	{
 		pack_vector3_sXX_unsafe_be(vector, num_bits, out_vector_data);
@@ -1590,9 +1925,234 @@ namespace acl
 	}
 #endif
 
+	/// Assumes `vector_data` is in little-endian bit order and is padded to load up to 16 bytes from it.
+	ACL_NO_DISCARD ACL_IMPL_DEBUG_FORCE_INLINE
+	rtm::vector4f RTM_SIMD_CALL unpack_vector3_uXX_unsafe_le(
+		uint32_t num_bits,
+		const uint8_t* vector_data,
+		uint32_t bit_offset)
+	{
+		ACL_ASSERT(num_bits != 0U && num_bits <= 23U, "This function does not support reading more than 23 bits per component");
+
+#if defined(RTM_SSE2_INTRINSICS)
+		struct SSELEConstants_t
+		{
+			explicit constexpr SSELEConstants_t(int32_t num_bits_)
+				: max_value(num_bits_ == 0 ? 1.0F : (1.0F / float((1U << num_bits_) - 1U)))
+				, mask(num_bits_ == 0 ? 0U : ((1U << num_bits_) - 1U))
+				, shift_offset_y(static_cast<uint32_t>(num_bits_))
+				, shift_offset_z(static_cast<uint32_t>((num_bits_ % 16) * 2))
+			{}
+
+			float max_value;
+			uint32_t mask;
+			uint32_t shift_offset_y;
+			uint32_t shift_offset_z;
+		};
+
+		alignas(256) static constexpr SSELEConstants_t k_packed_constants[24] =
+		{
+			SSELEConstants_t(0), SSELEConstants_t(1), SSELEConstants_t(2), SSELEConstants_t(3),
+			SSELEConstants_t(4), SSELEConstants_t(5), SSELEConstants_t(6), SSELEConstants_t(7),
+			SSELEConstants_t(8), SSELEConstants_t(9), SSELEConstants_t(10), SSELEConstants_t(11),
+			SSELEConstants_t(12), SSELEConstants_t(13), SSELEConstants_t(14), SSELEConstants_t(15),
+			SSELEConstants_t(16), SSELEConstants_t(17), SSELEConstants_t(18), SSELEConstants_t(19),
+			SSELEConstants_t(20), SSELEConstants_t(21), SSELEConstants_t(22), SSELEConstants_t(23),
+		};
+
+		const uint32_t byte_offset = bit_offset / 8U;
+		const uint32_t base_bit_offset = bit_offset % 8U;
+
+		const __m128i raw_xy = _mm_loadl_epi64(reinterpret_cast<const __m128i*>(vector_data + byte_offset));
+		const __m128i raw_z = _mm_loadl_epi64(reinterpret_cast<const __m128i*>(vector_data + byte_offset + ((num_bits >> 2U) & 0x04U)));
+
+		const __m128i c = _mm_load_si128(reinterpret_cast<const __m128i*>(&k_packed_constants[num_bits]));
+		const __m128i shift_yz = _mm_unpackhi_epi32(c, _mm_setzero_si128());
+		const __m128i shift_z = _mm_srli_si128(shift_yz, 8);
+
+		const __m128i y = _mm_srl_epi64(raw_xy, shift_yz);
+		const __m128i z = _mm_srl_epi64(raw_z, shift_z);
+
+		const __m128i xy = _mm_unpacklo_epi32(raw_xy, y);
+		__m128i xyz = _mm_unpacklo_epi64(xy, z);
+
+		xyz = _mm_srl_epi32(xyz, _mm_cvtsi32_si128(static_cast<int32_t>(base_bit_offset)));
+		const __m128i mask = _mm_shuffle_epi32(c, _MM_SHUFFLE(1, 1, 1, 1));
+		xyz = _mm_and_si128(xyz, mask);
+
+		const __m128 inv_max_value = _mm_castsi128_ps(_mm_shuffle_epi32(c, _MM_SHUFFLE(0, 0, 0, 0)));
+		return _mm_mul_ps(_mm_cvtepi32_ps(xyz), inv_max_value);
+#elif defined(RTM_WASM128_INTRINSICS)
+		struct PackedTableEntry
+		{
+			explicit constexpr PackedTableEntry(uint8_t num_bits_)
+				: max_value(num_bits_ == 0U ? 1.0F : (1.0F / float((1U << num_bits_) - 1U)))
+				, mask((1U << num_bits_) - 1U)
+			{}
+
+			float max_value;
+			uint32_t mask;
+		};
+
+		alignas(64) static constexpr PackedTableEntry k_packed_constants[24] =
+		{
+			PackedTableEntry(0), PackedTableEntry(1), PackedTableEntry(2), PackedTableEntry(3),
+			PackedTableEntry(4), PackedTableEntry(5), PackedTableEntry(6), PackedTableEntry(7),
+			PackedTableEntry(8), PackedTableEntry(9), PackedTableEntry(10), PackedTableEntry(11),
+			PackedTableEntry(12), PackedTableEntry(13), PackedTableEntry(14), PackedTableEntry(15),
+			PackedTableEntry(16), PackedTableEntry(17), PackedTableEntry(18), PackedTableEntry(19),
+			PackedTableEntry(20), PackedTableEntry(21), PackedTableEntry(22), PackedTableEntry(23),
+		};
+
+		const uint32_t byte_offset = bit_offset / 8U;
+		const uint32_t shift_offset = bit_offset % 8U;
+
+		const uint32_t z_bit_offset = num_bits * 2U;
+		const uint32_t z_byte_offset = z_bit_offset / 8U;
+		const uint32_t z_shift_offset = shift_offset + (z_bit_offset % 8U);
+
+		v128_t raw_bytes = wasm_v128_load64_zero(vector_data + byte_offset);
+		raw_bytes = wasm_v128_load64_lane(vector_data + byte_offset + z_byte_offset, raw_bytes, 1);
+
+		const v128_t x64 = wasm_u64x2_shr(raw_bytes, shift_offset);
+		const v128_t y64 = wasm_u64x2_shr(raw_bytes, shift_offset + num_bits);
+		const v128_t z64 = wasm_u64x2_shr(raw_bytes, z_shift_offset);
+
+		const v128_t xy32 = wasm_i32x4_shuffle(x64, y64, 0, 4, 0, 4);
+		v128_t xyz32 = wasm_i32x4_shuffle(xy32, z64, 0, 1, 6, 6);
+		xyz32 = wasm_v128_and(xyz32, wasm_u32x4_splat(k_packed_constants[num_bits].mask));
+
+		const v128_t xyz_f32 = wasm_f32x4_convert_i32x4(xyz32);
+		return wasm_f32x4_mul(xyz_f32, wasm_f32x4_splat(k_packed_constants[num_bits].max_value));
+#elif defined(RTM_NEON64_INTRINSICS)
+		struct NEONLEConstants_t
+		{
+			explicit constexpr NEONLEConstants_t(int32_t num_bits_)
+				: max_value(num_bits_ == 0 ? 1.0F : (1.0F / float((1U << num_bits_) - 1U)))
+				, neg_shift_x(0)
+				, neg_shift_y(static_cast<int8_t>(-num_bits_))
+				, neg_shift_z(static_cast<int8_t>(-((num_bits_ % 16) * 2)))
+				, neg_mask_shift(static_cast<int8_t>(-(32 - num_bits_)))
+			{}
+
+			float max_value;
+
+			int8_t neg_shift_x;
+			int8_t neg_shift_y;
+			int8_t neg_shift_z;
+			int8_t neg_mask_shift;
+		};
+
+		alignas(64) static constexpr NEONLEConstants_t k_packed_constants[24] =
+		{
+			NEONLEConstants_t(0), NEONLEConstants_t(1), NEONLEConstants_t(2), NEONLEConstants_t(3),
+			NEONLEConstants_t(4), NEONLEConstants_t(5), NEONLEConstants_t(6), NEONLEConstants_t(7),
+			NEONLEConstants_t(8), NEONLEConstants_t(9), NEONLEConstants_t(10), NEONLEConstants_t(11),
+			NEONLEConstants_t(12), NEONLEConstants_t(13), NEONLEConstants_t(14), NEONLEConstants_t(15),
+			NEONLEConstants_t(16), NEONLEConstants_t(17), NEONLEConstants_t(18), NEONLEConstants_t(19),
+			NEONLEConstants_t(20), NEONLEConstants_t(21), NEONLEConstants_t(22), NEONLEConstants_t(23),
+		};
+
+		const uint32_t byte_offset = bit_offset / 8U;
+		const int64_t neg_base_bit_offset = -static_cast<int64_t>(bit_offset % 8U);
+
+		// X and Y always live in bytes [0..7]; Z lives in bytes [0..7] when num_bits < 16 or [4..11] when num_bits >= 16
+		const uint8_t* base_ptr = vector_data + byte_offset;
+		const uint64x1_t xy_raw_d = vreinterpret_u64_u8(vld1_u8(base_ptr));
+		const uint64x1_t z_raw_d = vreinterpret_u64_u8(vld1_u8(base_ptr + ((num_bits >> 2U) & 0x04U)));
+
+		const int8x8_t raw_constant_bytes_s8 = vld1_s8(reinterpret_cast<const int8_t*>(&k_packed_constants[num_bits]));
+		const int16x8_t raw_constant_bytes_s16 = vmovl_s8(raw_constant_bytes_s8);
+		const int32x4_t raw_shift_offsets_s32 = vmovl_s16(vget_high_s16(raw_constant_bytes_s16));
+
+		const int64x2_t neg_base_s64 = vdupq_n_s64(neg_base_bit_offset);
+		const int64x2_t shift_xy = vaddw_s32(neg_base_s64, vget_low_s32(raw_shift_offsets_s32));
+		const int64x2_t shift_zw = vaddw_high_s32(neg_base_s64, raw_shift_offsets_s32);
+
+		const uint64x2_t xy = vshlq_u64(vcombine_u64(xy_raw_d, xy_raw_d), shift_xy);
+		const uint64x2_t zw = vshlq_u64(vcombine_u64(z_raw_d, z_raw_d), shift_zw);
+
+		const uint32x4_t mask = vshlq_u32(vdupq_n_u32(0xFFFFFFFFU), vdupq_laneq_s32(raw_shift_offsets_s32, 3));
+		const uint32x4_t xyzw_u32 = vandq_u32(vuzp1q_u32(vreinterpretq_u32_u64(xy), vreinterpretq_u32_u64(zw)), mask);
+
+		return vmulq_lane_f32(vcvtq_f32_u32(xyzw_u32), vreinterpret_f32_s8(raw_constant_bytes_s8), 0);
+#elif defined(RTM_NEON_INTRINSICS)
+		struct PackedTableEntry
+		{
+			explicit constexpr PackedTableEntry(uint8_t num_bits_)
+				: max_value(num_bits_ == 0U ? 1.0F : (1.0F / float((1U << num_bits_) - 1U)))
+				, mask((1U << num_bits_) - 1U)
+			{}
+
+			float max_value;
+			uint32_t mask;
+		};
+
+		alignas(64) static constexpr PackedTableEntry k_packed_constants[24] =
+		{
+			PackedTableEntry(0), PackedTableEntry(1), PackedTableEntry(2), PackedTableEntry(3),
+			PackedTableEntry(4), PackedTableEntry(5), PackedTableEntry(6), PackedTableEntry(7),
+			PackedTableEntry(8), PackedTableEntry(9), PackedTableEntry(10), PackedTableEntry(11),
+			PackedTableEntry(12), PackedTableEntry(13), PackedTableEntry(14), PackedTableEntry(15),
+			PackedTableEntry(16), PackedTableEntry(17), PackedTableEntry(18), PackedTableEntry(19),
+			PackedTableEntry(20), PackedTableEntry(21), PackedTableEntry(22), PackedTableEntry(23),
+		};
+
+#if defined(RTM_COMPILER_MSVC)
+		const uint32x4_t mask = vdupq_n_u32(static_cast<int32_t>(k_packed_constants[num_bits].mask));
+#else
+		const uint32x4_t mask = vdupq_n_u32(k_packed_constants[num_bits].mask);
+#endif
+		const float inv_max_value = k_packed_constants[num_bits].max_value;
+
+		const uint32_t x32 = unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U);
+		bit_offset += num_bits;
+		const uint32_t y32 = unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U);
+		bit_offset += num_bits;
+		const uint32_t z32 = unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U);
+
+		const uint32x2_t xy = vcreate_u32(static_cast<uint64_t>(x32) | (static_cast<uint64_t>(y32) << 32U));
+		const uint32x2_t z = vcreate_u32(static_cast<uint64_t>(z32));
+		uint32x4_t value_u32 = vandq_u32(vcombine_u32(xy, z), mask);
+		return vmulq_n_f32(vcvtq_f32_u32(value_u32), inv_max_value);
+#else
+		struct PackedTableEntry
+		{
+			explicit constexpr PackedTableEntry(uint8_t num_bits_)
+				: max_value(num_bits_ == 0U ? 1.0F : (1.0F / float((1U << num_bits_) - 1U)))
+				, mask((1U << num_bits_) - 1U)
+			{}
+
+			float max_value;
+			uint32_t mask;
+		};
+
+		alignas(64) static constexpr PackedTableEntry k_packed_constants[24] =
+		{
+			PackedTableEntry(0), PackedTableEntry(1), PackedTableEntry(2), PackedTableEntry(3),
+			PackedTableEntry(4), PackedTableEntry(5), PackedTableEntry(6), PackedTableEntry(7),
+			PackedTableEntry(8), PackedTableEntry(9), PackedTableEntry(10), PackedTableEntry(11),
+			PackedTableEntry(12), PackedTableEntry(13), PackedTableEntry(14), PackedTableEntry(15),
+			PackedTableEntry(16), PackedTableEntry(17), PackedTableEntry(18), PackedTableEntry(19),
+			PackedTableEntry(20), PackedTableEntry(21), PackedTableEntry(22), PackedTableEntry(23),
+		};
+
+		const uint32_t mask = k_packed_constants[num_bits].mask;
+		const float inv_max_value = k_packed_constants[num_bits].max_value;
+
+		const uint32_t x32 = (unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U)) & mask;
+		bit_offset += num_bits;
+		const uint32_t y32 = (unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U)) & mask;
+		bit_offset += num_bits;
+		const uint32_t z32 = (unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U)) & mask;
+
+		return rtm::vector_mul(rtm::vector_set(float(x32), float(y32), float(z32)), inv_max_value);
+#endif
+	}
+
 	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
-	/// \deprecated Use unpack_vector3_uXX_unsafe_be instead; to be removed in v2.4.
-	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector3_uXX_unsafe_be' instead, to be removed in v2.4")
+	/// \deprecated Use unpack_vector3_uXX_unsafe_be or unpack_vector3_uXX_unsafe_le instead; to be removed in v2.4.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector3_uXX_unsafe_be' or 'unpack_vector3_uXX_unsafe_le' instead, to be removed in v2.4")
 	inline rtm::vector4f RTM_SIMD_CALL unpack_vector3_uXX_unsafe(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
 	{
 		return unpack_vector3_uXX_unsafe_be(num_bits, vector_data, bit_offset);
@@ -1605,9 +2165,16 @@ namespace acl
 		return rtm::vector_neg_mul_sub(unsigned_value, -2.0F, rtm::vector_set(-1.0F));
 	}
 
+	/// Assumes `vector_data` is in little-endian bit order and is padded to load up to 16 bytes from it.
+	ACL_NO_DISCARD inline rtm::vector4f RTM_SIMD_CALL unpack_vector3_sXX_unsafe_le(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
+	{
+		const rtm::vector4f unsigned_value = unpack_vector3_uXX_unsafe_le(num_bits, vector_data, bit_offset);
+		return rtm::vector_neg_mul_sub(unsigned_value, -2.0F, rtm::vector_set(-1.0F));
+	}
+
 	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
-	/// \deprecated Use unpack_vector3_sXX_unsafe_be instead; to be removed in v2.4.
-	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector3_sXX_unsafe_be' instead, to be removed in v2.4")
+	/// \deprecated Use unpack_vector3_sXX_unsafe_be or unpack_vector3_sXX_unsafe_le instead; to be removed in v2.4.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector3_sXX_unsafe_be' or 'unpack_vector3_sXX_unsafe_le' instead, to be removed in v2.4")
 	inline rtm::vector4f RTM_SIMD_CALL unpack_vector3_sXX_unsafe(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
 	{
 		return unpack_vector3_sXX_unsafe_be(num_bits, vector_data, bit_offset);
@@ -1629,9 +2196,21 @@ namespace acl
 		unaligned_write(vector_u64, out_vector_data);
 	}
 
+	/// Packs data in little-endian bit order and assumes `out_vector_data` is padded to write up to 16 bytes to it.
+	inline void RTM_SIMD_CALL pack_vector2_uXX_unsafe_le(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
+	{
+		ACL_ASSERT(num_bits != 0U && num_bits <= 23U, "This function supports between 1 and 23 bits per component");
+
+		const uint64_t vector_x = pack_scalar_unsigned(rtm::vector_get_x(vector), num_bits);
+		const uint64_t vector_y = pack_scalar_unsigned(rtm::vector_get_y(vector), num_bits);
+
+		const uint64_t vector_u64 = vector_x | (vector_y << num_bits);
+		unaligned_write(vector_u64, out_vector_data);
+	}
+
 	/// Packs data in big-endian bit order and assumes `out_vector_data` is padded to write up to 16 bytes to it.
-	/// \deprecated Use pack_vector2_uXX_unsafe_be instead; to be removed in v2.4.
-	ACL_DEPRECATED("Use 'pack_vector2_uXX_unsafe_be' instead, to be removed in v2.4")
+	/// \deprecated Use pack_vector2_uXX_unsafe_be or pack_vector2_uXX_unsafe_le instead; to be removed in v2.4.
+	ACL_DEPRECATED("Use 'pack_vector2_uXX_unsafe_be' or 'pack_vector2_uXX_unsafe_le' instead, to be removed in v2.4")
 	inline void RTM_SIMD_CALL pack_vector2_uXX_unsafe(rtm::vector4f_arg0 vector, uint32_t num_bits, uint8_t* out_vector_data)
 	{
 		pack_vector2_uXX_unsafe_be(vector, num_bits, out_vector_data);
@@ -1758,9 +2337,90 @@ namespace acl
 #endif
 	}
 
+	/// Assumes `vector_data` is in little-endian bit order and is padded to load up to 16 bytes from it.
+	ACL_NO_DISCARD inline rtm::vector4f RTM_SIMD_CALL unpack_vector2_uXX_unsafe_le(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
+	{
+		ACL_ASSERT(num_bits != 0U && num_bits <= 23U, "This function does not support reading more than 23 bits per component");
+
+		struct PackedTableEntry
+		{
+			explicit constexpr PackedTableEntry(uint8_t num_bits_)
+				: max_value(num_bits_ == 0U ? 1.0F : (1.0F / float((1U << num_bits_) - 1U)))
+				, mask((1U << num_bits_) - 1U)
+			{}
+
+			float max_value;
+			uint32_t mask;
+		};
+
+		alignas(64) static constexpr PackedTableEntry k_packed_constants[24] =
+		{
+			PackedTableEntry(0), PackedTableEntry(1), PackedTableEntry(2), PackedTableEntry(3),
+			PackedTableEntry(4), PackedTableEntry(5), PackedTableEntry(6), PackedTableEntry(7),
+			PackedTableEntry(8), PackedTableEntry(9), PackedTableEntry(10), PackedTableEntry(11),
+			PackedTableEntry(12), PackedTableEntry(13), PackedTableEntry(14), PackedTableEntry(15),
+			PackedTableEntry(16), PackedTableEntry(17), PackedTableEntry(18), PackedTableEntry(19),
+			PackedTableEntry(20), PackedTableEntry(21), PackedTableEntry(22), PackedTableEntry(23),
+		};
+
+#if defined(RTM_SSE2_INTRINSICS)
+		const __m128i mask = _mm_castps_si128(_mm_load_ps1(reinterpret_cast<const float*>(&k_packed_constants[num_bits].mask)));
+		const __m128 inv_max_value = _mm_load_ps1(&k_packed_constants[num_bits].max_value);
+
+		const uint32_t x32 = unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U);
+		bit_offset += num_bits;
+		const uint32_t y32 = unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U);
+
+		__m128i int_value = _mm_set_epi32(static_cast<int32_t>(y32), static_cast<int32_t>(x32), static_cast<int32_t>(y32), static_cast<int32_t>(x32));
+		int_value = _mm_and_si128(int_value, mask);
+		const __m128 value = _mm_cvtepi32_ps(int_value);
+		return _mm_mul_ps(value, inv_max_value);
+#elif defined(RTM_NEON_INTRINSICS)
+#if defined(RTM_COMPILER_MSVC)
+		const uint32x2_t mask = vdup_n_u32(static_cast<int32_t>(k_packed_constants[num_bits].mask));
+#else
+		const uint32x2_t mask = vdup_n_u32(k_packed_constants[num_bits].mask);
+#endif
+		const float inv_max_value = k_packed_constants[num_bits].max_value;
+
+		const uint32_t x32 = unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U);
+		bit_offset += num_bits;
+		const uint32_t y32 = unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U);
+
+		uint32x2_t xy = vcreate_u32(static_cast<uint64_t>(x32) | (static_cast<uint64_t>(y32) << 32U));
+		xy = vand_u32(xy, mask);
+		const float32x2_t value_f32 = vcvt_f32_u32(xy);
+		const float32x2_t result = vmul_n_f32(value_f32, inv_max_value);
+		return vcombine_f32(result, result);
+#elif defined(RTM_WASM128_INTRINSICS)
+		const uint32_t byte_offset = bit_offset / 8U;
+		const uint32_t shift_offset = bit_offset % 8U;
+
+		const v128_t raw_bytes = wasm_v128_load64_zero(vector_data + byte_offset);
+
+		const v128_t x64 = wasm_u64x2_shr(raw_bytes, shift_offset);
+		const v128_t y64 = wasm_u64x2_shr(raw_bytes, shift_offset + num_bits);
+
+		v128_t xy32 = wasm_i32x4_shuffle(x64, y64, 0, 4, 0, 4);
+		xy32 = wasm_v128_and(xy32, wasm_u32x4_splat(k_packed_constants[num_bits].mask));
+
+		const v128_t xy_f32 = wasm_f32x4_convert_i32x4(xy32);
+		return wasm_f32x4_mul(xy_f32, wasm_f32x4_splat(k_packed_constants[num_bits].max_value));
+#else
+		const uint32_t mask = k_packed_constants[num_bits].mask;
+		const float inv_max_value = k_packed_constants[num_bits].max_value;
+
+		const uint32_t x32 = (unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U)) & mask;
+		bit_offset += num_bits;
+		const uint32_t y32 = (unaligned_load<uint32_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U)) & mask;
+
+		return rtm::vector_mul(rtm::vector_set(float(x32), float(y32), 0.0F, 0.0F), inv_max_value);
+#endif
+	}
+
 	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 16 bytes from it.
-	/// \deprecated Use unpack_vector2_uXX_unsafe_be instead; to be removed in v2.4.
-	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector2_uXX_unsafe_be' instead, to be removed in v2.4")
+	/// \deprecated Use unpack_vector2_uXX_unsafe_be or unpack_vector2_uXX_unsafe_le instead; to be removed in v2.4.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_vector2_uXX_unsafe_be' or 'unpack_vector2_uXX_unsafe_le' instead, to be removed in v2.4")
 	inline rtm::vector4f RTM_SIMD_CALL unpack_vector2_uXX_unsafe(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
 	{
 		return unpack_vector2_uXX_unsafe_be(num_bits, vector_data, bit_offset);
@@ -2237,6 +2897,163 @@ namespace acl
 		}
 #endif
 
+		// Merges unpack_vector3_uXX_unsafe_le with unpack_vector3_96_unsafe_le to handle both variants together
+		// Assumes 'vector_data' is in little-endian bit order and padded to load up to 16 bytes from it
+		ACL_IMPL_DEBUG_FORCE_INLINE
+		rtm::vector4f RTM_SIMD_CALL unpack_vector3_mixed_unsafe_le(
+			uint32_t num_bits,
+			const uint8_t* vector_data,
+			uint32_t bit_offset)
+		{
+			ACL_ASSERT((num_bits != 0U && num_bits <= 23U) || num_bits == 32U, "This function does not support reading more than 23 (or 32) bits per component");
+
+#if defined(RTM_SSE4_INTRINSICS)
+			struct SSELEConstants_t
+			{
+				explicit constexpr SSELEConstants_t(int32_t num_bits_)
+					: max_value(num_bits_ == 0 ? 1.0F : (1.0F / float((1U << num_bits_) - 1U)))
+					, mask(num_bits_ == 0 ? 0xFFFFFFFFU : ((1U << num_bits_) - 1U))
+					, shift_offset_y(static_cast<uint32_t>(num_bits_))
+					, shift_offset_z(static_cast<uint32_t>((num_bits_ % 16) * 2))
+				{}
+
+				float max_value;
+				uint32_t mask;
+				uint32_t shift_offset_y;
+				uint32_t shift_offset_z;
+			};
+
+			// Index 0 is used when num_bits == 32 (raw); the lossy value is unused after blend
+			alignas(256) static constexpr SSELEConstants_t k_packed_constants[24] =
+			{
+				SSELEConstants_t(0), SSELEConstants_t(1), SSELEConstants_t(2), SSELEConstants_t(3),
+				SSELEConstants_t(4), SSELEConstants_t(5), SSELEConstants_t(6), SSELEConstants_t(7),
+				SSELEConstants_t(8), SSELEConstants_t(9), SSELEConstants_t(10), SSELEConstants_t(11),
+				SSELEConstants_t(12), SSELEConstants_t(13), SSELEConstants_t(14), SSELEConstants_t(15),
+				SSELEConstants_t(16), SSELEConstants_t(17), SSELEConstants_t(18), SSELEConstants_t(19),
+				SSELEConstants_t(20), SSELEConstants_t(21), SSELEConstants_t(22), SSELEConstants_t(23),
+			};
+
+			const uint32_t byte_offset = bit_offset / 8U;
+			const uint32_t base_bit_offset = bit_offset % 8U;
+
+			const __m128i raw_bytes = _mm_loadu_si128(reinterpret_cast<const __m128i*>(vector_data + byte_offset));
+			const __m128i raw_z = _mm_loadl_epi64(reinterpret_cast<const __m128i*>(vector_data + byte_offset + ((num_bits >> 2U) & 0x04U)));
+
+			const uint32_t constant_index = num_bits & 31U;
+			const __m128i c = _mm_load_si128(reinterpret_cast<const __m128i*>(&k_packed_constants[constant_index]));
+			const __m128i shift_yz = _mm_unpackhi_epi32(c, _mm_setzero_si128());
+			const __m128i shift_z = _mm_srli_si128(shift_yz, 8);
+
+			const __m128i y = _mm_srl_epi64(raw_bytes, shift_yz);
+			const __m128i z = _mm_srl_epi64(raw_z, shift_z);
+
+			const __m128i xy_lossy = _mm_unpacklo_epi32(raw_bytes, y);
+			__m128i xyz_lossy = _mm_unpacklo_epi64(xy_lossy, z);
+
+			const __m128i base_bit_offset_u64 = _mm_cvtsi32_si128(static_cast<int32_t>(base_bit_offset));
+			xyz_lossy = _mm_srl_epi32(xyz_lossy, base_bit_offset_u64);
+			const __m128i mask = _mm_shuffle_epi32(c, _MM_SHUFFLE(1, 1, 1, 1));
+			xyz_lossy = _mm_and_si128(xyz_lossy, mask);
+
+			const __m128 inv_max_value = _mm_castsi128_ps(_mm_shuffle_epi32(c, _MM_SHUFFLE(0, 0, 0, 0)));
+			const __m128 lossy_value = _mm_mul_ps(_mm_cvtepi32_ps(xyz_lossy), inv_max_value);
+
+			__m128i xy_raw = _mm_shuffle_epi32(raw_bytes, _MM_SHUFFLE(2, 1, 1, 0));
+			__m128i zw_raw = _mm_shuffle_epi32(raw_bytes, _MM_SHUFFLE(3, 2, 3, 2));
+			xy_raw = _mm_srl_epi64(xy_raw, base_bit_offset_u64);
+			zw_raw = _mm_srl_epi64(zw_raw, base_bit_offset_u64);
+			const __m128 raw_value = _mm_shuffle_ps(_mm_castsi128_ps(xy_raw), _mm_castsi128_ps(zw_raw), _MM_SHUFFLE(2, 0, 2, 0));
+
+			constexpr uintptr_t k_leading_bit_offset = sizeof(uintptr_t) == 8 ? 63 : 31;
+			const __m128 is_raw_value = _mm_castsi128_ps(k_sse_selection_masks[uintptr_t(30 - (intptr_t)num_bits) >> k_leading_bit_offset]);
+			return _mm_blendv_ps(lossy_value, raw_value, is_raw_value);
+#elif defined(RTM_WASM128_INTRINSICS)
+			struct PackedTableEntry
+			{
+				explicit constexpr PackedTableEntry(uint8_t num_bits_)
+					: max_value(num_bits_ == 0U ? 1.0F : (1.0F / float((1U << num_bits_) - 1U)))
+					, mask(num_bits_ == 0U ? 0xFFFFFFFFU : ((1U << num_bits_) - 1U))
+				{}
+
+				float max_value;
+				uint32_t mask;
+			};
+
+			// A raw value (32 bits) uses entry 0 (32 & 31 == 0); its lossy value is not used
+			alignas(64) static constexpr PackedTableEntry k_packed_constants[24] =
+			{
+				PackedTableEntry(0), PackedTableEntry(1), PackedTableEntry(2), PackedTableEntry(3),
+				PackedTableEntry(4), PackedTableEntry(5), PackedTableEntry(6), PackedTableEntry(7),
+				PackedTableEntry(8), PackedTableEntry(9), PackedTableEntry(10), PackedTableEntry(11),
+				PackedTableEntry(12), PackedTableEntry(13), PackedTableEntry(14), PackedTableEntry(15),
+				PackedTableEntry(16), PackedTableEntry(17), PackedTableEntry(18), PackedTableEntry(19),
+				PackedTableEntry(20), PackedTableEntry(21), PackedTableEntry(22), PackedTableEntry(23),
+			};
+
+			const uint32_t byte_offset = bit_offset / 8U;
+			const uint32_t shift_offset = bit_offset % 8U;
+
+			const uint32_t y_bit_offset = num_bits;
+			const uint32_t z_bit_offset = num_bits * 2U;
+
+			v128_t xy_raw_bytes = wasm_v128_load64_zero(vector_data + byte_offset);
+			xy_raw_bytes = wasm_v128_load64_lane(vector_data + byte_offset + (y_bit_offset / 8U), xy_raw_bytes, 1);
+			const v128_t z_raw_bytes = wasm_v128_load64_zero(vector_data + byte_offset + (z_bit_offset / 8U));
+
+			const v128_t x64 = wasm_u64x2_shr(xy_raw_bytes, shift_offset);
+			const v128_t y64 = wasm_u64x2_shr(xy_raw_bytes, shift_offset + (y_bit_offset % 8U));
+			const v128_t z64 = wasm_u64x2_shr(z_raw_bytes, shift_offset + (z_bit_offset % 8U));
+
+			const v128_t xy32 = wasm_i32x4_shuffle(x64, y64, 0, 6, 0, 6);
+			const v128_t raw_value = wasm_i32x4_shuffle(xy32, z64, 0, 1, 4, 4);
+
+			const uint32_t constant_index = num_bits & 31U;
+			const v128_t lossy_u32 = wasm_v128_and(raw_value, wasm_u32x4_splat(k_packed_constants[constant_index].mask));
+			const v128_t lossy_value = wasm_f32x4_mul(wasm_f32x4_convert_i32x4(lossy_u32), wasm_f32x4_splat(k_packed_constants[constant_index].max_value));
+
+			const v128_t is_raw_mask = wasm_i32x4_splat(-static_cast<int32_t>(num_bits >> 5U));
+			return wasm_v128_bitselect(raw_value, lossy_value, is_raw_mask);
+#elif defined(RTM_NEON64_INTRINSICS)
+			// Index 0 is used when num_bits == 32 (raw); the value is unused after select
+			alignas(64) static constexpr float k_inv_max_value[24] =
+			{
+				1.0F,
+				1.0F / float((1U << 1U) - 1U),  1.0F / float((1U << 2U) - 1U),  1.0F / float((1U << 3U) - 1U),
+				1.0F / float((1U << 4U) - 1U),  1.0F / float((1U << 5U) - 1U),  1.0F / float((1U << 6U) - 1U),
+				1.0F / float((1U << 7U) - 1U),  1.0F / float((1U << 8U) - 1U),  1.0F / float((1U << 9U) - 1U),
+				1.0F / float((1U << 10U) - 1U), 1.0F / float((1U << 11U) - 1U), 1.0F / float((1U << 12U) - 1U),
+				1.0F / float((1U << 13U) - 1U), 1.0F / float((1U << 14U) - 1U), 1.0F / float((1U << 15U) - 1U),
+				1.0F / float((1U << 16U) - 1U), 1.0F / float((1U << 17U) - 1U), 1.0F / float((1U << 18U) - 1U),
+				1.0F / float((1U << 19U) - 1U), 1.0F / float((1U << 20U) - 1U), 1.0F / float((1U << 21U) - 1U),
+				1.0F / float((1U << 22U) - 1U), 1.0F / float((1U << 23U) - 1U),
+			};
+
+			// Extract each component in 64-bit GPRs; the same mask works for 1..23 bits and for 32-bit raw values
+			const uint32_t mask = ~0U >> (32U - num_bits);
+
+			const uint32_t x32 = static_cast<uint32_t>(unaligned_load<uint64_t>(vector_data + (bit_offset / 8U)) >> (bit_offset % 8U)) & mask;
+
+			const uint32_t y_bit_offset_total = bit_offset + num_bits;
+			const uint32_t y32 = static_cast<uint32_t>(unaligned_load<uint64_t>(vector_data + (y_bit_offset_total / 8U)) >> (y_bit_offset_total % 8U)) & mask;
+
+			const uint32_t z_bit_offset_total = y_bit_offset_total + num_bits;
+			const uint32_t z32 = static_cast<uint32_t>(unaligned_load<uint64_t>(vector_data + (z_bit_offset_total / 8U)) >> (z_bit_offset_total % 8U)) & mask;
+
+			const uint64_t xy64 = static_cast<uint64_t>(x32) | (static_cast<uint64_t>(y32) << 32U);
+			const uint32x4_t xyzw_u32 = vreinterpretq_u32_u64(vcombine_u64(vcreate_u64(xy64), vcreate_u64(static_cast<uint64_t>(z32))));
+
+			const uint32_t constant_index = num_bits & 31U;
+			const float32x4_t lossy_xyzw_f32 = vmulq_n_f32(vcvtq_f32_u32(xyzw_u32), k_inv_max_value[constant_index]);
+			const uint32x4_t is_raw_mask = vdupq_n_u32(num_bits == 32U ? 0xFFFFFFFFU : 0U);
+			return RTM_VECTOR4F_SELECT(is_raw_mask, vreinterpretq_f32_u32(xyzw_u32), lossy_xyzw_f32);
+#else
+			if (num_bits >= 31U)
+				return unpack_vector3_96_unsafe_le(vector_data, bit_offset);
+			else
+				return unpack_vector3_uXX_unsafe_le(num_bits, vector_data, bit_offset);
+#endif
+		}
 	}
 
 	// TODO: constexpr

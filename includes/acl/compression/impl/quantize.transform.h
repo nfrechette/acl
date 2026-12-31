@@ -531,7 +531,7 @@ namespace acl
 					else
 					{
 						const rtm::quatf rotation = lossy_rotations.get_raw_sample<rtm::quatf>(sample_index);
-						pack_vector3_uXX_unsafe_be(rtm::quat_to_vector(rotation), num_bits_at_bit_rate, quantized_ptr);
+						pack_vector3_uXX_unsafe_le(rtm::quat_to_vector(rotation), num_bits_at_bit_rate, quantized_ptr);
 					}
 				}
 			}
@@ -648,7 +648,7 @@ namespace acl
 					else
 					{
 						const rtm::vector4f translation = lossy_translations.get_raw_sample<rtm::vector4f>(sample_index);
-						pack_vector3_uXX_unsafe_be(translation, num_bits_at_bit_rate, quantized_ptr);
+						pack_vector3_uXX_unsafe_le(translation, num_bits_at_bit_rate, quantized_ptr);
 					}
 				}
 			}
@@ -764,7 +764,7 @@ namespace acl
 					else
 					{
 						const rtm::vector4f scale = lossy_scales.get_raw_sample<rtm::vector4f>(sample_index);
-						pack_vector3_uXX_unsafe_be(scale, num_bits_at_bit_rate, quantized_ptr);
+						pack_vector3_uXX_unsafe_le(scale, num_bits_at_bit_rate, quantized_ptr);
 					}
 				}
 			}

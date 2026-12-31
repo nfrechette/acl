@@ -150,7 +150,16 @@ namespace
 		static constexpr compressed_tracks_version16 version_supported() { return compressed_tracks_version16::v02_02_00; }
 	};
 
-	// Converts a single-segment v02_03_99_0 transform clip to v02_02_00 in-place (header + MSB-first sub-track types).
+	void copy_field_le_to_be(uint8_t* dst, const uint8_t* src, uint64_t bit_offset, uint32_t num_bits)
+	{
+		uint32_t value = 0U;
+		memcpy_bits_le(&value, 0U, src, bit_offset, num_bits);
+		uint32_t value_be = byte_swap(value << (32U - num_bits));
+		memcpy_bits_be(dst, bit_offset, &value_be, 0U, num_bits);
+	}
+
+	// Converts a single-segment v02_03_99_0 transform clip to v02_02_00 in-place
+	// (header + MSB-first sub-track types + big-endian animated samples).
 	void convert_single_segment_clip_v23_to_v22(compressed_tracks* tracks)
 	{
 		uint8_t* raw_bytes = reinterpret_cast<uint8_t*>(tracks);
@@ -159,6 +168,80 @@ namespace
 
 		acl_impl::transform_tracks_header& transform_header = acl_impl::get_transform_tracks_header(*tracks);
 		REQUIRE(!transform_header.has_multiple_segments());
+
+		// Convert animated samples from little-endian to big-endian
+		const uint32_t num_rot = transform_header.num_animated_rotation_sub_tracks;
+		const uint32_t num_rot_padded = align_to(num_rot, 4U);
+		const uint32_t num_trans = transform_header.num_animated_translation_sub_tracks;
+		const uint32_t num_scale = transform_header.num_animated_scale_sub_tracks;
+		const uint32_t num_scale_components = (v2_header.get_track_type() == track_type8::vqsf) ? 1U : 3U;
+
+		acl_impl::segment_header& seg = transform_header.get_segment_headers()[0];
+		uint8_t* format_per_track_data = nullptr;
+		uint8_t* range_data = nullptr;
+		uint8_t* animated_data = nullptr;
+		transform_header.get_segment_data(v2_header, seg, format_per_track_data, range_data, animated_data);
+
+		const uint32_t pose_bit_size = seg.animated_pose_bit_size;
+		const uint32_t seg_num_samples = v2_header.num_samples;
+		const uint32_t animated_byte_size = align_to(pose_bit_size * seg_num_samples, 8U) / 8U;
+		if (animated_byte_size != 0U)
+		{
+			std::vector<uint8_t> be_animated(animated_byte_size, 0U);
+			uint64_t bit_offset = 0U;
+			for (uint32_t sample_index = 0U; sample_index < seg_num_samples; ++sample_index)
+			{
+				const uint8_t* fmt_ptr = format_per_track_data;
+				for (uint32_t i = 0U; i < num_rot; ++i)
+				{
+					uint32_t bits = fmt_ptr[i] & 0x1FU;
+					if (bits == 31U)
+						bits = 32U;
+					if (bits != 0U)
+					{
+						for (uint32_t c = 0U; c < 3U; ++c)
+						{
+							copy_field_le_to_be(be_animated.data(), animated_data, bit_offset, bits);
+							bit_offset += bits;
+						}
+					}
+				}
+				fmt_ptr += num_rot_padded;
+
+				for (uint32_t i = 0U; i < num_trans; ++i)
+				{
+					uint32_t bits = fmt_ptr[i];
+					if (bits == 31U)
+						bits = 32U;
+					if (bits != 0U)
+					{
+						for (uint32_t c = 0U; c < 3U; ++c)
+						{
+							copy_field_le_to_be(be_animated.data(), animated_data, bit_offset, bits);
+							bit_offset += bits;
+						}
+					}
+				}
+				fmt_ptr += num_trans;
+
+				for (uint32_t i = 0U; i < num_scale; ++i)
+				{
+					uint32_t bits = fmt_ptr[i];
+					if (bits == 31U)
+						bits = 32U;
+					if (bits != 0U)
+					{
+						for (uint32_t c = 0U; c < num_scale_components; ++c)
+						{
+							copy_field_le_to_be(be_animated.data(), animated_data, bit_offset, bits);
+							bit_offset += bits;
+						}
+					}
+				}
+			}
+			REQUIRE(bit_offset == uint64_t(pose_bit_size) * seg_num_samples);
+			std::memcpy(animated_data, be_animated.data(), animated_byte_size);
+		}
 
 		const uint32_t num_tracks = v2_header.num_tracks;
 		const uint32_t num_sub_tracks_per_bone = v2_header.get_has_scale() ? 3U : 2U;

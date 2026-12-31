@@ -186,6 +186,91 @@ TEST_CASE("memcpy_bits_be", "[core][memory]")
 	ACL_IMPL_DEPRECATION_WARNING_POP
 }
 
+TEST_CASE("memcpy_bits_le", "[core][memory]")
+{
+	uint64_t dest = uint64_t(~0ULL);
+	uint64_t src = uint64_t(0x5555555555555555ULL);
+	memcpy_bits_le(&dest, 1, &src, 0, 64 - 3);
+	CHECK(dest == uint64_t(0xEAAAAAAAAAAAAAABULL));
+
+	dest = uint64_t(0x0000000000FF00F0ULL);
+	src = uint64_t(0x000000000000001CULL);
+	memcpy_bits_le(&dest, 0, &src, 2, 5);
+	CHECK(dest == uint64_t(0x0000000000FF00E7ULL));
+
+	dest = uint64_t(0x0000000000FF00F0ULL);
+	src = uint64_t(0x000000000000001CULL);
+	memcpy_bits_le(&dest, 1, &src, 2, 5);
+	CHECK(dest == uint64_t(0x0000000000FF00CEULL));
+
+	dest = 0;
+	src = uint64_t(~0ULL);
+	memcpy_bits_le(&dest, 1, &src, 0, 7);
+	CHECK(dest == uint64_t(0x00000000000000FEULL));
+
+	memcpy_bits_le(&dest, 8, &src, 0, 8);
+	CHECK(dest == uint64_t(0x000000000000FFFEULL));
+
+	memcpy_bits_le(&dest, 0, &src, 0, 64);
+	CHECK(dest == uint64_t(~0ULL));
+
+	dest = 0;
+	src = uint64_t(~0ULL);
+	memcpy_bits_le(&dest, 0, &src, 0, 0);
+	CHECK(dest == 0);
+
+	memcpy_bits_le(&dest, 0, nullptr, 0, 0);
+	CHECK(dest == 0);
+
+	memcpy_bits_le(nullptr, 0, &src, 0, 0);
+	CHECK(dest == 0);
+
+	// Exhaustive cross-byte and multi-word verification against a bit-by-bit reference
+	uint8_t src_bytes[32];
+	for (uint32_t i = 0U; i < 32U; ++i)
+		src_bytes[i] = static_cast<uint8_t>((i * 73U + 19U) & 0xFFU);
+
+	const uint32_t offsets[] = { 0U, 1U, 3U, 7U, 8U, 13U, 31U, 32U, 33U, 63U, 64U };
+	const uint32_t bit_counts[] = { 0U, 1U, 2U, 5U, 7U, 8U, 9U, 15U, 16U, 17U, 23U, 31U, 32U, 33U, 63U, 64U, 96U, 128U };
+
+	uint32_t num_errors = 0U;
+	for (uint32_t dest_offset : offsets)
+	{
+		for (uint32_t src_offset : offsets)
+		{
+			for (uint32_t num_bits : bit_counts)
+			{
+				uint8_t actual[32];
+				uint8_t expected[32];
+				for (uint32_t i = 0U; i < 32U; ++i)
+				{
+					const uint8_t init_byte = static_cast<uint8_t>((i * 37U + 0xA5U) & 0xFFU);
+					actual[i] = init_byte;
+					expected[i] = init_byte;
+				}
+
+				memcpy_bits_le(actual, dest_offset, src_bytes, src_offset, num_bits);
+
+				for (uint32_t bit = 0U; bit < num_bits; ++bit)
+				{
+					const uint32_t s = src_offset + bit;
+					const uint32_t d = dest_offset + bit;
+					const uint8_t src_bit = static_cast<uint8_t>((src_bytes[s / 8U] >> (s % 8U)) & 1U);
+					const uint8_t dst_mask = static_cast<uint8_t>(1U << (d % 8U));
+					if (src_bit != 0U)
+						expected[d / 8U] |= dst_mask;
+					else
+						expected[d / 8U] &= static_cast<uint8_t>(~dst_mask);
+				}
+
+				if (std::memcmp(actual, expected, sizeof(actual)) != 0)
+					num_errors++;
+			}
+		}
+	}
+	CHECK(num_errors == 0U);
+}
+
 enum class UnsignedEnum : uint32_t
 {
 	ZERO = 0,

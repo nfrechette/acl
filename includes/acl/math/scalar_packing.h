@@ -131,9 +131,26 @@ namespace acl
 #endif
 	}
 
+	/// Assumes `vector_data` is in little-endian bit order and is padded to load up to 8 bytes from it.
+	ACL_NO_DISCARD inline rtm::scalarf RTM_SIMD_CALL unpack_scalarf_32_unsafe_le(const uint8_t* vector_data, uint32_t bit_offset)
+	{
+		const uint32_t byte_offset = bit_offset / 8U;
+		const uint32_t shift_offset = bit_offset % 8U;
+		const uint64_t vector_u64 = unaligned_load<uint64_t>(vector_data + byte_offset);
+		const uint32_t x32 = static_cast<uint32_t>(vector_u64 >> shift_offset);
+
+#if defined(RTM_SSE2_INTRINSICS)
+		return rtm::scalarf{ _mm_castsi128_ps(_mm_set1_epi32(static_cast<int32_t>(x32))) };
+#else
+		float x;
+		std::memcpy(&x, &x32, sizeof(float));
+		return rtm::scalar_set(x);
+#endif
+	}
+
 	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 8 bytes from it.
-	/// \deprecated Use unpack_scalarf_32_unsafe_be instead; to be removed in v2.4.
-	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_scalarf_32_unsafe_be' instead, to be removed in v2.4")
+	/// \deprecated Use unpack_scalarf_32_unsafe_be or unpack_scalarf_32_unsafe_le instead; to be removed in v2.4.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_scalarf_32_unsafe_be' or 'unpack_scalarf_32_unsafe_le' instead, to be removed in v2.4")
 	inline rtm::scalarf RTM_SIMD_CALL unpack_scalarf_32_unsafe(const uint8_t* vector_data, uint32_t bit_offset)
 	{
 		return unpack_scalarf_32_unsafe_be(vector_data, bit_offset);
@@ -223,9 +240,50 @@ namespace acl
 #endif
 	}
 
+	/// Assumes `vector_data` is in little-endian bit order and is padded to load up to 8 bytes from it.
+	ACL_NO_DISCARD inline rtm::scalarf RTM_SIMD_CALL unpack_scalarf_uXX_unsafe_le(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
+	{
+		ACL_ASSERT(num_bits <= 23U, "This function does not support reading more than 23 bits per component");
+
+		struct PackedTableEntry
+		{
+			explicit constexpr PackedTableEntry(uint8_t num_bits_)
+				: max_value(num_bits_ == 0U ? 1.0F : (1.0F / float((1U << num_bits_) - 1U)))
+				, mask((1U << num_bits_) - 1U)
+			{}
+
+			float max_value;
+			uint32_t mask;
+		};
+
+		alignas(64) static constexpr PackedTableEntry k_packed_constants[24] =
+		{
+			PackedTableEntry(0), PackedTableEntry(1), PackedTableEntry(2), PackedTableEntry(3),
+			PackedTableEntry(4), PackedTableEntry(5), PackedTableEntry(6), PackedTableEntry(7),
+			PackedTableEntry(8), PackedTableEntry(9), PackedTableEntry(10), PackedTableEntry(11),
+			PackedTableEntry(12), PackedTableEntry(13), PackedTableEntry(14), PackedTableEntry(15),
+			PackedTableEntry(16), PackedTableEntry(17), PackedTableEntry(18), PackedTableEntry(19),
+			PackedTableEntry(20), PackedTableEntry(21), PackedTableEntry(22), PackedTableEntry(23),
+		};
+
+		const uint32_t mask = k_packed_constants[num_bits].mask;
+		const uint32_t byte_offset = bit_offset / 8U;
+		const uint32_t vector_u32 = unaligned_load<uint32_t>(vector_data + byte_offset);
+		const uint32_t x32 = (vector_u32 >> (bit_offset % 8U)) & mask;
+
+#if defined(RTM_SSE2_INTRINSICS)
+		const __m128 inv_max_value = _mm_load_ps1(&k_packed_constants[num_bits].max_value);
+		const __m128 value = _mm_cvtsi32_ss(inv_max_value, static_cast<int32_t>(x32));
+		return rtm::scalarf{ _mm_mul_ss(value, inv_max_value) };
+#else
+		const float inv_max_value = k_packed_constants[num_bits].max_value;
+		return rtm::scalar_set(static_cast<float>(x32) * inv_max_value);
+#endif
+	}
+
 	/// Assumes `vector_data` is in big-endian bit order and is padded to load up to 8 bytes from it.
-	/// \deprecated Use unpack_scalarf_uXX_unsafe_be instead; to be removed in v2.4.
-	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_scalarf_uXX_unsafe_be' instead, to be removed in v2.4")
+	/// \deprecated Use unpack_scalarf_uXX_unsafe_be or unpack_scalarf_uXX_unsafe_le instead; to be removed in v2.4.
+	ACL_NO_DISCARD ACL_DEPRECATED("Use 'unpack_scalarf_uXX_unsafe_be' or 'unpack_scalarf_uXX_unsafe_le' instead, to be removed in v2.4")
 	inline rtm::scalarf RTM_SIMD_CALL unpack_scalarf_uXX_unsafe(uint32_t num_bits, const uint8_t* vector_data, uint32_t bit_offset)
 	{
 		return unpack_scalarf_uXX_unsafe_be(num_bits, vector_data, bit_offset);

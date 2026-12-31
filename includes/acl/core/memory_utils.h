@@ -363,9 +363,46 @@ namespace acl
 		}
 	}
 
+	/// Copies bits in little-endian bit order from `src` to `dest`.
+	inline void memcpy_bits_le(void* dest, uint64_t dest_bit_offset, const void* src, uint64_t src_bit_offset, uint64_t num_bits_to_copy)
+	{
+		if (num_bits_to_copy == 0)
+			return;	// Nothing to copy
+
+		while (true)
+		{
+			uint64_t src_byte_offset = src_bit_offset / 8U;
+			uint32_t src_byte_bit_offset = safe_static_cast<uint32_t>(src_bit_offset % 8U);
+			uint64_t dest_byte_offset = dest_bit_offset / 8U;
+			uint32_t dest_byte_bit_offset = safe_static_cast<uint32_t>(dest_bit_offset % 8U);
+
+			const uint8_t* src_bytes = add_offset_to_ptr<const uint8_t>(src, src_byte_offset);
+			uint8_t* dest_byte = add_offset_to_ptr<uint8_t>(dest, dest_byte_offset);
+
+			// Copy only as many bits as fit within 'dest' or as remain in 'src'
+			uint32_t num_bits_dest_remain_in_byte = 8U - dest_byte_bit_offset;
+			uint32_t num_bits_src_remain_in_byte = 8U - src_byte_bit_offset;
+			uint64_t num_bits_copied = std::min<uint64_t>(std::min<uint32_t>(num_bits_dest_remain_in_byte, num_bits_src_remain_in_byte), num_bits_to_copy);
+			uint32_t num_bits_copied_u32 = safe_static_cast<uint32_t>(num_bits_copied);
+
+			uint32_t copy_mask = (1U << num_bits_copied_u32) - 1U;
+			uint32_t partial_src_value = (*src_bytes >> src_byte_bit_offset) & copy_mask;
+			uint32_t dest_clear_mask = copy_mask << dest_byte_bit_offset;
+
+			*dest_byte = safe_static_cast<uint8_t>((*dest_byte & ~dest_clear_mask) | (partial_src_value << dest_byte_bit_offset));
+
+			if (num_bits_to_copy <= num_bits_copied)
+				break;	// Done
+
+			num_bits_to_copy -= num_bits_copied;
+			dest_bit_offset += num_bits_copied;
+			src_bit_offset += num_bits_copied;
+		}
+	}
+
 	/// Copies bits in big-endian bit order from `src` to `dest`.
-	/// \deprecated Use memcpy_bits_be instead; to be removed in v2.4.
-	ACL_DEPRECATED("Use 'memcpy_bits_be' instead, to be removed in v2.4")
+	/// \deprecated Use memcpy_bits_be or memcpy_bits_le instead; to be removed in v2.4.
+	ACL_DEPRECATED("Use 'memcpy_bits_be' or 'memcpy_bits_le' instead, to be removed in v2.4")
 	inline void memcpy_bits(void* dest, uint64_t dest_bit_offset, const void* src, uint64_t src_bit_offset, uint64_t num_bits_to_copy)
 	{
 		memcpy_bits_be(dest, dest_bit_offset, src, src_bit_offset, num_bits_to_copy);

@@ -179,11 +179,7 @@ namespace acl
 							uint32_t interpolator_u32 = static_cast<uint32_t>(interpolator);
 							ACL_ASSERT(interpolator_u32 < (1U << interpolator_num_bits), "Sample interpolator must fit in the reserved bits");
 
-							// Convert to BigEndian to match other values
-							interpolator_u32 = interpolator_u32 << (32 - interpolator_num_bits);
-							interpolator_u32 = byte_swap(interpolator_u32);
-
-							memcpy_bits_be(output_buffer, output_bit_offset, &interpolator_u32, 0, interpolator_num_bits);
+							memcpy_bits_le(output_buffer, output_bit_offset, &interpolator_u32, 0, interpolator_num_bits);
 						}
 
 						output_bit_offset += interpolator_num_bits;
@@ -197,17 +193,15 @@ namespace acl
 						{
 							uint32_t value;
 							if (is_raw_bit_rate(bit_rate.value))
-								value = byte_swap(sample_u32[component_index]);
+								value = sample_u32[component_index];
 							else
 							{
-								// TODO: Hacked, our values are still as floats, cast to int, shift, and byte swap
+								// TODO: Hacked, our values are still as floats, cast to int
 								// Ideally should be done in the cache/mutable track with SIMD
 								value = safe_static_cast<uint32_t>(sample_f32[component_index]);
-								value = value << (32 - num_bits_per_component);
-								value = byte_swap(value);
 							}
 
-							memcpy_bits_be(output_buffer, output_bit_offset, &value, 0, num_bits_per_component);
+							memcpy_bits_le(output_buffer, output_bit_offset, &value, 0, num_bits_per_component);
 						}
 
 						output_bit_offset += num_bits_per_component;

@@ -238,6 +238,32 @@ namespace acl
 		}
 
 		template<class decompression_settings_type, class track_writer_type>
+		inline void decompress_tracks_v1(const persistent_universal_decompression_context& context, track_writer_type& writer)
+		{
+			ACL_ASSERT(context.is_initialized(), "Context is not initialized");
+
+			const track_type8 track_type = context.scalar.tracks->get_track_type();
+			switch (track_type)
+			{
+			case track_type8::float1f:
+			case track_type8::float2f:
+			case track_type8::float3f:
+			case track_type8::float4f:
+			case track_type8::vector4f:
+				decompress_tracks_v1<decompression_settings_type>(context.scalar, writer);
+				break;
+			case track_type8::vqvf:
+			case track_type8::vqf:
+			case track_type8::vqsf:
+				decompress_tracks_v1<decompression_settings_type>(context.transform, writer);
+				break;
+			default:
+				ACL_ASSERT(false, "Invalid track type");
+				break;
+			}
+		}
+
+		template<class decompression_settings_type, class track_writer_type>
 		inline void decompress_track_v0(const persistent_universal_decompression_context& context, uint32_t track_index, track_writer_type& writer)
 		{
 			ACL_ASSERT(context.is_initialized(), "Context is not initialized");
@@ -256,6 +282,32 @@ namespace acl
 			case track_type8::vqf:
 			case track_type8::vqsf:
 				decompress_track_v0<decompression_settings_type>(context.transform, track_index, writer);
+				break;
+			default:
+				ACL_ASSERT(false, "Invalid track type");
+				break;
+			}
+		}
+
+		template<class decompression_settings_type, class track_writer_type>
+		inline void decompress_track_v1(const persistent_universal_decompression_context& context, uint32_t track_index, track_writer_type& writer)
+		{
+			ACL_ASSERT(context.is_initialized(), "Context is not initialized");
+
+			const track_type8 track_type = context.scalar.tracks->get_track_type();
+			switch (track_type)
+			{
+			case track_type8::float1f:
+			case track_type8::float2f:
+			case track_type8::float3f:
+			case track_type8::float4f:
+			case track_type8::vector4f:
+				decompress_track_v1<decompression_settings_type>(context.scalar, track_index, writer);
+				break;
+			case track_type8::vqvf:
+			case track_type8::vqf:
+			case track_type8::vqsf:
+				decompress_track_v1<decompression_settings_type>(context.transform, track_index, writer);
 				break;
 			default:
 				ACL_ASSERT(false, "Invalid track type");
