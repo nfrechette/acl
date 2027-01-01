@@ -192,9 +192,9 @@ namespace
 			CHECK(rtm::quat_near_equal(vqs_transform.rotation, vqv_transform.rotation, 0.0F));
 			CHECK(rtm::vector_all_near_equal3(vqs_transform.translation, vqv_transform.translation, 0.0F));
 
-			// The VQV clip has a uniform scale and the VQS clip has the same value
-			// A VQS clip unpacks one scale value, a VQV clip unpacks each component. On x86 with x87 math
-			// (for example without SIMD), a component can keep more precision than a stored float.
+			// The VQV clip has a uniform scale and the VQS clip has the same value.
+			// A VQS clip unpacks one scale value, and a VQV clip unpacks each component.
+			// With x87 math (x86 without SIMD) or GCC FMA contraction, the two code paths can round at other points.
 			// Thus the values can be different by 1 ULP. The largest scale is 3.5: 1 ULP is 2.4E-7.
 			const float scale_threshold = 1.0E-6F;
 			CHECK(rtm::vector_all_near_equal3(vqs_transform.scale, vqv_transform.scale, scale_threshold));
@@ -306,10 +306,11 @@ namespace
 		CHECK(vqs_error.error >= 0.0F);
 		CHECK(vqs_error.error < 0.01F);
 
-		// With x87 math, the scales can be different by 1 ULP (see 'check_same_pose'), thus the errors can be different too.
-		// When two samples have almost the same largest error, such a difference can change which sample has the largest error.
-		// Thus we compare only the value of the largest error, with a threshold 10x smaller than the precision of the tracks.
-		CHECK(rtm::scalar_near_equal(vqs_error.error, vqv_error.error, 1.0E-4F));
+		// With x87 math or GCC FMA contraction, the scales can be different by 1 ULP (see 'check_same_pose').
+		// A 1 ULP difference on each transform in a chain of large scales multiplies in object space.
+		// When two samples have almost the same largest error, that difference can also change which sample has the largest error.
+		// Thus we compare only the value of the largest error, with a threshold half the precision of the tracks.
+		CHECK(rtm::scalar_near_equal(vqs_error.error, vqv_error.error, 5.0E-4F));
 
 		allocator.deallocate(vqs_compressed, vqs_compressed->get_size());
 		allocator.deallocate(vqv_compressed, vqv_compressed->get_size());
