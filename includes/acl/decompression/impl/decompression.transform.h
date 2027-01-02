@@ -1527,9 +1527,10 @@ namespace acl
 				// Unpack the groups we need and skip the tracks before us
 				if (rotation_sub_track_type & 1)
 				{
-					rotation_group_sample_index = num_constant_rotations % 4;
+					const uint32_t rotation_group_size = static_condition<decompression_settings_type::is_format_v1()>::test() ? 8U : 4U;
+					rotation_group_sample_index = num_constant_rotations % rotation_group_size;
 
-					const uint32_t num_rotation_constant_groups_to_skip = num_constant_rotations / 4;
+					const uint32_t num_rotation_constant_groups_to_skip = num_constant_rotations / rotation_group_size;
 					if (num_rotation_constant_groups_to_skip != 0)
 						constant_track_cache.skip_rotation_groups<decompression_settings_type>(context, num_rotation_constant_groups_to_skip);
 				}

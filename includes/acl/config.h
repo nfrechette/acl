@@ -139,5 +139,16 @@
 // the generated assembly for each piece
 //#define ACL_IMPL_ENABLE_DEBUG_FORCE_INLINE
 
+// Controls the v02_03_99_0 layout of drop-component constant rotations (issue #579):
+// 0: Option A - linear 8-wide SoA ([x0..7][y0..7][z0..7], partial tail [x0..r-1][y0..r-1][z0..r-1])
+// 1: Option B - interleaved full 8-wide SoA ([x0, x2, x4, x6, x1, x3, x5, x7][y...][z...]) and linear partial tail
+#if !defined(ACL_IMPL_CONSTANT_ROTATION_LAYOUT_VARIANT)
+	#define ACL_IMPL_CONSTANT_ROTATION_LAYOUT_VARIANT 0
+#endif
+
+#if ACL_IMPL_CONSTANT_ROTATION_LAYOUT_VARIANT != 0 && ACL_IMPL_CONSTANT_ROTATION_LAYOUT_VARIANT != 1
+	#error "ACL_IMPL_CONSTANT_ROTATION_LAYOUT_VARIANT must be 0 (Option A) or 1 (Option B)"
+#endif
+
 /// Macro feature validation and auto-detection is implemented in its own header
 #include "acl/core/impl/config.impl.h"

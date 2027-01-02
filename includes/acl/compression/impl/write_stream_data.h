@@ -233,12 +233,15 @@ namespace acl
 
 			const uint8_t* constant_data_start = constant_data;
 
-			// If our rotation format drops a component, we swizzle the data to store XXXX, YYYY, ZZZZ
+			// If our rotation format drops a component, we swizzle the data into 8-wide SoA groups.
+			// With Option A (0), each group of 8 stores [x0..7][y0..7][z0..7].
+			// With Option B (1), each full group of 8 stores [x0, x2, x4, x6, x1, x3, x5, x7][y...][z...].
+			// A trailing partial group of r (1..7) always stores [x0..r-1][y0..r-1][z0..r-1].
 			// With a drop largest format, bit 30 of [x] and [y] holds the index of the dropped component, see 'encode_dropped_component_in_floats'
 			const bool swizzle_rotations = get_rotation_variant(rotation_format) != rotation_variant8::quat;
-			float xxxx[4];
-			float yyyy[4];
-			float zzzz[4];
+			float xxxx[8];
+			float yyyy[8];
+			float zzzz[8];
 			uint32_t num_swizzle_written = 0;
 
 			// Write rotations first
@@ -257,14 +260,26 @@ namespace acl
 						zzzz[num_swizzle_written] = rtm::vector_get_z(rotation);
 						num_swizzle_written++;
 
-						if (num_swizzle_written >= 4)
+						if (num_swizzle_written >= 8)
 						{
+#if ACL_IMPL_CONSTANT_ROTATION_LAYOUT_VARIANT == 0
 							std::memcpy(constant_data, &xxxx[0], sizeof(xxxx));
 							constant_data += sizeof(xxxx);
 							std::memcpy(constant_data, &yyyy[0], sizeof(yyyy));
 							constant_data += sizeof(yyyy);
 							std::memcpy(constant_data, &zzzz[0], sizeof(zzzz));
 							constant_data += sizeof(zzzz);
+#elif ACL_IMPL_CONSTANT_ROTATION_LAYOUT_VARIANT == 1
+							const float xxxx_interleaved[8] = { xxxx[0], xxxx[2], xxxx[4], xxxx[6], xxxx[1], xxxx[3], xxxx[5], xxxx[7] };
+							const float yyyy_interleaved[8] = { yyyy[0], yyyy[2], yyyy[4], yyyy[6], yyyy[1], yyyy[3], yyyy[5], yyyy[7] };
+							const float zzzz_interleaved[8] = { zzzz[0], zzzz[2], zzzz[4], zzzz[6], zzzz[1], zzzz[3], zzzz[5], zzzz[7] };
+							std::memcpy(constant_data, &xxxx_interleaved[0], sizeof(xxxx_interleaved));
+							constant_data += sizeof(xxxx_interleaved);
+							std::memcpy(constant_data, &yyyy_interleaved[0], sizeof(yyyy_interleaved));
+							constant_data += sizeof(yyyy_interleaved);
+							std::memcpy(constant_data, &zzzz_interleaved[0], sizeof(zzzz_interleaved));
+							constant_data += sizeof(zzzz_interleaved);
+#endif
 							num_swizzle_written = 0;
 						}
 					}

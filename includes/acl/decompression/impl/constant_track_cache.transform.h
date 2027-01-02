@@ -25,6 +25,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 #include "acl/version.h"
+#include "acl/core/memory_utils.h"
 #include "acl/core/track_formats.h"
 #include "acl/core/impl/bit_cast.impl.h"
 #include "acl/core/impl/compiler_utils.h"
@@ -224,6 +225,114 @@ namespace acl
 						cache_ptr++;
 					}
 				}
+				else if (static_condition<decompression_settings_type::is_format_v1()>::test())
+				{
+					while (num_to_unpack != 0)
+					{
+						const uint32_t unpack_count = std::min<uint32_t>(num_to_unpack, 8);
+						num_to_unpack -= unpack_count;
+
+						// Always load 4x rotations per half, we might contain garbage in a few lanes but it's fine
+						// The last group contains no padding so we have to align our loads properly
+						const uint32_t load_size = unpack_count * sizeof(float);
+
+						if (unpack_count > 4)
+						{
+							rtm::vector4f xxxx0 = rtm::vector_load(bit_cast<const float*>(constant_track_data + load_size * 0));
+							rtm::vector4f xxxx1 = rtm::vector_load(bit_cast<const float*>(constant_track_data + load_size * 0 + sizeof(rtm::float4f)));
+							rtm::vector4f yyyy0 = rtm::vector_load(bit_cast<const float*>(constant_track_data + load_size * 1));
+							rtm::vector4f yyyy1 = rtm::vector_load(bit_cast<const float*>(constant_track_data + load_size * 1 + sizeof(rtm::float4f)));
+							rtm::vector4f zzzz0 = rtm::vector_load(bit_cast<const float*>(constant_track_data + load_size * 2));
+							rtm::vector4f zzzz1 = rtm::vector_load(bit_cast<const float*>(constant_track_data + load_size * 2 + sizeof(rtm::float4f)));
+
+							// Update our read ptr
+							constant_track_data += load_size * 3;
+
+							rtm::vector4f wwww0;
+							rebuild_constant_rotations_x4<decompression_settings_type>(rotation_format, xxxx0, yyyy0, zzzz0, wwww0);
+							rtm::vector4f wwww1;
+							rebuild_constant_rotations_x4<decompression_settings_type>(rotation_format, xxxx1, yyyy1, zzzz1, wwww1);
+
+							// quat_from_positive_w might not yield an accurate quaternion because the square-root instruction
+							// isn't very accurate on small inputs, we need to normalize
+							if (decompression_settings_type::get_rotation_normalization_policy() == rotation_normalization_policy_t::always)
+							{
+								quat_normalize_x4(xxxx0, yyyy0, zzzz0, wwww0);
+								quat_normalize_x4(xxxx1, yyyy1, zzzz1, wwww1);
+							}
+
+							rtm::vector4f sample0;
+							rtm::vector4f sample1;
+							rtm::vector4f sample2;
+							rtm::vector4f sample3;
+							RTM_MATRIXF_TRANSPOSE_4X4(xxxx0, yyyy0, zzzz0, wwww0, sample0, sample1, sample2, sample3);
+
+							rtm::vector4f sample4;
+							rtm::vector4f sample5;
+							rtm::vector4f sample6;
+							rtm::vector4f sample7;
+							RTM_MATRIXF_TRANSPOSE_4X4(xxxx1, yyyy1, zzzz1, wwww1, sample4, sample5, sample6, sample7);
+
+#if ACL_IMPL_CONSTANT_ROTATION_LAYOUT_VARIANT == 1
+							if (unpack_count == 8)
+							{
+								// Option B interleaves full groups of 8 as [0, 2, 4, 6] and [1, 3, 5, 7]
+								cache_ptr[0] = rtm::vector_to_quat(sample0);
+								cache_ptr[1] = rtm::vector_to_quat(sample4);
+								cache_ptr[2] = rtm::vector_to_quat(sample1);
+								cache_ptr[3] = rtm::vector_to_quat(sample5);
+								cache_ptr[4] = rtm::vector_to_quat(sample2);
+								cache_ptr[5] = rtm::vector_to_quat(sample6);
+								cache_ptr[6] = rtm::vector_to_quat(sample3);
+								cache_ptr[7] = rtm::vector_to_quat(sample7);
+							}
+							else
+#endif
+							{
+								cache_ptr[0] = rtm::vector_to_quat(sample0);
+								cache_ptr[1] = rtm::vector_to_quat(sample1);
+								cache_ptr[2] = rtm::vector_to_quat(sample2);
+								cache_ptr[3] = rtm::vector_to_quat(sample3);
+								cache_ptr[4] = rtm::vector_to_quat(sample4);
+								cache_ptr[5] = rtm::vector_to_quat(sample5);
+								cache_ptr[6] = rtm::vector_to_quat(sample6);
+								cache_ptr[7] = rtm::vector_to_quat(sample7);
+							}
+
+							cache_ptr += 8;
+						}
+						else
+						{
+							rtm::vector4f xxxx = rtm::vector_load(bit_cast<const float*>(constant_track_data + load_size * 0));
+							rtm::vector4f yyyy = rtm::vector_load(bit_cast<const float*>(constant_track_data + load_size * 1));
+							rtm::vector4f zzzz = rtm::vector_load(bit_cast<const float*>(constant_track_data + load_size * 2));
+
+							// Update our read ptr
+							constant_track_data += load_size * 3;
+
+							rtm::vector4f wwww;
+							rebuild_constant_rotations_x4<decompression_settings_type>(rotation_format, xxxx, yyyy, zzzz, wwww);
+
+							// quat_from_positive_w might not yield an accurate quaternion because the square-root instruction
+							// isn't very accurate on small inputs, we need to normalize
+							if (decompression_settings_type::get_rotation_normalization_policy() == rotation_normalization_policy_t::always)
+								quat_normalize_x4(xxxx, yyyy, zzzz, wwww);
+
+							rtm::vector4f sample0;
+							rtm::vector4f sample1;
+							rtm::vector4f sample2;
+							rtm::vector4f sample3;
+							RTM_MATRIXF_TRANSPOSE_4X4(xxxx, yyyy, zzzz, wwww, sample0, sample1, sample2, sample3);
+
+							cache_ptr[0] = rtm::vector_to_quat(sample0);
+							cache_ptr[1] = rtm::vector_to_quat(sample1);
+							cache_ptr[2] = rtm::vector_to_quat(sample2);
+							cache_ptr[3] = rtm::vector_to_quat(sample3);
+
+							cache_ptr += 4;
+						}
+					}
+				}
 				else
 				{
 					while (num_to_unpack != 0)
@@ -310,6 +419,263 @@ namespace acl
 						// Update our pointers
 						constant_track_data += sizeof(rtm::float4f);
 						cache_ptr++;
+					}
+				}
+				else if (static_condition<decompression_settings_type::is_format_v1()>::test())
+				{
+#if ACL_IMPL_CONSTANT_ROTATION_LAYOUT_VARIANT == 0
+					if (num_to_unpack >= 8)
+					{
+						num_to_unpack -= 8;
+
+						// Cluster our loads together in case they cache miss
+						rtm::vector4f xxxx0 = rtm::vector_load(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 0));
+						rtm::vector4f xxxx1 = rtm::vector_load(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 1));
+						rtm::vector4f yyyy0 = rtm::vector_load(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 2));
+						rtm::vector4f yyyy1 = rtm::vector_load(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 3));
+						rtm::vector4f zzzz0 = rtm::vector_load(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 4));
+						rtm::vector4f zzzz1 = rtm::vector_load(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 5));
+
+						// Update our read ptr
+						constant_track_data += sizeof(rtm::float4f) * 6;
+
+						rtm::vector4f wwww0;
+						rebuild_constant_rotations_x4<decompression_settings_type>(rotation_format, xxxx0, yyyy0, zzzz0, wwww0);
+						rtm::vector4f wwww1;
+						rebuild_constant_rotations_x4<decompression_settings_type>(rotation_format, xxxx1, yyyy1, zzzz1, wwww1);
+
+						// quat_from_positive_w might not yield an accurate quaternion because the square-root instruction
+						// isn't very accurate on small inputs, we need to normalize
+						if (decompression_settings_type::get_rotation_normalization_policy() == rotation_normalization_policy_t::always)
+						{
+							quat_normalize_x4(xxxx0, yyyy0, zzzz0, wwww0);
+							quat_normalize_x4(xxxx1, yyyy1, zzzz1, wwww1);
+						}
+
+						rtm::vector4f sample0;
+						rtm::vector4f sample1;
+						rtm::vector4f sample2;
+						rtm::vector4f sample3;
+						RTM_MATRIXF_TRANSPOSE_4X4(xxxx0, yyyy0, zzzz0, wwww0, sample0, sample1, sample2, sample3);
+
+						// Cache
+						cache_ptr[0] = rtm::vector_to_quat(sample0);
+						cache_ptr[1] = rtm::vector_to_quat(sample1);
+						cache_ptr[2] = rtm::vector_to_quat(sample2);
+						cache_ptr[3] = rtm::vector_to_quat(sample3);
+
+						rtm::vector4f sample4;
+						rtm::vector4f sample5;
+						rtm::vector4f sample6;
+						rtm::vector4f sample7;
+						RTM_MATRIXF_TRANSPOSE_4X4(xxxx1, yyyy1, zzzz1, wwww1, sample4, sample5, sample6, sample7);
+
+						// Cache
+						cache_ptr[4] = rtm::vector_to_quat(sample4);
+						cache_ptr[5] = rtm::vector_to_quat(sample5);
+						cache_ptr[6] = rtm::vector_to_quat(sample6);
+						cache_ptr[7] = rtm::vector_to_quat(sample7);
+
+						cache_ptr += 8;
+					}
+
+					if (num_to_unpack > 4)
+#elif ACL_IMPL_CONSTANT_ROTATION_LAYOUT_VARIANT == 1
+					if (num_to_unpack >= 8)
+					{
+						num_to_unpack -= 8;
+
+						// Cluster our loads together in case they cache miss
+						// Option B stores full groups of 8 as [0, 2, 4, 6] and [1, 3, 5, 7]
+						rtm::vector4f xxxx0 = rtm::vector_load(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 0));
+						rtm::vector4f xxxx1 = rtm::vector_load(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 1));
+						rtm::vector4f yyyy0 = rtm::vector_load(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 2));
+						rtm::vector4f yyyy1 = rtm::vector_load(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 3));
+						rtm::vector4f zzzz0 = rtm::vector_load(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 4));
+						rtm::vector4f zzzz1 = rtm::vector_load(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 5));
+
+						// Update our read ptr
+						constant_track_data += sizeof(rtm::float4f) * 6;
+
+						rtm::vector4f wwww0;
+						rebuild_constant_rotations_x4<decompression_settings_type>(rotation_format, xxxx0, yyyy0, zzzz0, wwww0);
+						rtm::vector4f wwww1;
+						rebuild_constant_rotations_x4<decompression_settings_type>(rotation_format, xxxx1, yyyy1, zzzz1, wwww1);
+
+						// quat_from_positive_w might not yield an accurate quaternion because the square-root instruction
+						// isn't very accurate on small inputs, we need to normalize
+						if (decompression_settings_type::get_rotation_normalization_policy() == rotation_normalization_policy_t::always)
+						{
+							quat_normalize_x4(xxxx0, yyyy0, zzzz0, wwww0);
+							quat_normalize_x4(xxxx1, yyyy1, zzzz1, wwww1);
+						}
+
+						rtm::vector4f sample0;
+						rtm::vector4f sample2;
+						rtm::vector4f sample4;
+						rtm::vector4f sample6;
+						RTM_MATRIXF_TRANSPOSE_4X4(xxxx0, yyyy0, zzzz0, wwww0, sample0, sample2, sample4, sample6);
+
+						rtm::vector4f sample1;
+						rtm::vector4f sample3;
+						rtm::vector4f sample5;
+						rtm::vector4f sample7;
+						RTM_MATRIXF_TRANSPOSE_4X4(xxxx1, yyyy1, zzzz1, wwww1, sample1, sample3, sample5, sample7);
+
+						// Cache contiguously in linear order
+						cache_ptr[0] = rtm::vector_to_quat(sample0);
+						cache_ptr[1] = rtm::vector_to_quat(sample1);
+						cache_ptr[2] = rtm::vector_to_quat(sample2);
+						cache_ptr[3] = rtm::vector_to_quat(sample3);
+						cache_ptr[4] = rtm::vector_to_quat(sample4);
+						cache_ptr[5] = rtm::vector_to_quat(sample5);
+						cache_ptr[6] = rtm::vector_to_quat(sample6);
+						cache_ptr[7] = rtm::vector_to_quat(sample7);
+
+						cache_ptr += 8;
+					}
+
+					if (num_to_unpack == 8)
+					{
+						// Second full group of 8 (interleaved [0, 2, 4, 6] and [1, 3, 5, 7])
+						rtm::vector4f xxxx0 = rtm::vector_load(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 0));
+						rtm::vector4f xxxx1 = rtm::vector_load(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 1));
+						rtm::vector4f yyyy0 = rtm::vector_load(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 2));
+						rtm::vector4f yyyy1 = rtm::vector_load(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 3));
+						rtm::vector4f zzzz0 = rtm::vector_load(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 4));
+						rtm::vector4f zzzz1 = rtm::vector_load(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 5));
+
+						// Update our read ptr
+						constant_track_data += sizeof(rtm::float4f) * 6;
+
+						rtm::vector4f wwww0;
+						rebuild_constant_rotations_x4<decompression_settings_type>(rotation_format, xxxx0, yyyy0, zzzz0, wwww0);
+						rtm::vector4f wwww1;
+						rebuild_constant_rotations_x4<decompression_settings_type>(rotation_format, xxxx1, yyyy1, zzzz1, wwww1);
+
+						// quat_from_positive_w might not yield an accurate quaternion because the square-root instruction
+						// isn't very accurate on small inputs, we need to normalize
+						if (decompression_settings_type::get_rotation_normalization_policy() == rotation_normalization_policy_t::always)
+						{
+							quat_normalize_x4(xxxx0, yyyy0, zzzz0, wwww0);
+							quat_normalize_x4(xxxx1, yyyy1, zzzz1, wwww1);
+						}
+
+						rtm::vector4f sample0;
+						rtm::vector4f sample2;
+						rtm::vector4f sample4;
+						rtm::vector4f sample6;
+						RTM_MATRIXF_TRANSPOSE_4X4(xxxx0, yyyy0, zzzz0, wwww0, sample0, sample2, sample4, sample6);
+
+						rtm::vector4f sample1;
+						rtm::vector4f sample3;
+						rtm::vector4f sample5;
+						rtm::vector4f sample7;
+						RTM_MATRIXF_TRANSPOSE_4X4(xxxx1, yyyy1, zzzz1, wwww1, sample1, sample3, sample5, sample7);
+
+						// Cache contiguously in linear order
+						cache_ptr[0] = rtm::vector_to_quat(sample0);
+						cache_ptr[1] = rtm::vector_to_quat(sample1);
+						cache_ptr[2] = rtm::vector_to_quat(sample2);
+						cache_ptr[3] = rtm::vector_to_quat(sample3);
+						cache_ptr[4] = rtm::vector_to_quat(sample4);
+						cache_ptr[5] = rtm::vector_to_quat(sample5);
+						cache_ptr[6] = rtm::vector_to_quat(sample6);
+						cache_ptr[7] = rtm::vector_to_quat(sample7);
+
+						cache_ptr += 8;
+					}
+					else if (num_to_unpack > 4)
+#endif
+					{
+						// Always load 4x rotations per half, we might contain garbage in a few lanes but it's fine
+						// The last group contains no padding so we have to align our loads properly
+						const uint32_t load_size = num_to_unpack * sizeof(float);
+
+						// Cluster our loads together in case they cache miss
+						rtm::vector4f xxxx0 = rtm::vector_load(bit_cast<const float*>(constant_track_data + load_size * 0));
+						rtm::vector4f xxxx1 = rtm::vector_load(bit_cast<const float*>(constant_track_data + load_size * 0 + sizeof(rtm::float4f)));
+						rtm::vector4f yyyy0 = rtm::vector_load(bit_cast<const float*>(constant_track_data + load_size * 1));
+						rtm::vector4f yyyy1 = rtm::vector_load(bit_cast<const float*>(constant_track_data + load_size * 1 + sizeof(rtm::float4f)));
+						rtm::vector4f zzzz0 = rtm::vector_load(bit_cast<const float*>(constant_track_data + load_size * 2));
+						rtm::vector4f zzzz1 = rtm::vector_load(bit_cast<const float*>(constant_track_data + load_size * 2 + sizeof(rtm::float4f)));
+
+						// Update our read ptr
+						constant_track_data += load_size * 3;
+
+						rtm::vector4f wwww0;
+						rebuild_constant_rotations_x4<decompression_settings_type>(rotation_format, xxxx0, yyyy0, zzzz0, wwww0);
+						rtm::vector4f wwww1;
+						rebuild_constant_rotations_x4<decompression_settings_type>(rotation_format, xxxx1, yyyy1, zzzz1, wwww1);
+
+						// quat_from_positive_w might not yield an accurate quaternion because the square-root instruction
+						// isn't very accurate on small inputs, we need to normalize
+						if (decompression_settings_type::get_rotation_normalization_policy() == rotation_normalization_policy_t::always)
+						{
+							quat_normalize_x4(xxxx0, yyyy0, zzzz0, wwww0);
+							quat_normalize_x4(xxxx1, yyyy1, zzzz1, wwww1);
+						}
+
+						rtm::vector4f sample0;
+						rtm::vector4f sample1;
+						rtm::vector4f sample2;
+						rtm::vector4f sample3;
+						RTM_MATRIXF_TRANSPOSE_4X4(xxxx0, yyyy0, zzzz0, wwww0, sample0, sample1, sample2, sample3);
+
+						// Cache
+						cache_ptr[0] = rtm::vector_to_quat(sample0);
+						cache_ptr[1] = rtm::vector_to_quat(sample1);
+						cache_ptr[2] = rtm::vector_to_quat(sample2);
+						cache_ptr[3] = rtm::vector_to_quat(sample3);
+
+						rtm::vector4f sample4;
+						rtm::vector4f sample5;
+						rtm::vector4f sample6;
+						rtm::vector4f sample7;
+						RTM_MATRIXF_TRANSPOSE_4X4(xxxx1, yyyy1, zzzz1, wwww1, sample4, sample5, sample6, sample7);
+
+						// Cache
+						cache_ptr[4] = rtm::vector_to_quat(sample4);
+						cache_ptr[5] = rtm::vector_to_quat(sample5);
+						cache_ptr[6] = rtm::vector_to_quat(sample6);
+						cache_ptr[7] = rtm::vector_to_quat(sample7);
+
+						cache_ptr += 8;
+					}
+					else if (num_to_unpack != 0)
+					{
+						// Always load 4x rotations, we might contain garbage in a few lanes but it's fine
+						// The last group contains no padding so we have to align our loads properly
+						const uint32_t load_size = num_to_unpack * sizeof(float);
+
+						rtm::vector4f xxxx = rtm::vector_load(bit_cast<const float*>(constant_track_data + load_size * 0));
+						rtm::vector4f yyyy = rtm::vector_load(bit_cast<const float*>(constant_track_data + load_size * 1));
+						rtm::vector4f zzzz = rtm::vector_load(bit_cast<const float*>(constant_track_data + load_size * 2));
+
+						// Update our read ptr
+						constant_track_data += load_size * 3;
+
+						rtm::vector4f wwww;
+						rebuild_constant_rotations_x4<decompression_settings_type>(rotation_format, xxxx, yyyy, zzzz, wwww);
+
+						// quat_from_positive_w might not yield an accurate quaternion because the square-root instruction
+						// isn't very accurate on small inputs, we need to normalize
+						if (decompression_settings_type::get_rotation_normalization_policy() == rotation_normalization_policy_t::always)
+							quat_normalize_x4(xxxx, yyyy, zzzz, wwww);
+
+						rtm::vector4f sample0;
+						rtm::vector4f sample1;
+						rtm::vector4f sample2;
+						rtm::vector4f sample3;
+						RTM_MATRIXF_TRANSPOSE_4X4(xxxx, yyyy, zzzz, wwww, sample0, sample1, sample2, sample3);
+
+						// Cache
+						cache_ptr[0] = rtm::vector_to_quat(sample0);
+						cache_ptr[1] = rtm::vector_to_quat(sample1);
+						cache_ptr[2] = rtm::vector_to_quat(sample2);
+						cache_ptr[3] = rtm::vector_to_quat(sample3);
+
+						cache_ptr += 4;
 					}
 				}
 				else
@@ -515,26 +881,42 @@ namespace acl
 
 				if (rotation_format == rotation_format8::quatf_full && decompression_settings_type::is_rotation_format_supported(rotation_format8::quatf_full))
 				{
-					uint32_t write_swizzle_lookup_table = 0x75316420;
-
-					for (uint32_t unpack_index = 0; unpack_index < num_to_unpack; ++unpack_index)
+#if ACL_IMPL_CONSTANT_ROTATION_LAYOUT_VARIANT == 1
+					if (static_condition<decompression_settings_type::is_format_v1()>::test())
 					{
-						// Unpack
-						const rtm::quatf sample = unpack_quat_128(constant_track_data);
+						for (uint32_t unpack_index = num_to_unpack; unpack_index != 0; --unpack_index)
+						{
+							const rtm::quatf sample = unpack_quat_128(constant_track_data);
+							*cache_ptr = sample;
 
-						// Data is stored partially swizzled, see consume_rotation() for details
-						const uint32_t swizzled_write_index = write_swizzle_lookup_table & 0x0F;
-						write_swizzle_lookup_table = rotate_bits_right(write_swizzle_lookup_table, 4);
-						const uint32_t masked_write_index = unpack_index & 0x18;
-						const uint32_t write_index = masked_write_index + swizzled_write_index;
-
-						cache_ptr[write_index] = sample;
-
-						// Update our pointers
-						constant_track_data += sizeof(rtm::float4f);
+							constant_track_data += sizeof(rtm::float4f);
+							cache_ptr++;
+						}
 					}
+					else
+#endif
+					{
+						uint32_t write_swizzle_lookup_table = 0x75316420;
 
-					cache_ptr += num_to_unpack;
+						for (uint32_t unpack_index = 0; unpack_index < num_to_unpack; ++unpack_index)
+						{
+							// Unpack
+							const rtm::quatf sample = unpack_quat_128(constant_track_data);
+
+							// Data is stored partially swizzled, see consume_rotation() for details
+							const uint32_t swizzled_write_index = write_swizzle_lookup_table & 0x0F;
+							write_swizzle_lookup_table = rotate_bits_right(write_swizzle_lookup_table, 4);
+							const uint32_t masked_write_index = unpack_index & 0x18;
+							const uint32_t write_index = masked_write_index + swizzled_write_index;
+
+							cache_ptr[write_index] = sample;
+
+							// Update our pointers
+							constant_track_data += sizeof(rtm::float4f);
+						}
+
+						cache_ptr += num_to_unpack;
+					}
 				}
 				else
 				{
@@ -546,15 +928,26 @@ namespace acl
 						// We'll read 9-16 values at a time
 						const uint32_t unpack_count = num_to_unpack;
 
-						// TODO: We could swizzle the data ahead of time during compression, even without AVX
-						// we can just re-order the load offsets, not a big deal, and we save the blend/permute
-						const __m256 xxxx0_yyyy0 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 0));
-						const __m256 zzzz0_xxxx1 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 2));
-						const __m256 yyyy1_zzzz1 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 4));
+						__m256 xxxx0_xxxx1;
+						__m256 yyyy0_yyyy1;
+						__m256 zzzz0_zzzz1;
 
-						__m256 xxxx0_xxxx1 = _mm256_blend_ps(xxxx0_yyyy0, zzzz0_xxxx1, 0xF0);
-						__m256 yyyy0_yyyy1 = _mm256_permute2f128_ps(xxxx0_yyyy0, yyyy1_zzzz1, 0x21);
-						__m256 zzzz0_zzzz1 = _mm256_blend_ps(zzzz0_xxxx1, yyyy1_zzzz1, 0xF0);
+						if (static_condition<decompression_settings_type::is_format_v1()>::test())
+						{
+							xxxx0_xxxx1 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 0));
+							yyyy0_yyyy1 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 2));
+							zzzz0_zzzz1 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 4));
+						}
+						else
+						{
+							const __m256 xxxx0_yyyy0 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 0));
+							const __m256 zzzz0_xxxx1 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 2));
+							const __m256 yyyy1_zzzz1 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 4));
+
+							xxxx0_xxxx1 = _mm256_blend_ps(xxxx0_yyyy0, zzzz0_xxxx1, 0xF0);
+							yyyy0_yyyy1 = _mm256_permute2f128_ps(xxxx0_yyyy0, yyyy1_zzzz1, 0x21);
+							zzzz0_zzzz1 = _mm256_blend_ps(zzzz0_xxxx1, yyyy1_zzzz1, 0xF0);
+						}
 
 						constant_track_data += sizeof(rtm::float4f) * 6;
 
@@ -565,24 +958,39 @@ namespace acl
 						// Cluster our loads together in case they cache miss
 						if (num_to_unpack > 12)
 						{
-							// Always load 8x rotations, we might contain garbage in a few lanes but it's fine
-							// The last group contains no padding so we have to make to align our loads properly
-							const uint32_t load_size = (unpack_count - 12) * sizeof(float);
+							if (static_condition<decompression_settings_type::is_format_v1()>::test())
+							{
+								// Always load 8x rotations, we might contain garbage in a few lanes but it's fine
+								// The last group contains no padding so we have to align our loads properly
+								const uint32_t load_size = (unpack_count - 8) * sizeof(float);
 
-							const __m256 xxxx2_yyyy2 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 0));
-							const __m256 zzzz2_xxxx3 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 2));
+								xxxx2_xxxx3 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + load_size * 0));
+								yyyy2_yyyy3 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + load_size * 1));
+								zzzz2_zzzz3 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + load_size * 2));
 
-							constant_track_data += sizeof(rtm::float4f) * 3;
-							constant_track_data += load_size;
+								constant_track_data += load_size * 3;
+							}
+							else
+							{
+								// Always load 8x rotations, we might contain garbage in a few lanes but it's fine
+								// The last group contains no padding so we have to make to align our loads properly
+								const uint32_t load_size = (unpack_count - 12) * sizeof(float);
 
-							const __m128 yyyy3 = _mm_loadu_ps(bit_cast<const float*>(constant_track_data + load_size * 0));
-							const __m128 zzzz3 = _mm_loadu_ps(bit_cast<const float*>(constant_track_data + load_size * 1));
+								const __m256 xxxx2_yyyy2 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 0));
+								const __m256 zzzz2_xxxx3 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 2));
 
-							constant_track_data += load_size * 2;
+								constant_track_data += sizeof(rtm::float4f) * 3;
+								constant_track_data += load_size;
 
-							xxxx2_xxxx3 = _mm256_blend_ps(xxxx2_yyyy2, zzzz2_xxxx3, 0xF0);
-							yyyy2_yyyy3 = _mm256_permute2f128_ps(xxxx2_yyyy2, _mm256_castps128_ps256(yyyy3), 0x21);
-							zzzz2_zzzz3 = _mm256_insertf128_ps(zzzz2_xxxx3, zzzz3, 1);
+								const __m128 yyyy3 = _mm_loadu_ps(bit_cast<const float*>(constant_track_data + load_size * 0));
+								const __m128 zzzz3 = _mm_loadu_ps(bit_cast<const float*>(constant_track_data + load_size * 1));
+
+								constant_track_data += load_size * 2;
+
+								xxxx2_xxxx3 = _mm256_blend_ps(xxxx2_yyyy2, zzzz2_xxxx3, 0xF0);
+								yyyy2_yyyy3 = _mm256_permute2f128_ps(xxxx2_yyyy2, _mm256_castps128_ps256(yyyy3), 0x21);
+								zzzz2_zzzz3 = _mm256_insertf128_ps(zzzz2_xxxx3, zzzz3, 1);
+							}
 						}
 						else
 						{
@@ -678,7 +1086,8 @@ namespace acl
 						const __m256 x2y2z2w2_x6y6z6w6 = _mm256_shuffle_ps(x2x3y2y3_x6x7y6y7, z2z3w2w3_z6z7w6w7, _MM_SHUFFLE(2, 0, 2, 0));
 						const __m256 x3y3z3w3_x7y7z7w7 = _mm256_shuffle_ps(x2x3y2y3_x6x7y6y7, z2z3w2w3_z6z7w6w7, _MM_SHUFFLE(3, 1, 3, 1));
 
-						// Data is stored partially swizzled, see consume_rotation() for details
+						// In Option B (v1), the interleaved input pairs [s0|s1], [s2|s3], [s4|s5], [s6|s7] linearly.
+						// In Option A and legacy v0, data is stored partially swizzled, see consume_rotation() for details.
 						_mm256_store_ps(bit_cast<float*>(cache_ptr) + 0, x0y0z0w0_x4y4z4w4);
 						_mm256_store_ps(bit_cast<float*>(cache_ptr) + 8, x1y1z1w1_x5y5z5w5);
 
@@ -695,39 +1104,75 @@ namespace acl
 						const __m256 x10y10z10w10_x14y14z14w14 = _mm256_shuffle_ps(x10x11y10y11_x14x15y14y15, z10z11w10w11_z14z15w14w15, _MM_SHUFFLE(2, 0, 2, 0));
 						const __m256 x11y11z11w11_x15y15z15w15 = _mm256_shuffle_ps(x10x11y10y11_x14x15y14y15, z10z11w10w11_z14z15w14w15, _MM_SHUFFLE(3, 1, 3, 1));
 
-						// Data is stored partially swizzled, see consume_rotation() for details
-						_mm256_store_ps(bit_cast<float*>(cache_ptr) + 32, x8y8z8w8_x12y12z12w12);
-						_mm256_store_ps(bit_cast<float*>(cache_ptr) + 40, x9y9z9w9_x13y13z13w13);
+#if ACL_IMPL_CONSTANT_ROTATION_LAYOUT_VARIANT == 1
+						if (static_condition<decompression_settings_type::is_format_v1()>::test() && unpack_count != 16)
+						{
+							// Partial tail (1..7) is stored linearly in the input; store linearly into cache_ptr[8..14]
+							_mm_store_ps(bit_cast<float*>(cache_ptr) + 32, _mm256_castps256_ps128(x8y8z8w8_x12y12z12w12));
+							_mm_store_ps(bit_cast<float*>(cache_ptr) + 36, _mm256_castps256_ps128(x9y9z9w9_x13y13z13w13));
+							_mm_store_ps(bit_cast<float*>(cache_ptr) + 40, _mm256_castps256_ps128(x10y10z10w10_x14y14z14w14));
+							_mm_store_ps(bit_cast<float*>(cache_ptr) + 44, _mm256_castps256_ps128(x11y11z11w11_x15y15z15w15));
+							_mm_store_ps(bit_cast<float*>(cache_ptr) + 48, _mm256_extractf128_ps(x8y8z8w8_x12y12z12w12, 1));
+							_mm_store_ps(bit_cast<float*>(cache_ptr) + 52, _mm256_extractf128_ps(x9y9z9w9_x13y13z13w13, 1));
+							_mm_store_ps(bit_cast<float*>(cache_ptr) + 56, _mm256_extractf128_ps(x10y10z10w10_x14y14z14w14, 1));
+						}
+						else
+#endif
+						{
+							// Data is stored linearly in Option B (v1 full 16), or partially swizzled in Option A / legacy v0
+							_mm256_store_ps(bit_cast<float*>(cache_ptr) + 32, x8y8z8w8_x12y12z12w12);
+							_mm256_store_ps(bit_cast<float*>(cache_ptr) + 40, x9y9z9w9_x13y13z13w13);
 
-						_mm256_store_ps(bit_cast<float*>(cache_ptr) + 48, x10y10z10w10_x14y14z14w14);
-						_mm256_store_ps(bit_cast<float*>(cache_ptr) + 56, x11y11z11w11_x15y15z15w15);
+							_mm256_store_ps(bit_cast<float*>(cache_ptr) + 48, x10y10z10w10_x14y14z14w14);
+							_mm256_store_ps(bit_cast<float*>(cache_ptr) + 56, x11y11z11w11_x15y15z15w15);
+						}
 
 						cache_ptr += 16;
 					}
 					else if (num_to_unpack > 4)
 					{
 						// We'll read 5-8 values at a time
-						const uint32_t unpack_count = std::min<uint32_t>(num_to_unpack, 8);
+						const uint32_t unpack_count = num_to_unpack;
 
-						// Always load 8x rotations, we might contain garbage in a few lanes but it's fine
-						// The last group contains no padding so we have to make to align our loads properly
-						const uint32_t load_size = (unpack_count - 4) * sizeof(float);
+						__m256 xxxx0_xxxx1;
+						__m256 yyyy0_yyyy1;
+						__m256 zzzz0_zzzz1;
 
-						const __m256 xxxx0_yyyy0 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 0));
-						const __m256 zzzz0_xxxx1 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 2));
+						if (static_condition<decompression_settings_type::is_format_v1()>::test())
+						{
+							// Always load 8x rotations, we might contain garbage in a few lanes but it's fine
+							// The last group contains no padding so we have to align our loads properly
+							const uint32_t load_size = unpack_count * sizeof(float);
 
-						constant_track_data += sizeof(rtm::float4f) * 3;
-						constant_track_data += load_size;
+							xxxx0_xxxx1 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + load_size * 0));
+							yyyy0_yyyy1 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + load_size * 1));
+							zzzz0_zzzz1 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + load_size * 2));
 
-						const __m128 yyyy1 = _mm_loadu_ps(bit_cast<const float*>(constant_track_data + load_size * 0));
-						const __m128 zzzz1 = _mm_loadu_ps(bit_cast<const float*>(constant_track_data + load_size * 1));
+							constant_track_data += load_size * 3;
+						}
+						else
+						{
+							// Always load 8x rotations, we might contain garbage in a few lanes but it's fine
+							// The last group contains no padding so we have to make to align our loads properly
+							const uint32_t load_size = (unpack_count - 4) * sizeof(float);
 
-						constant_track_data += load_size * 2;
+							const __m256 xxxx0_yyyy0 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 0));
+							const __m256 zzzz0_xxxx1 = _mm256_loadu_ps(bit_cast<const float*>(constant_track_data + sizeof(rtm::float4f) * 2));
+
+							constant_track_data += sizeof(rtm::float4f) * 3;
+							constant_track_data += load_size;
+
+							const __m128 yyyy1 = _mm_loadu_ps(bit_cast<const float*>(constant_track_data + load_size * 0));
+							const __m128 zzzz1 = _mm_loadu_ps(bit_cast<const float*>(constant_track_data + load_size * 1));
+
+							constant_track_data += load_size * 2;
+
+							xxxx0_xxxx1 = _mm256_blend_ps(xxxx0_yyyy0, zzzz0_xxxx1, 0xF0);
+							yyyy0_yyyy1 = _mm256_permute2f128_ps(xxxx0_yyyy0, _mm256_castps128_ps256(yyyy1), 0x21);
+							zzzz0_zzzz1 = _mm256_insertf128_ps(zzzz0_xxxx1, zzzz1, 1);
+						}
+
 						num_to_unpack -= unpack_count;
-
-						__m256 xxxx0_xxxx1 = _mm256_blend_ps(xxxx0_yyyy0, zzzz0_xxxx1, 0xF0);
-						__m256 yyyy0_yyyy1 = _mm256_permute2f128_ps(xxxx0_yyyy0, _mm256_castps128_ps256(yyyy1), 0x21);
-						__m256 zzzz0_zzzz1 = _mm256_insertf128_ps(zzzz0_xxxx1, zzzz1, 1);
 
 						// With a drop largest format, bit 30 of [x] and [y] holds the index of the dropped component, we clear it first
 						__m256 drops_x01 = _mm256_setzero_ps();
@@ -776,12 +1221,28 @@ namespace acl
 						const __m256 x2y2z2w2_x6y6z6w6 = _mm256_shuffle_ps(x2x3y2y3_x6x7y6y7, z2z3w2w3_z6z7w6w7, _MM_SHUFFLE(2, 0, 2, 0));
 						const __m256 x3y3z3w3_x7y7z7w7 = _mm256_shuffle_ps(x2x3y2y3_x6x7y6y7, z2z3w2w3_z6z7w6w7, _MM_SHUFFLE(3, 1, 3, 1));
 
-						// Data is stored partially swizzled, see consume_rotation() for details
-						_mm256_store_ps(bit_cast<float*>(cache_ptr) + 0, x0y0z0w0_x4y4z4w4);
-						_mm256_store_ps(bit_cast<float*>(cache_ptr) + 8, x1y1z1w1_x5y5z5w5);
+#if ACL_IMPL_CONSTANT_ROTATION_LAYOUT_VARIANT == 1
+						if (static_condition<decompression_settings_type::is_format_v1()>::test() && unpack_count != 8)
+						{
+							// Partial tail (5..7) is stored linearly in the input; store linearly into cache_ptr[0..6]
+							_mm_store_ps(bit_cast<float*>(cache_ptr) + 0, _mm256_castps256_ps128(x0y0z0w0_x4y4z4w4));
+							_mm_store_ps(bit_cast<float*>(cache_ptr) + 4, _mm256_castps256_ps128(x1y1z1w1_x5y5z5w5));
+							_mm_store_ps(bit_cast<float*>(cache_ptr) + 8, _mm256_castps256_ps128(x2y2z2w2_x6y6z6w6));
+							_mm_store_ps(bit_cast<float*>(cache_ptr) + 12, _mm256_castps256_ps128(x3y3z3w3_x7y7z7w7));
+							_mm_store_ps(bit_cast<float*>(cache_ptr) + 16, _mm256_extractf128_ps(x0y0z0w0_x4y4z4w4, 1));
+							_mm_store_ps(bit_cast<float*>(cache_ptr) + 20, _mm256_extractf128_ps(x1y1z1w1_x5y5z5w5, 1));
+							_mm_store_ps(bit_cast<float*>(cache_ptr) + 24, _mm256_extractf128_ps(x2y2z2w2_x6y6z6w6, 1));
+						}
+						else
+#endif
+						{
+							// Data is stored linearly in Option B (v1 full 8), or partially swizzled in Option A / legacy v0
+							_mm256_store_ps(bit_cast<float*>(cache_ptr) + 0, x0y0z0w0_x4y4z4w4);
+							_mm256_store_ps(bit_cast<float*>(cache_ptr) + 8, x1y1z1w1_x5y5z5w5);
 
-						_mm256_store_ps(bit_cast<float*>(cache_ptr) + 16, x2y2z2w2_x6y6z6w6);
-						_mm256_store_ps(bit_cast<float*>(cache_ptr) + 24, x3y3z3w3_x7y7z7w7);
+							_mm256_store_ps(bit_cast<float*>(cache_ptr) + 16, x2y2z2w2_x6y6z6w6);
+							_mm256_store_ps(bit_cast<float*>(cache_ptr) + 24, x3y3z3w3_x7y7z7w7);
+						}
 
 						cache_ptr += 8;
 					}
@@ -843,12 +1304,24 @@ namespace acl
 						rtm::vector4f sample3;
 						RTM_MATRIXF_TRANSPOSE_4X4(xxxx, yyyy, zzzz, wwww, sample0, sample1, sample2, sample3);
 
-						// Data is stored partially swizzled, see consume_rotation() for details
-						// 0, 4, 1, 5, 2, 6, 3, 7
-						cache_ptr[0] = rtm::vector_to_quat(sample0);
-						cache_ptr[2] = rtm::vector_to_quat(sample1);
-						cache_ptr[4] = rtm::vector_to_quat(sample2);
-						cache_ptr[6] = rtm::vector_to_quat(sample3);
+#if ACL_IMPL_CONSTANT_ROTATION_LAYOUT_VARIANT == 1
+						if (static_condition<decompression_settings_type::is_format_v1()>::test())
+						{
+							cache_ptr[0] = rtm::vector_to_quat(sample0);
+							cache_ptr[1] = rtm::vector_to_quat(sample1);
+							cache_ptr[2] = rtm::vector_to_quat(sample2);
+							cache_ptr[3] = rtm::vector_to_quat(sample3);
+						}
+						else
+#endif
+						{
+							// Data is stored partially swizzled, see consume_rotation() for details
+							// 0, 4, 1, 5, 2, 6, 3, 7
+							cache_ptr[0] = rtm::vector_to_quat(sample0);
+							cache_ptr[2] = rtm::vector_to_quat(sample1);
+							cache_ptr[4] = rtm::vector_to_quat(sample2);
+							cache_ptr[6] = rtm::vector_to_quat(sample3);
+						}
 
 						cache_ptr += 8;
 					}
@@ -863,8 +1336,9 @@ namespace acl
 			RTM_DISABLE_SECURITY_COOKIE_CHECK void skip_rotation_groups(const persistent_transform_decompression_context_v0& decomp_context, uint32_t num_groups_to_skip)
 			{
 				// We only support skipping full groups
+				const uint32_t max_group_size = static_condition<decompression_settings_type::is_format_v1()>::test() ? 8U : 4U;
 				const uint32_t num_left_to_unpack = rotations.num_left_to_unpack;
-				const uint32_t num_to_skip = num_groups_to_skip * 4;
+				const uint32_t num_to_skip = num_groups_to_skip * max_group_size;
 				ACL_ASSERT(num_to_skip < num_left_to_unpack, "Cannot skip rotations that aren't present");
 
 				rotations.num_left_to_unpack = num_left_to_unpack - num_to_skip;
@@ -886,7 +1360,8 @@ namespace acl
 			template<class decompression_settings_type>
 			RTM_DISABLE_SECURITY_COOKIE_CHECK rtm::quatf RTM_SIMD_CALL unpack_rotation_within_group(const persistent_transform_decompression_context_v0& decomp_context, uint32_t unpack_index) const
 			{
-				ACL_ASSERT(unpack_index < rotations.num_left_to_unpack && unpack_index < 4, "Cannot unpack sample that isn't present");
+				const uint32_t max_group_size = static_condition<decompression_settings_type::is_format_v1()>::test() ? 8U : 4U;
+				ACL_ASSERT(unpack_index < rotations.num_left_to_unpack && unpack_index < max_group_size, "Cannot unpack sample that isn't present");
 
 				rtm::quatf sample;
 
@@ -899,15 +1374,24 @@ namespace acl
 				else
 				{
 					// Data is in SOA form
-					const uint32_t group_size = std::min<uint32_t>(rotations.num_left_to_unpack, 4);
+					const uint32_t group_size = std::min<uint32_t>(rotations.num_left_to_unpack, max_group_size);
+
+#if ACL_IMPL_CONSTANT_ROTATION_LAYOUT_VARIANT == 1
+					// Option B interleaves full groups of 8 as [0, 2, 4, 6, 1, 3, 5, 7], while partial tails stay linear
+					const uint32_t slot_index = (static_condition<decompression_settings_type::is_format_v1()>::test() && group_size == 8U)
+						? ((unpack_index >> 1U) | ((unpack_index & 1U) << 2U))
+						: unpack_index;
+#else
+					const uint32_t slot_index = unpack_index;
+#endif
 
 					if (is_rotation_format_drop_largest_supported<decompression_settings_type>(rotation_format))
 					{
 						// Bit 30 of [x] and [y] holds the index of the dropped component
-						const uint32_t* constant_track_data_u32 = bit_cast<const uint32_t*>(constant_data_rotations) + unpack_index;
+						const uint32_t* constant_track_data_u32 = bit_cast<const uint32_t*>(constant_data_rotations) + slot_index;
 						uint32_t x_bits = constant_track_data_u32[group_size * 0];
 						uint32_t y_bits = constant_track_data_u32[group_size * 1];
-						const float z = bit_cast<const float*>(constant_data_rotations)[unpack_index + group_size * 2];
+						const float z = bit_cast<const float*>(constant_data_rotations)[slot_index + group_size * 2];
 
 						const uint32_t encoded_component = ((x_bits >> 30) & 1U) | ((y_bits >> 29) & 2U);
 						const uint32_t dropped_component = decode_dropped_component(encoded_component);
@@ -920,7 +1404,7 @@ namespace acl
 					}
 					else
 					{
-						const float* constant_track_data = bit_cast<const float*>(constant_data_rotations) + unpack_index;
+						const float* constant_track_data = bit_cast<const float*>(constant_data_rotations) + slot_index;
 						const float x = constant_track_data[group_size * 0];
 						const float y = constant_track_data[group_size * 1];
 						const float z = constant_track_data[group_size * 2];
@@ -939,38 +1423,48 @@ namespace acl
 				return sample;
 			}
 
+			template<class decompression_settings_type>
 			RTM_DISABLE_SECURITY_COOKIE_CHECK const rtm::quatf& RTM_SIMD_CALL consume_rotation(constant_track_cache_read_cursor_v0& read_cursor) const
 			{
 				ACL_ASSERT(read_cursor.cache_read_index < rotations.cache_write_index, "Attempting to consume a constant sample that isn't cached");
 				const uint32_t cache_read_index = read_cursor.cache_read_index++;
 
 #if ACL_IMPL_CONSTANT_ROTATION_UNPACKING_VARIANT == 2	// AVX 8-wide
-				// Total overhead should be 1-2 cycles extra per consumed rotation vs non-swizzle
-				// This assumes that the loopup table remains within a register
-				// Clang: this is the case with Clang, the table remains in register
-				//        4 instructions are added: MOV+ROL+AND+OR (clang uses ROL instead of ROR)
-				//        and the original AND remains
-				// GCC: this is also the case with GCC, the asm is comparable
-				// MSVC: similar asm as well but it needed the help of a standalone read cursor to keep
-				//       the cache index and table in register
+#if ACL_IMPL_CONSTANT_ROTATION_LAYOUT_VARIANT == 1
+				if (static_condition<decompression_settings_type::is_format_v1()>::test())
+				{
+					return rotations.cached_samples[0][cache_read_index % 32];
+				}
+				else
+#endif
+				{
+					// Total overhead should be 1-2 cycles extra per consumed rotation vs non-swizzle
+					// This assumes that the loopup table remains within a register
+					// Clang: this is the case with Clang, the table remains in register
+					//        4 instructions are added: MOV+ROL+AND+OR (clang uses ROL instead of ROR)
+					//        and the original AND remains
+					// GCC: this is also the case with GCC, the asm is comparable
+					// MSVC: similar asm as well but it needed the help of a standalone read cursor to keep
+					//       the cache index and table in register
 
-				// These two lines and the next one computing the masked index are all independent
-				// from one another and should execute in a single cycle (AND+ROR+AND instructions)
-				const uint32_t swizzled_read_index = read_cursor.read_swizzle_lookup_table & 0x0F;
-				read_cursor.read_swizzle_lookup_table = rotate_bits_right(read_cursor.read_swizzle_lookup_table, 4);
+					// These two lines and the next one computing the masked index are all independent
+					// from one another and should execute in a single cycle (AND+ROR+AND instructions)
+					const uint32_t swizzled_read_index = read_cursor.read_swizzle_lookup_table & 0x0F;
+					read_cursor.read_swizzle_lookup_table = rotate_bits_right(read_cursor.read_swizzle_lookup_table, 4);
 
-				// We take the modulo with 32, then mask out the bottom 7 bits that we'll replace
-				// with our index. This can be accomplished in a single AND operation:
-				// modulo 32 = AND 0x1F (retain bottom 5 bits)
-				// masking our the bottom bits with AND ~0x07 = AND 0xFFFFFFF8 (retain top 29 bits)
-				// Combined = 0x0000001F AND 0xFFFFFFF8 = AND 0x18 (retain middle 2 bits)
-				const uint32_t masked_read_index = cache_read_index & 0x18;
+					// We take the modulo with 32, then mask out the bottom 7 bits that we'll replace
+					// with our index. This can be accomplished in a single AND operation:
+					// modulo 32 = AND 0x1F (retain bottom 5 bits)
+					// masking our the bottom bits with AND ~0x07 = AND 0xFFFFFFF8 (retain top 29 bits)
+					// Combined = 0x0000001F AND 0xFFFFFFF8 = AND 0x18 (retain middle 2 bits)
+					const uint32_t masked_read_index = cache_read_index & 0x18;
 
-				// This instruction depends on the prior two values and should execute in
-				// a single cycle, comparable with the non-swizzle variant
-				const uint32_t read_index = masked_read_index | swizzled_read_index;
+					// This instruction depends on the prior two values and should execute in
+					// a single cycle, comparable with the non-swizzle variant
+					const uint32_t read_index = masked_read_index | swizzled_read_index;
 
-				return rotations.cached_samples[0][read_index];
+					return rotations.cached_samples[0][read_index];
+				}
 #else
 				return rotations.cached_samples[0][cache_read_index % 32];
 #endif

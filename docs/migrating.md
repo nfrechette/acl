@@ -31,6 +31,7 @@ The compressed data version is now `v02_03_99_0`. `tracks_header` stays at 24 by
 *  Each segment range component uses the 9/7 scaled squared format (2 bytes per component).
 *  Transform sub-track types pack from LSB to MSB.
 *  Animated sample bit streams for transform and scalar tracks pack in little-endian bit order.
+*  Drop-component constant rotations pack in 8-wide SoA groups (`quatf_full` stays AoS).
 
 ACL 2.3 continues to decompress `v02_00_00` through `v02_02_00` clips without conversion.
 

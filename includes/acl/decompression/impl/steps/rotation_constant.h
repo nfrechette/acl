@@ -175,7 +175,7 @@ namespace acl
 					if ((packed_group & 0x01U) != 0)
 					{
 						const uint32_t track_index0 = curr_group_track_index + 0;
-						const rtm::quatf& rotation = constant_track_cache.consume_rotation(read_cursor);
+						const rtm::quatf& rotation = constant_track_cache.consume_rotation<decompression_settings_type>(read_cursor);
 						ACL_ASSERT(rtm::quat_is_finite(rotation), "Rotation is not valid!");
 						ACL_ASSERT(rtm::quat_is_normalized(rotation), "Rotation is not normalized!");
 
@@ -186,7 +186,7 @@ namespace acl
 					if ((packed_group & 0x04U) != 0)
 					{
 						const uint32_t track_index1 = curr_group_track_index + 1;
-						const rtm::quatf& rotation = constant_track_cache.consume_rotation(read_cursor);
+						const rtm::quatf& rotation = constant_track_cache.consume_rotation<decompression_settings_type>(read_cursor);
 						ACL_ASSERT(rtm::quat_is_finite(rotation), "Rotation is not valid!");
 						ACL_ASSERT(rtm::quat_is_normalized(rotation), "Rotation is not normalized!");
 
@@ -197,7 +197,7 @@ namespace acl
 					if ((packed_group & 0x10U) != 0)
 					{
 						const uint32_t track_index2 = curr_group_track_index + 2;
-						const rtm::quatf& rotation = constant_track_cache.consume_rotation(read_cursor);
+						const rtm::quatf& rotation = constant_track_cache.consume_rotation<decompression_settings_type>(read_cursor);
 						ACL_ASSERT(rtm::quat_is_finite(rotation), "Rotation is not valid!");
 						ACL_ASSERT(rtm::quat_is_normalized(rotation), "Rotation is not normalized!");
 
@@ -208,7 +208,7 @@ namespace acl
 					if ((packed_group & 0x40U) != 0)
 					{
 						const uint32_t track_index3 = curr_group_track_index + 3;
-						const rtm::quatf& rotation = constant_track_cache.consume_rotation(read_cursor);
+						const rtm::quatf& rotation = constant_track_cache.consume_rotation<decompression_settings_type>(read_cursor);
 						ACL_ASSERT(rtm::quat_is_finite(rotation), "Rotation is not valid!");
 						ACL_ASSERT(rtm::quat_is_normalized(rotation), "Rotation is not normalized!");
 
@@ -274,7 +274,7 @@ namespace acl
 						if ((packed_group & 0x01U) != 0)
 						{
 							const uint32_t track_index0 = curr_group_track_index + 0;
-							const rtm::quatf& rotation = constant_track_cache.consume_rotation(read_cursor);
+							const rtm::quatf& rotation = constant_track_cache.consume_rotation<decompression_settings_type>(read_cursor);
 							ACL_ASSERT(rtm::quat_is_finite(rotation), "Rotation is not valid!");
 							ACL_ASSERT(rtm::quat_is_normalized(rotation), "Rotation is not normalized!");
 
@@ -285,7 +285,7 @@ namespace acl
 						if ((packed_group & 0x04U) != 0)
 						{
 							const uint32_t track_index1 = curr_group_track_index + 1;
-							const rtm::quatf& rotation = constant_track_cache.consume_rotation(read_cursor);
+							const rtm::quatf& rotation = constant_track_cache.consume_rotation<decompression_settings_type>(read_cursor);
 							ACL_ASSERT(rtm::quat_is_finite(rotation), "Rotation is not valid!");
 							ACL_ASSERT(rtm::quat_is_normalized(rotation), "Rotation is not normalized!");
 
@@ -296,7 +296,7 @@ namespace acl
 						if ((packed_group & 0x10U) != 0)
 						{
 							const uint32_t track_index2 = curr_group_track_index + 2;
-							const rtm::quatf& rotation = constant_track_cache.consume_rotation(read_cursor);
+							const rtm::quatf& rotation = constant_track_cache.consume_rotation<decompression_settings_type>(read_cursor);
 							ACL_ASSERT(rtm::quat_is_finite(rotation), "Rotation is not valid!");
 							ACL_ASSERT(rtm::quat_is_normalized(rotation), "Rotation is not normalized!");
 
@@ -307,7 +307,7 @@ namespace acl
 						if ((packed_group & 0x40U) != 0)
 						{
 							const uint32_t track_index3 = curr_group_track_index + 3;
-							const rtm::quatf& rotation = constant_track_cache.consume_rotation(read_cursor);
+							const rtm::quatf& rotation = constant_track_cache.consume_rotation<decompression_settings_type>(read_cursor);
 							ACL_ASSERT(rtm::quat_is_finite(rotation), "Rotation is not valid!");
 							ACL_ASSERT(rtm::quat_is_normalized(rotation), "Rotation is not normalized!");
 
@@ -329,7 +329,7 @@ namespace acl
 
 						// We have 2 bits per sub-track
 						const uint32_t curr_track_index = curr_entry_track_index + (set_bit_index / 2U);
-						const rtm::quatf& rotation = constant_track_cache.consume_rotation(read_cursor);
+						const rtm::quatf& rotation = constant_track_cache.consume_rotation<decompression_settings_type>(read_cursor);
 						ACL_ASSERT(rtm::quat_is_finite(rotation), "Rotation is not valid!");
 						ACL_ASSERT(rtm::quat_is_normalized(rotation), "Rotation is not normalized!");
 

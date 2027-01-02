@@ -272,6 +272,47 @@ namespace
 			}
 		}
 
+		// Convert drop-component constant rotations from 8-wide SoA (v02_03_99_0) back to 4-wide SoA (v02_02_00)
+		const uint32_t num_const_rot = transform_header.num_constant_rotation_samples;
+		if (get_rotation_variant(v2_header.get_rotation_format()) != rotation_variant8::quat && num_const_rot != 0U)
+		{
+			uint8_t* constant_data = transform_header.get_constant_track_data();
+			std::vector<uint32_t> raw_x(num_const_rot);
+			std::vector<uint32_t> raw_y(num_const_rot);
+			std::vector<uint32_t> raw_z(num_const_rot);
+
+			for (uint32_t group_start = 0U; group_start < num_const_rot; group_start += 8U)
+			{
+				const uint32_t remaining = num_const_rot - group_start;
+				const uint32_t group_size = remaining < 8U ? remaining : 8U;
+				const uint8_t* group_ptr = constant_data + group_start * 3U * sizeof(uint32_t);
+				for (uint32_t i = 0U; i < group_size; ++i)
+				{
+#if ACL_IMPL_CONSTANT_ROTATION_LAYOUT_VARIANT == 1
+					const uint32_t slot = (group_size == 8U) ? ((i >> 1U) | ((i & 1U) << 2U)) : i;
+#else
+					const uint32_t slot = i;
+#endif
+					std::memcpy(&raw_x[group_start + i], group_ptr + (slot + group_size * 0U) * sizeof(uint32_t), sizeof(uint32_t));
+					std::memcpy(&raw_y[group_start + i], group_ptr + (slot + group_size * 1U) * sizeof(uint32_t), sizeof(uint32_t));
+					std::memcpy(&raw_z[group_start + i], group_ptr + (slot + group_size * 2U) * sizeof(uint32_t), sizeof(uint32_t));
+				}
+			}
+
+			for (uint32_t group_start = 0U; group_start < num_const_rot; group_start += 4U)
+			{
+				const uint32_t remaining = num_const_rot - group_start;
+				const uint32_t group_size = remaining < 4U ? remaining : 4U;
+				uint8_t* group_ptr = constant_data + group_start * 3U * sizeof(uint32_t);
+				for (uint32_t i = 0U; i < group_size; ++i)
+				{
+					std::memcpy(group_ptr + (i + group_size * 0U) * sizeof(uint32_t), &raw_x[group_start + i], sizeof(uint32_t));
+					std::memcpy(group_ptr + (i + group_size * 1U) * sizeof(uint32_t), &raw_y[group_start + i], sizeof(uint32_t));
+					std::memcpy(group_ptr + (i + group_size * 2U) * sizeof(uint32_t), &raw_z[group_start + i], sizeof(uint32_t));
+				}
+			}
+		}
+
 		// Convert packed sub-track types from LSB-first (v02_03_99_0) to MSB-first (v02_02_00)
 		const uint32_t num_sub_tracks_per_bone = v2_header.get_has_scale() ? 3U : 2U;
 		const uint32_t num_sub_track_entries = ((num_tracks + k_num_sub_tracks_per_packed_entry - 1U) / k_num_sub_tracks_per_packed_entry) * num_sub_tracks_per_bone;
